@@ -22588,3 +22588,605 @@ version 4 of its interface (`setTargets`).
   and up to 400 orbits: 0.05 to 0.11 K on 26, 35 and 36, 0.03 to 0.11 K on 33 and 34, 0.16 to 0.20 K on 48.
   A fix would change these results and take about twice the orbits. The owner, 2026-12-29: "Yes, as per your
   recommendations" (keep it, the difference is at most 0.2 K).
+
+## The files for cFS (CFS-29 to CFS-35, 2026-12-29)
+
+Milestone M2 of `docs/cfs/CFS_PLAN.md`. The definition is
+`docs/models/cfs.md`. These choices are new, or differ from the plan:
+
+- **CFS-29 The commands are in `commands.csv`, not in the XTCE file.** A cFS
+  command has a checksum of 8 bits. XTCE 1.2 has no name for this one, so a
+  ground tool would send commands that cFS refuses. The messages are in
+  XTCE.
+- **CFS-30 The schedule is a change, not a whole table.** The table of the
+  user's mission has entries that the app cannot know. The file has one
+  command that adds the entry and keeps the rate of each other app. A test
+  compares its result with the table of the trial.
+- **CFS-31 The compiler checks the headers.** Each field of a structure is in
+  the memory of the run at a fixed place. `sms_msgs.h` has the free octets as
+  fields, and a check of each place and size. So another compiler stops, and
+  does not read wrong numbers.
+- **CFS-32 A wrong name in `messages` is refused at the run, not when the
+  file opens.** The ports are known only when the flight software is built.
+  The error lists the names. `cfs describe` gives the same error before a
+  run.
+- **CFS-33 The IDs and the time settings are in the scenario only.** They
+  were options of `CfsLink` in milestone 1. With one place, the files, the
+  run and `cfs send` cannot differ. `cfs send` has no scenario, so it has the
+  option `--command-base`.
+- **CFS-34 Template 56 is for cFS.** No template had flight software that
+  changes its mode. Its run has three changes in 15 minutes, because a run
+  with cFS goes at real time.
+- **CFS-35 The block `cfs` gets its limits with milestone M5.** The fields
+  `limits` of the plan have no effect before. They come in the same schema
+  step, because no release has version 47 yet.
+
+## The link to cFS (CFS-20 to CFS-28, 2026-12-29)
+
+Milestone M1 of `docs/cfs/CFS_PLAN.md`: the link, the adapter and the time.
+The definition is `docs/models/cfs.md`. These choices are new, or differ from
+the plan:
+
+- **CFS-20 The link to cFS is in the extension of the ground link.** The plan
+  had an extension of its own. The two share the packets, the transport, the
+  build and the check of the licences. One extension for both needs no second
+  file of 0.6 MB and no second build in each installer.
+- **CFS-21 The CI builds the real cFS.** The workflow "SpaceMissionStudio cFS"
+  clones it at one commit, builds it and keeps it in the cache of GitHub
+  Actions. It runs only when the link changes. The other tests use a stand-in
+  in Python, so they also run on Windows. No cFS file goes into the
+  repository or into a package.
+- **CFS-22 The message layer is C99, not C++.** The adapter is C (CFS-11), and
+  an export gives it to the user. Both then use the same file,
+  `cpp/cfs/cfs_message.h`.
+- **CFS-23 The app waits for the 1 Hz signal of cFS before it sets the time.**
+  The clock of a new cFS has no signal yet, and it jumps by
+  up to 1 s with the first one. The first tests with a new cFS were wrong by
+  189 ms to 948 ms because of this. The housekeeping of cFE TIME has a flag for
+  it. The wait ends after 3 s, for a mission without this signal.
+- **CFS-24 An answer counts only when the counter of commands has changed.**
+  In a cFS that already ran, an old answer had the time of the run before.
+- **CFS-25 The report measures the pace at the start of a step.** The messages
+  go out after the models of the step, 2.4 ms later in template 07. The plan
+  had one number for both. The report has both.
+- **CFS-26 `ModeSwitch` takes the place of the Python mode manager only in a
+  run with cFS.** Its results are the same, bit for bit. The runs without cFS
+  keep the Python module, so the golden files are not touched.
+- **CFS-27 A port with more than 768 octets stays out of the bus.** The report
+  names it. The plan stopped the run. The other ports are still useful.
+- **CFS-28 A list guards the rule on Python (NP-1).**
+  `tests/test_no_python_in_timed_paths.py` lists each module outside the
+  window that looks at a clock, sleeps or has a socket, with the reason. A new
+  one fails the test. The list can only get shorter.
+
+Commands from cFS come at real time, so a run with commands does not give the
+same bits again. The report lists them. The exact repeat is milestone M6.
+
+## 2026-12-29: cFS, the packages (CFS-69 to CFS-73)
+
+Milestone M7 of `docs/cfs/CFS_PLAN.md`.
+
+- **CFS-69. The check of the packages looks for code of cFS too.**
+  `packaging/check_no_ground_tool.py` finds the program `core-cpu1`, the
+  headers of cFE and OSAL, and the notice at the start of each source file of
+  cFS. It runs for the wheel and for both installers, as for the ground tools.
+- **CFS-70. The how-to asks for the reference data.** A trial with a new
+  installation stopped at the first run. The support data and the space
+  weather are not in the packages (Q-02). The page has the same step as the
+  how-to for the ground tools (GL-66).
+- **CFS-71. The numbers of a record are read with `std::from_chars`.** With
+  GCC 13, `std::strtoll` asks for glibc 2.38, and the package promises 2.34.
+  The build of the package found this and stopped.
+- **CFS-72. `Ctrl+C` ends a run with cFS at its next step.** A run is one
+  call into Basilisk, and Python acts on `Ctrl+C` only after it. At real time
+  that was up to the whole length of the run. A thread now waits for the
+  signal and ends the run (`cfs/interrupt.py`). A run without cFS is not at
+  real time and stays as it was.
+- **CFS-73. Template 56 has a radio link and a station in Tokyo.** Its camera
+  wrote data that no station could receive, and the summary of the scenario
+  warned about that. Tokyo has a pass in the 15 minutes. The attitude, the
+  battery and the mode changes have the same bits as before.
+
+## 2026-12-29: the record of a run with cFS, and its repeat
+
+Milestone M6 of `docs/cfs/CFS_PLAN.md`, section 11. These choices are new, or
+differ from the plan:
+
+- **CFS-64 The repeat reads the messages, not the commands.** The plan had
+  the form of the ground link's record. With the octets of each message, the
+  same code checks and acts on them. The events and the clock of cFS are
+  there again too. `cfs_commands.txt` stays, for a person to read.
+- **CFS-65 Each run with cFS writes its record.** A run with commands is not
+  repeatable without it, and the user knows this only after the run. The
+  window keeps the last 10, as for the traces of SIL.
+- **CFS-66 `--repeat-commands` takes both kinds of record.** Its first line
+  tells the app which kind a file is. One option repeats any run.
+- **CFS-67 A repeat is refused when a number would mean something else.** The
+  record has a hash for each list behind the numbers of the commands. Another
+  value of the scenario is allowed, with a note in the report.
+- **CFS-68 A thread of its own writes the file.** A step puts a line into the
+  memory only. The steps are as punctual as without the record.
+
+## 2026-12-29: the exchange with flight software programs in C++, and such a program with cFS
+
+Milestone M4 of `docs/cfs/CFS_PLAN.md`, sections 7.4 and 13.3. These choices
+are new, or differ from the plan:
+
+- **CFS-45 The exchange of a SIL run is a C++ module (`cpp/sil`).** The app
+  makes the connection and the first agreement with the program in Python.
+  From the first step on, the C++ module sends, receives, compares, records
+  and keeps the pace. No Python function of the exchange runs in a step.
+- **CFS-46 An installation without the C++ part keeps the exchange in
+  Python.** SIL worked there before, and a user keeps it (as GL-37 did). The
+  tests fly both and compare the results, the reports, the traces and the
+  packets bit for bit.
+- **CFS-47 The faults, the comparison and the traces are in the C++ module
+  too.** The plan kept them in Python, behind a queue. But "stop at a
+  residual" needs the residual in its step, and a fault changes what the step
+  sends. In one place they need no queue.
+- **CFS-48 The pace is in the exchange, not in `simSynch`.** The report of a
+  SIL run counts the late steps and their largest delay, and `simSynch` has
+  no such count. A run with cFS keeps `simSynch`. The app refuses `--pace`
+  there, because two clocks would hold one run.
+- **CFS-49 A command from a ground tool or from cFS goes to the program in
+  C++.** So the exception of decision GL-11, a few lines of Python for each
+  command, is not used any more.
+- **CFS-50 A program has the function codes 32 to 127, in the order of its
+  declaration.** Its own names can be the same as those of the link. So the
+  headers and the window say "program" with each of them.
+- **CFS-51 The answer of the program is the result of the command.** The
+  adapter checks the length, then the program accepts or refuses. The new
+  result 8 is "refused: by the program".
+- **CFS-52 `RESET` from cFS starts the program again, and the modules that
+  show what it should do.** The program gets a second `RESET` with the inputs
+  of this step, which the contract allows. The recorded inputs do not have
+  it, so the report warns that a replay differs from there on.
+- **CFS-53 Parameters, modes and wheels are not for a program.** Their
+  commands change modules of Basilisk, and in a SIL run those modules only
+  show what the program should do. They are refused with "not in this run".
+- **CFS-54 Timers of 1 ms on Windows, only during a run at real time.** The
+  first test on Windows showed steps 17 ms late. Windows wakes a sleeping
+  thread each 15.6 ms, also the one of `simSynch`. The request
+  (`timeBeginPeriod`) uses more power, so it ends with the run.
+
+## 2026-12-29: stored commands and limits in cFS
+
+Milestone M5 of `docs/cfs/CFS_PLAN.md`, section 8. These choices are new, or
+differ from the plan:
+
+- **CFS-55 The scenario says who decides the mode changes.** `cfs.limits.decided_by`
+  is `app` or `cfs`. With `cfs` the run needs a cFS and does not start without
+  one. In silence, a run without mode changes would look like a correct one.
+  This is the one setting of the block `cfs` that can change a result.
+- **CFS-56 The app still computes when it would have made each change.** The
+  report puts it beside the event of LC and the command. So a cFS with the
+  tables of an older scenario is found, and named.
+- **CFS-57 A change from any mode is one limit for each mode.** LC then counts
+  anew after another change, as the app does, and `SET_MODE` can carry the
+  mode that it starts from. It needs more relative sequences. A user whose cFS
+  has more than 4 says so in `cfs.limits.sequences`.
+- **CFS-58 The run starts 0.05 s before the wake-up of SC.** The app sees this
+  wake-up on the bus and chooses the start of the run. A stored command came
+  1 s after its time before, and comes 0.1 s after it now. This is done only
+  in a run that starts a plan or lets cFS decide.
+- **CFS-59 A sequence has 800 commands.** The plan said 1000. The buffer of
+  SC has 16000 octets, and one command takes 20.
+- **CFS-60 Loads and maneuvers are left out, with the reason.** The plan had
+  the loads as `SET_DEVICE_POWER`. But a load belongs to an activity, and the
+  flight software has no device for it.
+- **CFS-61 The run loads the tables and waits for the words of cFS.** It does
+  not start when cFS TBL or SC refuses a table. At its end it stops the
+  sequence, so that the next run gets no command of this plan.
+- **CFS-62 HK and DS get entries, not tables.** Their tables in a cFS have the
+  entries of all its apps. A table of the app would remove those.
+- **CFS-63 Files that a scenario does not need any more go away.** The build
+  of cFS would take an old table from the folder. The app removes only a file
+  that it wrote and that nobody changed.
+
+## 2026-12-29: cFS in the window
+
+Milestone M3 of `docs/cfs/CFS_PLAN.md`, section 10. These choices are new, or
+differ from the plan:
+
+- **CFS-36 A run of the window with cFS has a process of its own.** The window
+  computes in Python, and a step of the run waited up to 1.5 s for it. In its
+  own process, a step starts 0.2 ms late while the window is busy. The run
+  sends its results and the state of the link through a pipe. The process
+  ends with the run.
+- **CFS-37 No garbage collection of Python over the whole run.** To look at
+  all objects took 0.1 s, and a step waited for it. The objects that are there
+  before the first step are left out (`gc.freeze`) until the run ends. The
+  largest delay went from 65 ms to 0.4 ms in a run of 20 s.
+- **CFS-38 Only a single run can have cFS in the window.** A Monte Carlo
+  batch, a sweep or a debug run does not go at real time. A SIL run follows
+  with milestone M4.
+- **CFS-39 A run has cFS or a ground link in the window, not both.** Two
+  sources of commands in one run have no clear order. The run does not start
+  and names the switch to turn off. A ground tool can get a copy of the
+  messages.
+- **CFS-40 No live 3D View in a run with cFS.** The view needs the run in the
+  process of the window. The switch is off, and it says why.
+- **CFS-41 The app remembers the ports, not the switch.** So the app never
+  opens a connection that the user did not ask for in this session.
+- **CFS-42 The rows on the Timeline come with milestone M5.** The mode changes
+  of a run are there already. Results › cFS lists the commands and the events.
+  M5 adds the stored commands and the limits, and the rows need both.
+- **CFS-43 The window shows the octets of a command before it sends it.** The
+  user can compare them with those that an app of cFS makes.
+- **CFS-44 The journal has what the mode switch reads.** Template 56 is the
+  first template with pointing modes. It showed that the script export left
+  out the switch. The journal now has each message and value of it.
+
+## Each SIL stress suite run is split over two runners (CI-15, 2026-12-29)
+
+- **Decision CI-15: the SIL stress workflow runs each whole-suite run on
+  two Windows runners, with `--shard 1/2` and `--shard 2/2`.** The six
+  default runs now take twelve jobs. The tests, the timing tests and the
+  3D View tests are each shared out by their measured time (decision CI-5).
+- On 2026-12-29 the suites of PR 647 took 145 to 165 min on one runner
+  each. One was stopped at the 180 min limit with 100 % done, so it did
+  not pass. The limit stays at 180 min.
+- `tests/test_workflow_sil_stress_halves.py` checks that every pytest step
+  of the suite job runs only its half.
+- The script export test of template 05 runs the script and the app side
+  by side instead of one after the other. One after the other, its two
+  runs of 90 days took 18 to 33 min on a Windows runner.
+
+## Every parallel suite run lets an idle worker take queued tests (CI-14, 2026-12-29)
+
+- **Decision CI-14: each parallel run of the suite, or of its GUI part,
+  uses `--dist worksteal` and names its slowest tests.** This covers the
+  crash-loop GUI suite, the SIL stress suite, the newest-dependencies job
+  and the Windows stack job. The main workflow already did both.
+- On 2026-12-29 the crash-loop GUI suite took 118 min on one runner and
+  hit its 120 min limit on the other. The day before it took 66 min.
+  Both runs sat 35 to 43 min in their last few percent while other
+  workers were idle. Without work stealing, tests that one worker queued
+  wait for that worker.
+- The slower tests came from PR 626, whose detailed models made the
+  thermal solve and the window build slower (decision PERF-1 fixes the
+  window). The time limit stays at 120 min.
+- `tests/test_workflow_worksteal.py` checks every SpaceMissionStudio
+  workflow for this.
+
+## Choosing and testing an attitude controller (2026-12-30)
+
+The owner, 2026-12-29: "would it not be better to give the users more
+freedom in what kind of attitude control they want to choose? or even design
+themselves and test in SpaceMissionStudio?" The owner approved all three
+steps on 2026-12-30: choose, design, program. This is the first one.
+
+- **CTL-1: the choice is kept in the modules that exist.** The group
+  **Controller** writes the control modules of `flight_software.chain`
+  (`schema/attitude_controllers.py`). The scenario file gets no new field.
+  The standard controller keeps no module, so a scenario that has not chosen
+  one saves and runs as before. A chain that is not in the list shows as
+  "Own chain" and is not changed.
+- **CTL-2: only what acts is shown.** With another controller, the group
+  **Control gains** and its design are hidden: nothing reads them. Each
+  value of a controller has a field with its unit. There is no box for JSON
+  (decision NJ-1), and everything a template shows can be set from a blank
+  scenario (the owner, 2026-12-30).
+- **CTL-3: the controller test is a run of the scenario.** Each controller
+  flies the scenario again, turned from its target, with its actuators,
+  sensors and disturbances. A model of the loop alone would leave out the
+  torque limits and the noise that decide between controllers. "Settled"
+  needs the last tenth of the run within the limit, so that one lucky sample
+  does not count. The other controllers have their default values, and the
+  page says that this does not show which one is best.
+- **CTL-4: no Python in a step of the test.** Basilisk's own recorder keeps
+  the attitude error (`SimulationService(record_guidance=...)`). It is off in
+  every other run, and it changes no number.
+- **CTL-5: template 57 has a reason for its controller.** It is the
+  satellite of template 07 with a limit on its turn rate. The number 56 is
+  left for the template of the cFS interface.
+- **CTL-6: `mrpPDRust` is not offered.** It is the same law as `mrpPD` in
+  another language, so it gives the user no choice.
+
+## 2026-12-30: cFS, from an empty scenario (CFS-74 to CFS-76)
+
+The owner gave a new rule on this day. The user must be able to make each
+feature and setting of an example or a template again in a new scenario.
+
+- **CFS-74. A test makes template 56 again in the window.** It starts with
+  **File › New scenario** and types into the forms. The result has the same
+  values, bit for bit. The 3D model with its 154 parts, the mass, the
+  inertia and the facets come from the satellite gallery (GAL-4).
+- **CFS-75. A page that has nothing to edit yet says why.** The pages
+  **NASA cFS**, **Ground link** and **Modules and modes** were grey in a new
+  scenario. A line at the top now names what is missing, and only the fields
+  below it are off (`WaitingBody` in `gui/firmware_editor.py`).
+- **CFS-76. The satellite of template 56 is in the gallery.** It has the same
+  body as that of template 07, so it is one more version of it, with the same
+  picture. The block `cfs` stays out of a new spacecraft, as the packets of
+  the ground link do (GAL-3): it belongs to the mission.
+
+## A user's own control law in C (2026-12-30)
+
+The third of the three steps that the owner approved on 2026-12-30: choose,
+design, program. The approval covers the optional addition to the scenario
+file.
+
+- **CTL-9: the user writes the law only, and the app's flight software calls
+  it.** A firmware project can have the interface `control_law` (schema 49).
+  The app generates the spacecraft's flight software as the export does. The
+  module `userController` takes the place of the control modules and calls
+  `control_law_init` and `control_law_step`. The other way was a new link
+  for the torque alone. It would need a second contract, and the program
+  could not go to a flight computer as it is.
+- The program keeps the ports and the configuration digest of the export.
+  Therefore it flies in a SIL run without a change there, and a program built
+  before a change of the scenario is reported as stale.
+- A low-pass filter of the chain stays after the law, because it is a choice
+  of the scenario. A telemetry port of a module that is gone stays too, and
+  reads "not written".
+- The app's files compile with the flags of an export. The user's warnings
+  are for the user's file.
+- The starter is a law that works, not an empty function. Its gains are
+  those of the controller that the spacecraft has. So the first flight shows
+  that the chain works, before the user changes anything.
+- **CTL-10: the controller test flies the user's programs.** A firmware
+  project that is the control law, or the whole attitude flight software, has
+  a tick under **Your programs**. It is built for the test's own scenario,
+  in a folder of its own, so the project's last build stays. It has no
+  calculated delay margin.
+- **Use this controller** stays off for a program. It would need a run that
+  starts the user's code without a question. The whole mission flies with a
+  program in SIL mode, where the user agrees to it.
+
+## A user's own attitude controller, without code (2026-12-30)
+
+The second of the three steps that the owner approved on 2026-12-30: choose,
+design, program. The approval covers the optional addition to the scenario
+file.
+
+- **CTL-7: the user's own controller is a module in C, filled from a
+  table.** The table is `design` of the chain module `designedController`
+  (schema 48). One law serves gains per axis, a gain matrix and a state
+  space, with filters, a deadband and limits. A formula or a block diagram
+  would need an interpreter in each step, and no Python may run there
+  (decision NP-1).
+- The module has the form of one of Basilisk's C modules.
+  Therefore the flight software export, its replay and the software in the
+  loop take the same file as the run. It is built outside Basilisk with
+  Basilisk's own `bsk-sdk`, as the ground link is (GL-28), and comes with the
+  installers. An install from source refuses a run with it and says what to
+  build. For the same reason no template uses it.
+- The law acts on the rotation vector, not on the MRP. A gain is then a
+  torque for an angle, in N·m/rad, as design tools give it.
+- An axis at its largest torque does not add to its integral. A torque that
+  is not a number stops the run with the reason.
+- The page **Software › Modules and modes** shows the module and keeps its
+  table. The table is edited in one place only, on the **Attitude** page.
+- **CTL-8: the margins of a design are calculated, not only measured.** The
+  form needs an answer while the user types, and a measurement takes many
+  runs. So the form and **Control margins** calculate the sampled linear
+  loop: its poles, its frequency response and its release from an angle. What
+  is left out is said beside the numbers. The measurement on the whole
+  simulation stays. The spread over an uncertain inertia uses the calculated
+  loop with a fixed seed, so the same scenario gives the same numbers.
+
+## Long form probes run in parts (CI-16, 2026-12-30)
+
+- **Decision CI-16: a page whose form probe makes too many edits for one
+  test is probed in parts.** `PARTS` in `tests/gui/test_field_editability.py`
+  names them. Each part is a test case of its own, so the test workers
+  share the parts out.
+- A part names the tables it probes, and where needed their rows, or the
+  sections of the spacecraft form it probes. The part "rest" probes every
+  other widget. Between them the parts change each widget of the page
+  once, and each claim of the page is proved by exactly one part.
+- A part that proves none of the page's claims has no editability case,
+  since that test would check nothing there. The field path test still
+  probes it, so each widget's path is still checked.
+- In the nightly crash loop of 2026-12-30 the two test runs took 63 and
+  119 min of their 120. The tail was the probes of templates 33 and 34,
+  430 to 757 s each on Windows.
+- One field edit costs about 80 ms in the app here, under the 0.1 s a
+  user notices. Template 33's case made about 2,200 edits, so the cost was
+  the number of edits, not the app. The faces table alone took 554 edits.
+- Templates 33 and 34 are split first. Template 33: the faces table, the
+  rest of the thermal model section, and the rest. Template 34: the node
+  tables in two parts by rows, the rest of the thermal model section, and
+  the rest.
+
+## The remaining modules of a step in C++ (2026-12-30)
+
+The third part of the move of the app's own code of each step
+(STEP-1 to STEP-10). No Python module works in a step of the 55 examples that run.
+
+- **STEP-11. A C++ module has its Python version beside it.**
+  `engine/native_modules.py` gives each C++ module the names of its Python
+  version. The Python one is built with the same arguments and works out the
+  settings. So a rule of a setting is written once.
+
+  A value override sets a number of that Python module, and the C++ one takes
+  its settings again. An override therefore acts as before, also on a number
+  that the C++ module keeps under another name. All 299 numbers that an
+  example can override in these modules were tried, one by one.
+- **STEP-12. The noise keeps its stream.** The noise of a sensor comes from
+  NumPy's random generator. Its C library cannot be part of the extension,
+  because it needs a newer glibc than the packages promise. The C++ sensor asks NumPy
+  for 4,096 numbers at once and uses them one by one. The seed gives the same
+  noise as before, and one step in some thousand calls Python.
+- **STEP-13. New code of a step is C++.** A new module of the app that works
+  in each step of a run goes into `cpp/step_modules`. This follows NP-1, which
+  asks the same of time-critical code.
+- **STEP-14. What stays in Python, and why.**
+  - The aging of solar cells sets the efficiency of Basilisk's panels.
+    `bsk-sdk` has no header of the panel, so C++ code outside Basilisk cannot
+    reach that number. It takes about 3 microseconds a step.
+  - A plugin's own module, atmosphere or override is the user's Python code.
+    A message override plays a file and needs no speed.
+  - The probe of a debug run reads any value that the user chooses. The probe
+    of the live 3D view takes a picture some times a second. NP-2 lists both.
+  - The benches of `fil/` and the software link of an install without the C++
+    libraries are on the list of NP-2 too.
+
+## No JSON boxes in the forms (2026-12-30)
+
+- **NJ-1: the forms have no box for JSON.** The owner, 2026-12-29: "the
+  users would have no clue what that field is for anyway so off with it".
+  The parameters without a field (`fsw_params`, `control_params` and the
+  `params` of a device are open records) stay as the file has them. One
+  line under the fields names them and points to the JSON page, because a
+  value that acts in a run must not be hidden. No template has one.
+  **Reset to template** and **Apply device values** still drop them, as
+  before.
+- **NJ-2: no controls without parameters.** The note about ticks and
+  **Reset to template** are hidden for a mode or a kind without fields. For
+  a device kind of a newer version, the button would only drop what the file
+  has.
+- **NJ-3: two parameters get a field.** `rWB_B` of a wheel: the jitter
+  estimate and its check run use it. `useMinPulseTime` of a thruster:
+  Basilisk sets `MinOnTime` to 0 without it, so the field **Minimum on-time**
+  had no effect alone. Its default stays off, so no result changes.
+- **NJ-4: these stay on the JSON page.** The harmonics of a wheel
+  (`U_harmonics`) need a table in both forms. `RWModel` needs a step far
+  shorter than a mission run has. No page or manual text needs the others:
+  `P_max`, `u_min`, `useMinTorque`, `useMaxTorque` and `label` of a wheel;
+  `areaNozzle`, `MaxSwirlTorque`, `cutoffFrequency`, `thrBlowDownCoeff`,
+  `ispBlowDownCoeff` and `label` of a thruster.
+
+## The orbit controllers in C++ (2026-12-30)
+
+The second part of the move of the app's own code of each step
+(STEP-1 to STEP-7).
+
+- **STEP-8. A C++ controller flies, and the Python one plans.** The
+  controllers of station keeping, formations, libration orbits, constant
+  thrust and finite burns work in `cpp/step_modules` now.
+  `engine/native_orbit_control.py` gives
+  each the names and settings of its Python controller.
+
+  Python runs at rare events only: a burn to plan, a target to change, and the
+  decisions of a debug run. For these, the C++ controller asks a Python one
+  with the same settings. During a finite burn the spacecraft must take over
+  its new mass in each step. Basilisk's `bsk-sdk` has no header of the
+  spacecraft, so that one call stays in Python.
+- **STEP-9. The force goes to Basilisk in a message.** The SDK has no header
+  of `ExtForceTorque` either. The controller writes a `CmdForceInertialMsg`,
+  which the effector reads itself. So the effector comes after every
+  controller in the task. All 54 examples gave the same numbers with this
+  order, but for the last digits in the next point.
+- **STEP-10. The formation examples move by rounding.** NumPy's arc
+  tangent and arc cosine differ from the C library's in the last digit. So
+  templates 05 and 24 change by 3e-15 degrees in 40 days, template 03 by
+  8e-8 rad and template 29 by 3 micrometres.
+
+  The continuous law of a formation answers such a digit with a jump of
+  millimetres. No example uses it. In a test run, the C++ and the Python
+  controller differed by up to 99 m on the way to a new target. Two days
+  later it was 0.15 m. The Python controller alone differed by up to 110 m
+  between two processors in the same run.
+
+## Release 2.38.0 (2026-12-30)
+
+- **CFS-77: the two tries of the cFS guide come later, not before the
+  release.** By CFS-15 a person with Windows tries cFS in WSL before the
+  release, and by CFS-17 the owner or a person who does not know cFS does the
+  how-to once. The owner decided on 2026-12-30 not to wait: "Don't wait on me
+  trying the cFS guide, I won't be coming to that anytime soon. maybe later".
+  The release notes, the how-to and the known limitations say that both are
+  not done. `BACKLOG.md` keeps both, without a date.
+
+## The satellite gallery
+
+The user asked why not all satellites are available for a new spacecraft
+(2026-12-30): only the default one and four presets were, and the others
+existed only inside the mission files.
+
+- **GAL-1. One copy of each satellite.** The gallery reads a satellite from
+  its mission's file when it is chosen (10 to 50 ms), so it cannot drift
+  from the missions. `engine/satellite_gallery.py` lists what each is. Two
+  that differ in little are one satellite with versions. A test fails when a
+  mission has a satellite that the gallery does not.
+- **GAL-2. Stored pictures and facts.** Masses, sizes and pictures are in
+  `scenarios/satellites/` (1.4 MB), so the dialog opens without reading a
+  mission. `scripts/build_satellite_gallery.py` draws them with the app's own
+  3D view on a transparent background, one picture for both themes. The file
+  keeps the SHA-256 of each 3D model, and a test fails when a model changed.
+- **GAL-3. What belongs to the satellite.** All that is on board comes with
+  it. The orbit, the maneuvers, station keeping, formations, the target it
+  points at and the ground link's packets are its mission's and stay out.
+- **GAL-4. A swap is of the body, or of everything on board.** The body is
+  the 3D model and what follows from it, moving arrays and arm joints
+  included. The user's own devices stay, unless they ask for the new
+  satellite's: then each group (wheels with their gains, sensors with their
+  errors, power, radio, data, budgets) comes whole, and a group that the new
+  satellite does not have stays.
+- **GAL-5. Areas of a satellite that flew without drag and sunlight** are the
+  mean of the areas of its six sides, since its mission gives none.
+- **GAL-6. In Orbit only** moving arrays and arms become fixed parts, so the
+  mass stays what it is with the attitude.
+- **GAL-7. The scenario gets what the satellite needs,** when ticked: the
+  attitude, the Sun, and the dynamics step of its mission. At the default
+  step of 10 s the flexible wings and the arm fail. The recording interval
+  stays, so the results do not grow. The attitude is ticked at first only in
+  a scenario without spacecraft, since it changes the others' runs.
+- **GAL-8. The app's own mesh files are copied at a save.** A new spacecraft
+  names them by their place in the app, which can move or change.
+
+No format step and no changed results: a spacecraft from the gallery uses
+the fields that every spacecraft has. Template 22's description names the new
+button, so the hash of its file changed, and nothing else in it.
+
+## The app's own modules of each step in C++ (2026-12-30)
+
+The user asked for the app in C++, because it is slow. On 2026-12-29 they
+chose to move the app's own Python code of each step too. It took 40 % of the
+time of the examples. Basilisk stays as it is, and its runs are still built
+with its own Python interface.
+
+- **STEP-1. An extension of Basilisk, made in Basilisk's own way.**
+  `cpp/step_modules` uses Basilisk's `bsk-sdk`, as the ground link does
+  (GL-28).
+- **STEP-2. The Python versions stay, for an install from source.** Building
+  the extension needs a C++ compiler, which a user of the source may not
+  have. `engine/step_modules.py` takes the C++ class or the Python one, and
+  the class that the app uses has the same name and settings in both cases.
+  A test compares the two, so nobody can change only one of them.
+- **STEP-3. The numbers of a run stay the same.** The C++ code multiplies and
+  adds in the order that NumPy's library OpenBLAS uses on a processor with
+  AVX-512. There all 54 examples gave the same numbers, bit for bit. On
+  another processor NumPy takes other routines, so two
+  computers already gave different digits. 53 of the 54 examples did so, most
+  in the last digit only.
+
+  NumPy has its own logarithm, arc cosine and arc tangent on such a processor,
+  and the C++ code has those of the C library. So the last digit of two angles
+  and of the link margin can move (templates 19, 26, 35, 36 and 48). No other
+  output does.
+- **STEP-4. The number of each module comes from Basilisk's own count.** An
+  extension counts its modules from 1 again. Two modules of a run would then
+  have one number, and a message names its author by that number.
+- **STEP-5. One rounding on every processor.** The C++ modules give the same
+  digits everywhere. On a processor without AVX-512, 41 of the 54 examples
+  stay the same, bit for bit. The other 13 have magnetic rods, flexible
+  arrays, an arm or drag on the attitude, which make a rounding error grow. They move
+  as much as they did between two computers (`docs/changes.md`).
+- **STEP-6. The first five modules are those that most runs have.** Two of them
+  give the planets' orientation and the spacecraft's state in the middle of a
+  step. The others are the position for the atmosphere, the access of a
+  ground station, and the renamed planet of an eclipse. They took 72 % of
+  the time of all Python modules.
+
+  The next six are those of an arm, a docking and an approach, because their
+  examples need the smallest steps. The last three belong to the downlink:
+  the link gate, the data ledger and the contact pointing.
+- **STEP-7. An event that changes another module stays in Python.** A docking
+  puts a spacecraft on the port, and a joint gets a new profile, by setting
+  values of Basilisk's own modules. A transmitter's power changes in the same
+  way. The C++ module calls Python for that event alone, with a SWIG
+  director, as Basilisk does for its own Python modules.
+
+  The decisions of a debug run and a plugin's own model of the atmosphere are
+  such calls too. No other step calls Python.
+
+## Templates and examples recreatable from a blank scenario (2026-12-30)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| TRC-1 | The rule of TR-1 holds for every feature as well as every setting, and for the example scripts as well as the templates: whatever a template or an example has, a user can make in a new scenario from File › New, with the app's forms, menus and dialogs | The owner, 2026-12-30: "any and every feature or setting that is available in any form in an example or template, must be recreateable by the user from scratch in a new custom scenario" |
+| TRC-2 | `tests/gui/test_template_recreatability.py` starts from a blank scenario: a new spacecraft's form must offer each section, and the Add menus each kind, that a template or an example uses; every parameter key must be a row. It runs in the main suite and with the C++ pages | `test_field_editability.py` proves each field once, on one template's page. A new template could use a section or kind that a blank scenario cannot add, and nothing failed |
+| TRC-3 | The detailed 3D models of the templates count as recreatable through the model editor, part by part; a gallery that offers them whole is the work of its own thread. A part from a mesh file comes from Import mesh... with Help › Template files (TR-3) | Each field of a part is edited in the model editor (the field test proves it), but nobody types 150 parts again |

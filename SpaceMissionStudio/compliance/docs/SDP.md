@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.37.0, published on 2026-12-30; 2.25.0 was prepared on 2026-12-11 and never published.
+signed (decision 11). The current release is 2.38.0, prepared on 2026-12-30; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.38.0 | 2026-12-30 | A run on the Software Bus of NASA cFS, and attitude controllers (#647, #655 to #658 and #660 to #665): commands, mode changes, plans and events from cFS, the files for it, a record and its repeat, with template 56; a controller to choose, to design without code or to write in C, with a test, the frequency response and template 57; a gallery of all satellites; no JSON boxes in the forms (scenario schema versions 47 to 49); the app's modules of each step in C++, so that long runs take less time. Results change by rounding only, but for a formation with the continuous control law (K-69). Minor release. |
 | 2.37.0 | 2026-12-30 | A run connected to a ground tool, and payloads (#637, #640 to #646 and #648 to #653): telemetry and commands over TCP or UDP with files for Yamcs, AIT-Core and XTCE 1.2; eight kinds of payload with template 55 (scenario schema versions 45 and 46); the ground that the cameras see, the times for a picture of a place, a sharper Earth and thicker lines in the 3D view; quaternions with the scalar part last; a faster start and thermal contact search. No result of a run changes. Minor release. |
 | 2.36.0 | 2026-12-29 | Spacecraft with moving parts, on Basilisk 2.13.0 (#613 and #623 to #636): arms and booms, solar arrays and booms that open during a run, docking and separation, a guided approach, an arm that catches a spacecraft, contact studies and joint loads, with templates 53 and 54 (scenario schema versions 39 to 44); a detailed satellite in every template, nine of them with solar array drives; the orbit and the attitude in numbers in the 3D view, and a colour of its own for the ground track. Results move a little with Basilisk 2.13.0, those of the templates with an attitude with their new satellites, and those of meshed thermal parts in a moved group (K-61 corrected). Minor release. |
 | 2.35.0 | 2026-12-28 | A faster app on Linux and Windows, and tools for the orbit (#596 to #612, #614 to #619): the plots, the 3D views, the look and the scenario's forms in C++, with the ray tracing and the thermal solver; a Windows setup program built with GCC, without Microsoft files; the central bodies' maps and the eclipse light in the 3D view; orbit design, coverage, orbit knowledge, Sun outages, a TLE from a run and the trajectory difference; more stop events and finite burns; the B-dot detumble with template 52 and wheel rotor modes (scenario schema versions 37 and 38); pages for beginners, for the sources and for the disclaimer; the fork's Basilisk folders brought up to the original. Runs with pulsed thrusters give other results (K-59 corrected). Minor release. |
@@ -198,7 +199,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.37.0, and the code is at 2.37.0.
+  release is 2.38.0, and the code is at 2.38.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

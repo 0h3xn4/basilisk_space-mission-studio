@@ -30,6 +30,9 @@ page can connect too.
 SpaceMissionStudio does not contain, change or start a ground tool. Get
 each tool from its makers, with its own licence.
 
+Nobody who is new to Yamcs has tried this guide yet. If a step is not clear,
+[tell us with a form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose).
+
 ## See a run in Yamcs
 
 1. Get Yamcs and unpack it. On Linux, type this in a terminal:

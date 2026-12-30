@@ -57,10 +57,10 @@ tells what to try next.
 | Subject | Examples |
 |---|---|
 | **Orbits** | Perturbations, station keeping, burns and transfers, formations, constellations, orbital lifetime |
-| **Spacecraft** | 3D model, sensors and actuators, payloads, pointing, power, radio links, thermal analysis, mass and power budgets |
+| **Spacecraft** | A gallery of satellites, 3D model, sensors and actuators, payloads, pointing and your own attitude controller, power, radio links, thermal analysis, mass and power budgets |
 | **Operations** | Ground-station passes, plans of images and downlinks, onboard data |
 | **Uncertainty** | Monte Carlo batches, sweeps of a value, requirements with a confidence bound |
-| **Software** | Tests of your own flight software and device firmware against the simulation, and the telemetry of a run in a ground tool |
+| **Software** | Tests of your own flight software and device firmware against the simulation, the telemetry of a run in a ground tool, and a run on the Software Bus of NASA cFS |
 | **Data exchange** | CSV, CCSDS orbit files, TLEs, a command line and a Python API |
 
 The [full list](SpaceMissionStudio/README.md#what-you-can-do) has a guide

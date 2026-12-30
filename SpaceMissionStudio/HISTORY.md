@@ -26350,3 +26350,42 @@ The records: SRelD issue 98 ("How 2.37.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.37.0).
+
+## Release 2.38.0 prepared (2026-12-30)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+goes from schema version 46 to 49.
+
+Contents since 2.37.0 (`git log 50bf473..develop`):
+- the link to NASA cFS with template 56 (#655, CFS-11 to CFS-76);
+- the attitude controllers: choose, design or program one, and test it, with
+  template 57 (#660, CTL-1 to CTL-10);
+- the gallery with the satellites of all example missions (#657, GAL-1 to
+  GAL-8);
+- the forms without JSON boxes (#656, NJ-1 to NJ-4);
+- the app's modules of each step in C++ (#662 and #663, STEP-1 to STEP-14);
+- the check that each template and example can be made from a blank scenario
+  (#658, TRC-1 to TRC-3);
+- the test runs that share out their work (#647, CI-14 and CI-15), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665),
+  and the record of the 2.37.0 publication (#661).
+
+Burki decided on 2026-12-30 not to wait for a try of the cFS guide by a
+person (CFS-77). Nobody has tried cFS in WSL. The release notes, the how-to
+and the known limitations say both.
+
+Results change by rounding only, with one exception: a formation of a user
+with the continuous control law. Burki accepted both on 2026-12-30.
+`docs/changes.md` lists each change.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.38.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.38.0` moved the waiting entries under
+2.38.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. SRelD issue 99 records the release, with the
+limitation K-68, the changed results K-69 and the closed problems K-70 and
+K-71. The SDP, SRS, ICD (a change record row, and the release that refuses
+schema version 47), CSD, SUM, `releasing.md` and both `README.md` files are up
+to date. The pictures and the PDF editions are new.
+
+The space weather is not refreshed: no package carries it since #440, and
+the app fetches it on its first start.

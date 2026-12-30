@@ -183,6 +183,11 @@ item was checked against Basilisk's own source.
     tracker + rate gyro + reaction-wheel speeds through Basilisk's
     `inertialUKF`), on purpose. No clean Basilisk example was found to
     verify one against.
+* **A controller of your own** (`designedController`, or a law in C).
+  [The page of its model](../models/flight-software-and-navigation.md#a-controller-of-your-own)
+  says what is calculated. The margins are those of a linear model of the
+  loop. The controller test flies one scenario from one attitude. Neither
+  qualifies a controller for flight.
 * **The reference gains of `engine.fsw.DEFAULT_MRP_GAINS` (`K=3.5`,
   `P=30.0`) are for a 900 kg*m^2 spacecraft.** They come from Basilisk's
   own `examples/BskSim` reference, with its FSW task at a 0.1s rate.
@@ -778,6 +783,8 @@ Out of scope:
 * **One spacecraft with cFS.** A run with cFS takes as long as its
   simulated time.
 * **Windows.** cFS has no version for Windows. We did not test it in WSL.
+* **The how-to of cFS.** No person has tried it yet. Automatic tests run its
+  steps on Linux with the real cFS, for less than one hour.
 
 [The limits of the link to cFS](../models/cfs.md#limits) has the rest.
 

@@ -38,6 +38,10 @@ simulation. It is not flight software.
 
 On Windows, cFS needs WSL. We did not test that.
 
+No person has tried this guide yet. Automatic tests run its steps on Linux
+with the real cFS. If a step is not clear,
+[tell us with a form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose).
+
 ## Build the cFS
 
 You do this once.
