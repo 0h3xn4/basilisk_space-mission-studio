@@ -52,7 +52,7 @@ from spacemissionstudio.cfs.errors import CfsError
 from spacemissionstudio.cfs.report import CfsReport
 from spacemissionstudio.cfs.flight_software import seconds_at
 from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession, link_from
-from spacemissionstudio.engine import run_store
+from spacemissionstudio.engine import run_store, step_modules
 from spacemissionstudio.engine.service import SimulationService
 from spacemissionstudio.engine.service_errors import SimulationServiceError
 from spacemissionstudio.ground_link import extension
@@ -639,7 +639,8 @@ def test_the_link_runs_no_python_in_a_step(pace):
         flown.sim_settings.dynamics_task_rate_s = 0.05  # [s]
         flown.sim_settings.duration_days = 10.0 / 86400.0  # [day]
     without = python_in_the_steps(lambda: fly(flown), 100)
-    assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
+    if step_modules.extension() is None:  # else there is no Python to count
+        assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
     with StandIn() as bus:
         linked = python_in_the_steps(lambda: fly_with(flown, bus, None if pace else NAVIGATION, pace=pace), 100,
                                      leave_out=("cfs_stand_in", "threading"))

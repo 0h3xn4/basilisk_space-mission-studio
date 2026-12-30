@@ -366,6 +366,7 @@ jobs:
           exit $LASTEXITCODE
       # The runner has no OpenGL of its own that the 3D views can use: Mesa draws in the processor, in this test only.
       - name: Mesa's OpenGL for the tests of the 3D views
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         env: *msys
         run: |
           pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
