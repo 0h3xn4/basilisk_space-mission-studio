@@ -204,6 +204,8 @@ jobs:
           "$python" -I -c "from spacemissionstudio.gui import native_pages as p; assert p.library(), 'the C++ pages do not load'"
           # The package's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           "$python" -I "$RUNNER_TEMP/check_bundled_compiler.py" "$RUNNER_TEMP/rw_firmware.c"
+          # A run sends its telemetry to a socket of this computer, and every packet arrives (GL-67).
+          "$python" -I "$RUNNER_TEMP/check_ground_link.py"
           "$python" -I - "$VERSION" <<'EOF'
           import os, sys
           from PySide6.QtWidgets import QApplication
@@ -222,9 +224,12 @@ jobs:
           SCRIPT
           cp "$GITHUB_WORKSPACE/SpaceMissionStudio/packaging/check_installed_data.py" "$RUNNER_TEMP/"
           cp "$GITHUB_WORKSPACE/SpaceMissionStudio/packaging/check_bundled_compiler.py" \
+            "$GITHUB_WORKSPACE/SpaceMissionStudio/packaging/check_ground_link.py" \
             "$GITHUB_WORKSPACE/SpaceMissionStudio/tests/data/fil/rw_reference/rw_firmware.c" "$RUNNER_TEMP/"
           # An empty support-data cache too: the kernels must come from the package.
-          sudo unshare --net sudo -u "$USER" env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" VERSION="$VERSION" \
+          # Only the loopback device is up, for the ground link: it reaches this computer and nothing else.
+          sudo unshare --net sh -c 'ip link set lo up && exec "$@"' sh \
+            sudo -u "$USER" env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" VERSION="$VERSION" \
             BSK_SUPPORT_DATA_CACHE="$RUNNER_TEMP/empty-support-data-cache" QT_QPA_PLATFORM=offscreen bash installed_check.sh
       # The bill of materials bundle_python.py wrote into the .deb's Python.
       - name: The .deb's bill of materials, and SHA256SUMS-linux
@@ -392,6 +397,9 @@ jobs:
           # The setup's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_bundled_compiler.py") (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\tests\data\fil\rw_reference\rw_firmware.c")
           if ($LASTEXITCODE -ne 0) { throw "the bundled compiler did not build or pass the reference firmware" }
+          # A run sends its telemetry to a socket of this computer, and every packet arrives (GL-67).
+          & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_ground_link.py")
+          if ($LASTEXITCODE -ne 0) { throw "the setup's ground link did not deliver a run's telemetry" }
           # The installed Python opens the main window and checks it in a
           # child process; packaging/gui_smoke.py stops that child from
           # outside once it has printed its marker (decisions F12-21,

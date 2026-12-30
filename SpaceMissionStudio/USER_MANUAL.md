@@ -2259,7 +2259,7 @@ nothing, and the app sends nothing to other computers. It shows the run
 after it ends, or while it runs ([While it runs](#while-it-runs)). It
 draws the items below.
 
-![The 3D View of a run of template 23: the camera Follow beside the satellite, over the day side of the Earth](docs/images/mission_view.png)
+![The 3D View of a run of template 35: the camera Follow above the satellite, over Egypt, with the ground that the satellite's own camera sees and the target in it](docs/images/mission_view.png)
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the

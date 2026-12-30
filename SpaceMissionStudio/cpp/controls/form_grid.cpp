@@ -20,6 +20,7 @@
 #include <QEvent>
 #include <QFormLayout>
 #include <QLabel>
+#include <QSet>
 #include <QWidget>
 
 #include <algorithm>
@@ -64,20 +65,31 @@ labelsOf(const QFormLayout* form)
     return labels;
 }
 
-/// Whether the form is a part of another form's field (a list of numbers beside its label).
-bool
-isInAField(const QFormLayout* form, const QWidget* page)
+/// The widgets in the field column of a form, beside a label: not those that take a whole row, whose own forms share the
+/// page's column. The layout that knows a field can lie inside another one, so it is not always that of the parent.
+QSet<const QWidget*>
+fieldsOf(const QList<QFormLayout*>& forms)
 {
-    for (QWidget* widget = form->parentWidget(); widget && widget != page; widget = widget->parentWidget()) {
-        const QWidget* holder = widget->parentWidget();
-        const auto* outer = holder ? qobject_cast<QFormLayout*>(holder->layout()) : nullptr;
-        int row = -1;
-        QFormLayout::ItemRole role = QFormLayout::SpanningRole;
-        if (outer)
-            outer->getWidgetPosition(widget, &row, &role);
-        if (row >= 0 && role == QFormLayout::FieldRole)
+    QSet<const QWidget*> fields;
+    for (const QFormLayout* form : forms)
+        for (int at = 0; at < form->count(); ++at) {
+            int row = -1;
+            QFormLayout::ItemRole role = QFormLayout::SpanningRole;
+            form->getItemPosition(at, &row, &role);
+            if (const QWidget* widget = form->itemAt(at)->widget(); widget && role == QFormLayout::FieldRole)
+                fields << widget;
+        }
+    return fields;
+}
+
+/// Whether the form is a part of another form's field (a list of numbers beside its label). The page's column must not
+/// count its labels: they start where the fields do, so the column would push itself to the right without end.
+bool
+isInAField(const QFormLayout* form, const QWidget* page, const QSet<const QWidget*>& fields)
+{
+    for (const QWidget* widget = form->parentWidget(); widget && widget != page; widget = widget->parentWidget())
+        if (fields.contains(widget))
             return true;
-    }
     return false;
 }
 
@@ -104,9 +116,12 @@ FormGrid::eventFilter(QObject*, QEvent* event)
 QList<QFormLayout*>
 FormGrid::shownForms() const
 {
+    const QList<QFormLayout*> all = m_page->findChildren<QFormLayout*>();
+    const QSet<const QWidget*> fields = fieldsOf(all);
     QList<QFormLayout*> forms;
-    for (QFormLayout* form : m_page->findChildren<QFormLayout*>())
-        if ((form->parentWidget() == m_page || form->parentWidget()->isVisibleTo(m_page)) && !isInAField(form, m_page))
+    for (QFormLayout* form : all)
+        if ((form->parentWidget() == m_page || form->parentWidget()->isVisibleTo(m_page)) &&
+            !isInAField(form, m_page, fields))
             forms << form;
     return forms;
 }
