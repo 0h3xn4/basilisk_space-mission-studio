@@ -140,4 +140,30 @@ inline Vector matrixToRotation(const Matrix& c)
     return { b[1] / sine * angle, b[2] / sine * angle, b[3] / sine * angle };
 }
 
+/// @brief `RigidBodyKinematics.MRP2EP`.
+inline std::array<double, 4> mrpToEulerParameters(const Vector& q)
+{
+    const double size = norm(q);
+    const double sum = 1.0 + size * size;
+    return { (1.0 - size * size) / sum, 2.0 * q[0] / sum, 2.0 * q[1] / sum, 2.0 * q[2] / sum };
+}
+
+/// @brief `RigidBodyKinematics.EP2MRP`.
+inline Vector eulerParametersToMrp(double scalar, const Vector& q)
+{
+    return over(q, scalar >= 0.0 ? 1.0 + scalar : scalar - 1.0);
+}
+
+/// @brief `RigidBodyKinematics.addMRP`: the attitude `first`, and then `second`.
+inline Vector mrpAfter(const Vector& first, const Vector& second)
+{
+    if (first[0] == -second[0] && first[1] == -second[1] && first[2] == -second[2]) {
+        return {};
+    }
+    const std::array<double, 4> a = mrpToEulerParameters(first), b = mrpToEulerParameters(second);
+    const Vector p{ a[1], a[2], a[3] }, q{ b[1], b[2], b[3] };
+    const Vector turned{ a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] };
+    return eulerParametersToMrp(a[0] * b[0] - dot(p, q), plus(plus(times(p, b[0]), times(q, a[0])), turned));
+}
+
 } // namespace sms::steps

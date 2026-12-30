@@ -59,7 +59,7 @@ from Basilisk.utilities import macros
 
 from ..config import registry
 from ..schema.scenario import OpticalNavigationConfig
-from . import build_journal, opnav
+from . import build_journal, native_modules, opnav
 from .results import TimeSeries
 
 VALID = 0  # measurement_state: a usable image
@@ -76,6 +76,8 @@ _TASK_PRIORITY = -10  # after the dynamics task (priority -1) at the same time
 
 class OpNavCamera(sysModel.SysModel):
     """The camera model (module docstring, step 1)."""
+
+    leastSigma = _MIN_SIGMA_PX  # for the module in C++
 
     def __init__(self, name: str, config: OpticalNavigationConfig, central_body: str, ideal_pointing: bool):
         super().__init__()
@@ -196,7 +198,7 @@ def build_optical_navigation(scSim, process, tag: str, sc_object, sun_state_msg,
     task_name = f"{tag}OpNavTask"
     process.addTask(scSim.CreateNewTask(task_name, macros.sec2nano(config.measurement_interval_s)), _TASK_PRIORITY)
 
-    camera = OpNavCamera(f"{tag}OpNavCamera", config, central_body, ideal_pointing)
+    camera = native_modules.of(OpNavCamera)(f"{tag}OpNavCamera", config, central_body, ideal_pointing)
     camera.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
     if sun_state_msg is not None:
         camera.sunStateInMsg.subscribeTo(sun_state_msg)

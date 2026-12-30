@@ -40,11 +40,13 @@ if not os.environ.get("SMS_STEP_MODULES_LIBRARY"):
     pytest.skip("SMS_STEP_MODULES_LIBRARY names no build of cpp/step_modules", allow_module_level=True)
 
 from Basilisk.architecture import messaging  # noqa: E402
+from Basilisk.utilities import RigidBodyKinematics as rbk  # noqa: E402
 from Basilisk.utilities import SimulationBaseClass, macros  # noqa: E402
 
 from spacemissionstudio.engine import (  # noqa: E402
     attitude_modes,
     attitude_timeline,
+    blinded_navigation,
     density_scale,
     detumble,
     disturbance_recorder,
@@ -53,8 +55,13 @@ from spacemissionstudio.engine import (  # noqa: E402
     jacchia_roberts,
     loop_margin,
     mode_manager,
+    landmark_navigation,
+    landmarks,
     native_modules,
+    optical_navigation,
+    polyhedron,
     power_modes,
+    sensor_models,
     shadows,
     slosh,
     step_modules,
@@ -62,7 +69,7 @@ from spacemissionstudio.engine import (  # noqa: E402
 )
 from spacemissionstudio.operations import execution  # noqa: E402
 from spacemissionstudio.schema.flight_software import ANY_MODE  # noqa: E402
-from spacemissionstudio.schema.scenario import SloshConfig  # noqa: E402
+from spacemissionstudio.schema.scenario import LandmarkNavigationConfig, OpticalNavigationConfig, SloshConfig  # noqa: E402
 
 _STEP_NS = 500_000_000  # [ns]
 
@@ -300,7 +307,55 @@ def _bodies(count: int) -> dict:
     return {f"add/{k}": _light for k in range(count)}
 
 
+def _near(rng, step: int):
+    """A spacecraft that is near a small planet, and often looks away from it."""
+    r = rng.normal(size=3)
+    return _payload("SCStates", r_BN_N=rng.uniform(5e6, 6e7) * r / np.linalg.norm(r), v_BN_N=rng.normal(size=3) * 5e3,
+                    sigma_BN=rng.uniform(-0.6, 0.6, 3))
+
+
+def _sun(rng, step: int):
+    return _payload("SpicePlanetState", PositionVector=rng.normal(size=3) * 1e11)
+
+
+def _receiver(**params) -> Case:
+    return Case(lambda: sensor_models._make_modules()[0], ("gnss", params, 1.0), {"scStateInMsg": _near}, {},
+                ("tLog", "positionLog", "velocityLog", "validLog"), settings={"RNGSeed": 41})
+
+
+def _camera(ideal: bool, **settings) -> Case:
+    config = OpticalNavigationConfig(field_of_view_deg=50.0, resolution_px=[640, 480], camera_mrp_cb=[0.1, -0.2, 0.05],
+                                     seed=9, max_phase_angle_deg=100.0, **settings)
+    return Case(lambda: optical_navigation.OpNavCamera, ("camera", config, "mars barycenter", ideal),
+                {"scStateInMsg": _near, "sunStateInMsg": _sun},
+                {"circlesOutMsg": ("valid", "planetIds", "circlesCenters", "circlesRadii", "uncertainty", "timeTag"),
+                 "cameraConfigOutMsg": ("cameraID", "fieldOfView", "resolution", "sigma_CB", "renderRate"),
+                 "attOutMsg": ("sigma_BN", "timeTag")},
+                ("tLog", "truthPositionLog", "truthVelocityLog", "measurementLog", "stateLog", "phaseAngleLog"),
+                tolerance=1e-12, steps=400)
+
+
+_TRACKERS = [blinded_navigation.Tracker("a", (1.0, 0.0, 0.0), 1.2, 1.4, 0.6, 1e5),
+             blinded_navigation.Tracker("b", (0.6, 0.0, 0.8), 1.4, 1.5, None)]
+
+
 _CASES = {
+    "GNSS receiver": _receiver(position_noise_m=5.0, velocity_noise_m_s=0.1),
+    "GNSS receiver with an antenna": _receiver(position_noise_m=5.0, velocity_noise_m_s=0.1, update_interval_s=1.6,
+                                               max_altitude_km=20000.0, nHat_B=[0.1, 0.0, 1.0], max_zenith_angle_deg=95.0),
+    "fine Sun sensor": Case(lambda: sensor_models._make_modules()[1],
+                            ("fss", {"nHat_B": [0.0, 0.3, 1.0], "noise_arcsec": 90.0, "lsb_arcsec": 30.0, "fov_deg": 150.0}, 0.0),
+                            {"scStateInMsg": _near, "sunInMsg": _sun, "sunEclipseInMsg": _light}, {},
+                            ("tLog", "angleLog", "validLog"), settings={"RNGSeed": 5}, tolerance=1e-12),
+    "blinded star trackers": Case(blinded_navigation._make_module, (
+        "nav", SimpleNamespace(transOutMsg=None), _TRACKERS, 5e4, 3.4e6, 1.0),
+        {"navAttInMsg": _attitude, "scStateInMsg": _near, "sunInMsg": _sun, "sunEclipseInMsg": _light, "moonInMsg":
+         _vector("SpicePlanetState", "PositionVector", 3e8)},
+        {"attOutMsg": ("timeTag", "sigma_BN", "omega_BN_B", "vehSunPntBdy")}, ("tLog", "blindedLog", "driftLog"),
+        settings={"RNGSeed": 77}, steps=400),
+    "optical camera": _camera(False),
+    "optical camera to the centre": _camera(True),
+    "optical camera without noise": _camera(True, center_noise_px=0.0, radius_noise_px=0.0),
     "density scale": Case(lambda: density_scale.DensityScale, (), {
         f"add/{k}": lambda rng, step: _payload("AtmoProps", neutralDensity=rng.uniform() * 1e-11, localTemp=900.0 + step)
         for k in range(3)}, {f"atmoOutMsgs/{k}": ("neutralDensity", "localTemp") for k in range(3)}, (),
@@ -553,3 +608,75 @@ def test_the_records_of_a_run_are_those_of_the_python_version(monkeypatch):
         assert np.any(ours)
         _same(ours, theirs, 0.0, mode.name)
     _same(*(one.tLog for one in loggers), 0.0, "tLog")
+
+
+def _boulder() -> polyhedron.Polyhedron:
+    """An irregular body with 8 corners and 12 triangles."""
+    rng = np.random.default_rng(1)
+    corners = np.array([[x, y, z] for x in (-1.0, 1.0) for y in (-1.0, 1.0) for z in (-1.0, 1.0)])
+    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    triangles = [t for a, b, c, d in faces for t in ((a, b, c), (a, c, d))]
+    return polyhedron.Polyhedron(corners * [9e3, 5e3, 4e3] * rng.uniform(0.8, 1.2, (8, 3)), np.array(triangles))
+
+
+@pytest.mark.parametrize("ideal", [True, False])
+@pytest.mark.parametrize("noise", [0.0, 1.0])
+def test_the_landmark_filter_finds_the_state_of_the_python_version(ideal, noise):
+    """The camera's inputs, and the filter's estimates, sigmas and residuals over 60 images on a path past a body, with
+    images that have no landmark."""
+    shape = _boulder()
+    config = LandmarkNavigationConfig(landmark_count=9, camera_mrp_cb=[0.1, 0.0, -0.2], pixel_noise_px=noise, seed=4)
+    points, _normals = landmarks.place_landmarks(shape, config.landmark_count, config.seed)
+    body = SimpleNamespace(gm_m3_s2=4.46e5, spin_rad_s=3.3e-4)  # [m^3/s^2], [rad/s]
+    start = np.array([3.0e4, 4e3, -2e3]), np.array([0.4, 3.0, 1.0])  # [m], [m/s]
+    states, sun, planet = messaging.SCStatesMsg(), messaging.SpicePlanetStateMsg(), messaging.SpicePlanetStateMsg()
+    seen = [messaging.LandmarkMsg() for _ in points]
+    both = []
+    for of in (native_modules.of, lambda python: python):
+        inputs = of(landmark_navigation.LandmarkCameraInputs)("inputs", config, ideal)
+        inputs.scStateInMsg.subscribeTo(states)
+        inputs.sunStateInMsg.subscribeTo(sun)
+        inputs.bodyStateInMsg.subscribeTo(planet)
+        module = of(landmark_navigation.LandmarkNavigationFilter)("filter", config, body, shape, points, *start)
+        module.attitudeInMsg.subscribeTo(inputs.scStateOutMsg)
+        module.bodyStateInMsg.subscribeTo(planet)
+        for message in seen:
+            module.addLandmark(message)
+        inputs.Reset(0)
+        module.Reset(0)
+        both.append((inputs, module))
+    rng = np.random.default_rng(6)
+    sun.write(_payload("SpicePlanetState", PositionVector=[2e11, 1e10, 3e10]), 0)
+    interval = 95_000_000_000  # [ns] more than one step of the propagation
+    for image in range(60):
+        nanos = image * interval
+        t = nanos * 1e-9
+        r, v = start[0] + start[1] * t, start[1]
+        turn = landmarks.rotation_z(body.spin_rad_s * t)
+        planet.write(_payload("SpicePlanetState", J20002Pfix=turn), nanos)
+        states.write(_payload("SCStates", r_BN_N=r, v_BN_N=v, sigma_BN=rng.uniform(-0.3, 0.3, 3)), nanos)
+        for inputs, _module in both:
+            inputs.UpdateState(nanos)
+        camera = rbk.MRP2C(np.array(config.camera_mrp_cb)) @ rbk.MRP2C(np.array(both[1][0].scStateOutMsg.read().sigma_BN))
+        pixels, _d = landmarks.project(points, r, turn, camera, 900.0)
+        for index, message in enumerate(seen):
+            visible = image % 7 != 3 and bool(rng.integers(2))
+            message.write(_payload("Landmark", isVisible=int(visible), pL=[int(p) for p in np.clip(pixels[index], -1e6, 1e6)]),
+                          nanos)
+        for _inputs, module in both:
+            module.UpdateState(nanos)
+    (inputs, module), (their_inputs, theirs) = both
+    for name in ("tLog", "truthPositionLog", "truthVelocityLog"):
+        _same(getattr(inputs, name), getattr(their_inputs, name), 0.0, name)
+    for message, fields in (("ephemerisOutMsg", ("r_BdyZero_N", "sigma_BN", "timeTag")),
+                            ("scStateOutMsg", ("r_BN_N", "v_BN_N", "sigma_BN"))):
+        for one in fields:
+            _same(getattr(getattr(inputs, message).read(), one), getattr(getattr(their_inputs, message).read(), one),
+                  1e-13, one)
+    for name in ("tLog", "seenLog"):
+        _same(getattr(module, name), getattr(theirs, name), 0.0, name)
+    for name in ("estimateLog", "sigmaLog", "residualLog"):
+        ours, reference = np.asarray(getattr(module, name)), np.asarray(getattr(theirs, name))
+        for column in range(ours.reshape(len(ours), -1).shape[1]):
+            _same(ours.reshape(len(ours), -1)[:, column], reference.reshape(len(ours), -1)[:, column], 1e-8, name)
+    assert np.isnan(theirs.residualLog).sum() >= 8

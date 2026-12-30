@@ -164,6 +164,8 @@ def _make_module():
         ``simpleNav``'s for the flight software; ``transOutMsg`` is
         ``simpleNav``'s own."""
 
+        limits = (SUN_RADIUS_M, MOON_RADIUS_M, UMBRA)  # for the module in C++
+
         def __init__(self, name: str, nav, trackers: list, drift_deg_h: float, central_radius_m: float,
                      record_interval_s: float):
             super().__init__()
@@ -236,7 +238,9 @@ def BlindedNavigation(name: str, nav, trackers: list, drift_deg_h: float, centra
     """A :class:`BlindedNavigationModule` (built on first use: Basilisk)."""
     global _MODULE
     if _MODULE is None:
-        _MODULE = _make_module()
+        from . import native_modules
+
+        _MODULE = native_modules.of(_make_module())
     return _MODULE(name, nav, trackers, drift_deg_h, central_radius_m, record_interval_s)
 
 

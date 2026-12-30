@@ -38,6 +38,7 @@
 #include "geodeticAccess.h"
 #include "jacchiaRoberts.h"
 #include "jointLoads.h"
+#include "landmarks.h"
 #include "messageStages.h"
 #include "missionPlan.h"
 #include "modeSwitch.h"
@@ -45,6 +46,7 @@
 #include "orbitBurns.h"
 #include "planetOrientation.h"
 #include "recorders.h"
+#include "sensors.h"
 #include "spacecraftCopies.h"
 %}
 
@@ -63,6 +65,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/AtmoPropsMsgPayload.h"
 %include "architecture/msgPayloadDefC/AttGuidMsgPayload.h"
 %include "architecture/msgPayloadDefC/AttRefMsgPayload.h"
+%include "architecture/msgPayloadDefC/CameraConfigMsgPayload.h"
 %include "architecture/msgPayloadDefC/CmdForceBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/CmdForceInertialMsgPayload.h"
 %include "architecture/msgPayloadDefC/CmdTorqueBodyMsgPayload.h"
@@ -72,13 +75,16 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
 %include "architecture/msgPayloadDefC/EarthRadiationMsgPayload.h"
 %include "architecture/msgPayloadDefC/EclipseMsgPayload.h"
+%include "architecture/msgPayloadDefC/EphemerisMsgPayload.h"
 %include "architecture/msgPayloadDefC/GroundStateMsgPayload.h"
 %include "architecture/msgPayloadDefC/HingedRigidBodyMsgPayload.h"
+%include "architecture/msgPayloadDefC/LandmarkMsgPayload.h"
 %include "architecture/msgPayloadDefC/LinearTranslationRigidBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/MTBCmdMsgPayload.h"
 %include "architecture/msgPayloadDefC/MagneticFieldMsgPayload.h"
 %include "architecture/msgPayloadDefC/NavAttMsgPayload.h"
 %include "architecture/msgPayloadDefC/NavTransMsgPayload.h"
+%include "architecture/msgPayloadDefC/OpNavCirclesMsgPayload.h"
 %include "architecture/msgPayloadDefC/PowerStorageStatusMsgPayload.h"
 %include "architecture/msgPayloadDefC/RWSpeedMsgPayload.h"
 %include "architecture/msgPayloadDefC/SCMassPropsMsgPayload.h"
@@ -95,6 +101,7 @@ struct ArrayMotorTorqueMsg_C;
 struct AtmoPropsMsg_C;
 struct AttGuidMsg_C;
 struct AttRefMsg_C;
+struct CameraConfigMsg_C;
 struct CmdForceBodyMsg_C;
 struct CmdForceInertialMsg_C;
 struct CmdTorqueBodyMsg_C;
@@ -104,13 +111,16 @@ struct DeviceCmdMsg_C;
 struct DeviceStatusMsg_C;
 struct EarthRadiationMsg_C;
 struct EclipseMsg_C;
+struct EphemerisMsg_C;
 struct GroundStateMsg_C;
 struct HingedRigidBodyMsg_C;
+struct LandmarkMsg_C;
 struct LinearTranslationRigidBodyMsg_C;
 struct MTBCmdMsg_C;
 struct MagneticFieldMsg_C;
 struct NavAttMsg_C;
 struct NavTransMsg_C;
+struct OpNavCirclesMsg_C;
 struct PowerStorageStatusMsg_C;
 struct RWSpeedMsg_C;
 struct SCMassPropsMsg_C;
@@ -213,10 +223,41 @@ class DynamicEffector;
 %feature("nodirector") PlanTimeline::IntegratedInit;
 %feature("nodirector") PlanTimeline::Reset;
 %feature("nodirector") PlanTimeline::UpdateState;
+%feature("director") GnssReceiver;
+%feature("nodirector") GnssReceiver::SelfInit;
+%feature("nodirector") GnssReceiver::IntegratedInit;
+%feature("nodirector") GnssReceiver::Reset;
+%feature("nodirector") GnssReceiver::UpdateState;
+%feature("director") FineSunSensor;
+%feature("nodirector") FineSunSensor::SelfInit;
+%feature("nodirector") FineSunSensor::IntegratedInit;
+%feature("nodirector") FineSunSensor::Reset;
+%feature("nodirector") FineSunSensor::UpdateState;
+%feature("director") BlindedNavigation;
+%feature("nodirector") BlindedNavigation::SelfInit;
+%feature("nodirector") BlindedNavigation::IntegratedInit;
+%feature("nodirector") BlindedNavigation::Reset;
+%feature("nodirector") BlindedNavigation::UpdateState;
+%feature("director") DiskCamera;
+%feature("nodirector") DiskCamera::SelfInit;
+%feature("nodirector") DiskCamera::IntegratedInit;
+%feature("nodirector") DiskCamera::Reset;
+%feature("nodirector") DiskCamera::UpdateState;
+%feature("director") LandmarkKalman;
+%feature("nodirector") LandmarkKalman::SelfInit;
+%feature("nodirector") LandmarkKalman::IntegratedInit;
+%feature("nodirector") LandmarkKalman::Reset;
+%feature("nodirector") LandmarkKalman::UpdateState;
 class DynamicObject;
 class HubEffector;
 %nodefaultctor ModeSource;
-%naturalvar ModeSwitch::wheel_limits_rad_s;  /* a list of Python for it */
+/* lists of Python for the numbers of the switch */
+%naturalvar ModeSwitch::wheel_limits_rad_s;
+%naturalvar ModeSwitch::tLog;
+%naturalvar ModeSwitch::modeLog;
+%naturalvar ModeSwitch::pointingErrorDegLog;
+%naturalvar ModeSwitch::switchLog;
+%naturalvar ModeSwitch::dueLog;
 %include "busLoad.h"
 
 %include "approach.h"
@@ -230,6 +271,8 @@ class HubEffector;
 %include "messageStages.h"
 %include "missionPlan.h"
 %include "recorders.h"
+%include "sensors.h"
+%include "landmarks.h"
 %include "commsPointing.h"
 %include "dockingControl.h"
 %include "downlink.h"

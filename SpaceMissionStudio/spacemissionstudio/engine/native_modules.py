@@ -440,6 +440,132 @@ class PlanArbitrator(_Twin, _module("PlanGuidance")):  # type: ignore[misc]
 _of_the_twin(PlanArbitrator, "writer")
 
 
+class _Noisy(_Twin):
+    """A module that draws the numbers that the Python one draws: thousands of standard normals at a time, for a
+    normal distribution with the mean 0 is the same numbers times its sigma."""
+
+    RNGSeed: Any  # of the C++ module
+    _numbers: Any = None  # the generator
+
+    def _generator(self) -> np.random.Generator:
+        """The one that a reset of the module makes."""
+        return np.random.default_rng(int(self.RNGSeed))
+
+    def normals(self, restart: bool) -> list[float]:
+        if restart:
+            self._numbers = self._generator()
+        return self._numbers.standard_normal(4096).tolist()
+
+
+class GnssReceiverModule(_Noisy, _module("GnssReceiver")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        settings = python.settings
+        self.positionNoise, self.velocityNoise = settings["position_noise_m"], settings["velocity_noise_m_s"]
+        self.interval, self.earthRadius = settings["update_interval_s"], python.earthRadius
+        self.maxZenithAngle = settings["max_zenith_angle_rad"]
+        self.maxAltitude = -1.0 if settings["max_altitude_m"] is None else settings["max_altitude_m"]
+        if settings["antenna_b"] is not None:
+            self.setAntenna(_numbers(python.unit(settings["antenna_b"])))
+
+    positionLog = _log("positionLog", 3)  # [m]
+    velocityLog = _log("velocityLog", 3)  # [m/s]
+    validLog = _log("validLog")
+
+
+_of_the_twin(GnssReceiverModule, "settings")
+
+
+class FineSunSensorModule(_Noisy, _module("FineSunSensor")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        settings = python.settings
+        self.setAxes(_numbers(settings["axes"]))
+        self.halfFieldOfView, self.noise = settings["half_fov_rad"], settings["noise_rad"]
+        self.step, self.umbra = settings["lsb_rad"], python.umbra
+
+    angleLog = _log("angleLog", 2)  # [rad]
+    validLog = _log("validLog")
+
+
+_of_the_twin(FineSunSensorModule, "settings")
+
+
+class BlindedNavigationModule(_Noisy, _module("BlindedNavigation")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.driftRadS, self.centralRadiusM = python.driftRadS, python.centralRadiusM
+        self.sunRadius, self.moonRadius, self.umbra = python.limits
+        self.clearTrackers()
+        for each in python.trackers:
+            self.addTracker(_numbers(each.boresight_b),
+                            [-1.0 if one is None else one for one in (each.sun_rad, each.earth_rad, each.moon_rad)],
+                            each.atmosphere_m)
+
+    blindedLog = _log("blindedLog")
+    driftLog = _log("driftLog")  # [rad]
+
+
+_of_the_twin(BlindedNavigationModule, "trackers", "transOutMsg")
+
+
+class OpNavCamera(_Noisy, _module("DiskCamera")):  # type: ignore[misc]
+    def _generator(self) -> np.random.Generator:
+        return np.random.default_rng(self._python.config.seed)
+
+    def _set_up(self, python) -> None:
+        config = python.config
+        self.idealPointing, self.bodyId, self.bodyRadiusM = python.idealPointing, python.bodyId, python.bodyRadiusM
+        self.fovRad, self.maxPhaseRad = python.fovRad, python.maxPhaseRad
+        self.width, self.height = python.resolution
+        self.setMount(_numbers(python.sigmaCB))
+        self.minRadius = config.min_radius_px
+        self.centreNoise, self.radiusNoise = config.center_noise_px, config.radius_noise_px
+        self.leastSigma, self.imageNanos = python.leastSigma, int(python.camera_payload().renderRate)
+
+    truthPositionLog = _log("truthPositionLog", 3)  # [m]
+    truthVelocityLog = _log("truthVelocityLog", 3)  # [m/s]
+    measurementLog = _log("measurementLog", 3)  # [px]
+    stateLog = _log("stateLog")
+    phaseAngleLog = _log("phaseAngleLog")  # [rad]
+
+
+_of_the_twin(OpNavCamera, "config", "resolution", "sigmaCB")
+
+
+class LandmarkCameraInputs(_Twin, _module("CameraStates")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.idealPointing = python.idealPointing
+        self.setMount(_numbers(python.dcmCB))
+
+    truthPositionLog = _log("truthPositionLog", 3)  # [m]
+    truthVelocityLog = _log("truthVelocityLog", 3)  # [m/s]
+
+
+class LandmarkNavigationFilter(_Noisy, _module("LandmarkKalman")):  # type: ignore[misc]
+    def _generator(self) -> np.random.Generator:
+        return self._python.rng
+
+    def _set_up(self, python) -> None:
+        kalman = python.filter
+        shape = kalman.shape
+        starts, ends, dyads = shape._edge_data()
+        self.setEdges(_numbers(shape.vertices[starts]), _numbers(shape.vertices[ends]), _numbers(dyads))
+        self.setFacets(_numbers(shape.vertices[shape.facets]), _numbers(shape.facet_normals))
+        self.setLandmarks(_numbers(kalman.landmarks_P))
+        self.setState(_numbers(kalman.x), _numbers(kalman.P))
+        self.setMount(_numbers(python.dcmCB))
+        self.density, self.spin = kalman.mu / shape.volume, kalman.spin
+        self.pixelNoise, self.pixelVariance = python.pixelNoise, kalman.R_px2
+        self.processNoise, self.focalLength, self.longestStep = kalman.q, kalman.f_over_w, kalman.maxStepS
+
+    def addLandmark(self, message) -> None:  # noqa: N802 -- Basilisk's style
+        self.landmarkInMsgs.resize(len(self.landmarkInMsgs) + 1)
+        self.landmarkInMsgs[len(self.landmarkInMsgs) - 1].subscribeTo(message)
+
+    estimateLog = _log("estimateLog", 6)  # [m], [m/s]
+    sigmaLog = _log("sigmaLog", 6)  # [m], [m/s]
+    seenLog = _log("seenLog")
+    residualLog = _log("residualLog")  # [px]
+
+
 def of(python_class: type) -> Any:
     """The class to build for the Python module ``python_class``: the one of
     the same name here, or ``python_class`` itself where there is no

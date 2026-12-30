@@ -50,9 +50,9 @@ find_package(bsk-sdk CONFIG REQUIRED)
 
 set(sources approach.cpp arrayDrive.cpp attitudeModes.cpp attitudeTimeline.cpp busLoad.cpp
             commsPointing.cpp dockingControl.cpp downlink.cpp facetForces.cpp formationControl.cpp
-            geodeticAccess.cpp jacchiaRoberts.cpp jointLoads.cpp messageStages.cpp missionPlan.cpp
-            movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp recorders.cpp
-            spacecraftCopies.cpp stationKeeping.cpp)
+            geodeticAccess.cpp jacchiaRoberts.cpp jointLoads.cpp landmarks.cpp messageStages.cpp
+            missionPlan.cpp movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp
+            recorders.cpp sensors.cpp spacecraftCopies.cpp stationKeeping.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
 bsk_add_swig_module(
   TARGET sms_step_modules
