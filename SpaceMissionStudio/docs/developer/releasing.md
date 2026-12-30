@@ -1483,6 +1483,15 @@ person who is new to Yamcs comes after the release (GL-68).
 The release then waited for the correction of form fields that moved by
 themselves (FORM-2), so the CHANGELOG heading has the date 2026-12-30.
 
+2.37.0 was published on 2026-12-30 for Linux and Windows. Its release pull
+request #654 was merged at 01:20:59 UTC as `50bf473`. CI on that commit
+([run 52653744733](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52653744733)) passed at 02:34. The tag
+workflow ([run 52664024466](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52664024466)) passed the release check and tagged
+`50bf473` at 02:36:17. The release workflow
+([run 52664168007](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52664168007)) passed, attached the 11 files and
+published the release at 04:25:48. The record of the publication sets the
+front-page `README.md` to 2.37.0.
+
 <!-- check-writing: on -->
 
 ---
