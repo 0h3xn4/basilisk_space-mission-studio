@@ -1492,6 +1492,15 @@ workflow ([run 52664024466](https://github.com/0h3xn4/basilisk_space-mission-stu
 published the release at 04:25:48. The record of the publication sets the
 front-page `README.md` to 2.37.0.
 
+2.38.0 was prepared on 2026-12-30 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.37.0 tag,
+#647, #655 to #658 and #660 to #665. It is a minor release because it adds
+features. The scenario file goes from schema version 46 to 49. Results
+change by rounding only, but for a formation with the continuous control law
+(`docs/changes.md`, SRelD K-69). It is for Linux and Windows:
+`packaging/releases_without_windows.txt` lists no version. The tries of the
+cFS how-to by a person, and of cFS in WSL, come after the release (CFS-77).
+
 <!-- check-writing: on -->
 
 ---

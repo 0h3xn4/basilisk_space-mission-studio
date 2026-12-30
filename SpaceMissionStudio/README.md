@@ -1,7 +1,7 @@
 # SpaceMissionStudio
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
-![Version 2.37.0](https://img.shields.io/badge/version-2.37.0-blue)
+![Version 2.38.0](https://img.shields.io/badge/version-2.38.0-blue)
 ![Basilisk 2.13.0](https://img.shields.io/badge/Basilisk-2.13.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
@@ -66,11 +66,12 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 | Orbits | Detailed gravity of the Earth, the Moon, Mars, Venus, Mercury and Jupiter. The Sun and the Moon, drag from real space weather, solar pressure, the Earth's albedo and infrared. Runs of up to about 10 years. | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Orbit keeping | LEO and GEO station keeping, formations, Walker constellations | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Maneuvers | Burns, Lambert transfers, reports and conditions in a Mission Sequence | [Mission Sequence](docs/user-manual/mission-sequence.md) |
-| Attitude | Pointing modes, star trackers, IMUs, sun sensors, magnetometers, reaction wheels, thrusters, torque rods, navigation errors, flexible arrays | [Attitude and hardware](docs/user-manual/attitude-and-hardware.md) |
+| Attitude | Pointing modes, star trackers, IMUs, sun sensors, magnetometers, reaction wheels, thrusters, torque rods, navigation errors, flexible arrays. Attitude controllers to choose, to design without code or to write in C, and a test that compares them | [Attitude and hardware](docs/user-manual/attitude-and-hardware.md) |
 | Power, link, data | Battery, power modes that change the load of a run, radio link margin with Eb/N0 and attenuation tables, onboard data and downlink | [Power, link and data](docs/user-manual/power-link-and-data.md) |
 | Budgets | Equipment list, power, mass, pointing error and propellant budgets; one report as PDF, Markdown or CSV | [Budgets](docs/user-manual/budgets.md) |
 | Lifetime | Orbital lifetime, deorbit, an ESA AD10-style propellant budget | [Lifetime and propellant](docs/user-manual/lifetime-and-budget.md) |
 | Radiation | The trapped protons and electrons along the orbit, and their dose behind an aluminium shield | [Radiation belts](docs/user-manual/lifetime-and-budget.md#radiation-belts) |
+| Satellites | A gallery with the satellites of all templates, for a new spacecraft or in place of another one | [Satellite gallery](docs/user-manual/satellite-gallery.md) |
 | 3D model | The spacecraft from shapes, `.obj` meshes or an IDM-CIC model, with its mass properties and equipment | [3D model](docs/user-manual/3d-model.md), [IDM-CIC](docs/user-manual/idm-cic.md) |
 | Design checks | Fields of view, thrusters, mass budget, launcher fit; disturbance torques, blinding, shading, re-entry | [Model analyses](docs/user-manual/model-analyses.md) |
 | Thermal | A thermal model on the 3D model: hot, cold and nominal cases, ray-traced radiation with arrays that turn, sweeps, a thermal Monte Carlo | [Thermal analysis](docs/user-manual/thermal.md) |
@@ -82,6 +83,7 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 | Exchange | CCSDS OPM, OMM and OEM files, TLEs, IDM-CIC models (read only) | [Orbit files](docs/user-manual/orbit-files.md) |
 | Flight software | Export as a C project, with starters for your own software in C, C++ and Python. Software-in-the-loop tests with one or more spacecraft and in Monte Carlo batches | [Flight software and SIL](docs/user-manual/flight-software-and-sil.md) |
 | Ground link | The telemetry of a run in a ground tool on the same computer, for example Yamcs, and commands from it to the run (from the installers only) | [Ground link](docs/user-manual/ground-link.md) |
+| NASA cFS | The flight software of a run on the Software Bus of a cFS that you built and started on the same Linux computer (from the installers only) | [Connect a run to NASA cFS](docs/user-manual/cfs.md) |
 | Firmware | Tests of your own device firmware against the simulation, built by the app or by your own Makefile or CMake project | [Firmware in the loop](docs/user-manual/firmware-in-the-loop.md) |
 | Automation | A command line for every analysis, and a Python API | [Command line](docs/user-manual/command-line.md), [Python API](docs/api.md) |
 | Offline | Nothing downloads without your consent. The app sends no data about its use. | [Reference data](docs/user-manual/reference-data.md) |
@@ -136,7 +138,7 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 
 ## Status and licence
 
-- **Version:** 2.37.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.37.0), [changelog](CHANGELOG.md)). The scenario format is version 46. Version 2.36.0 and older cannot open it. A spacecraft's budgets section is at its own version 4, which 2.33.0 and older cannot open. A thermal model has its own section version, 1 to 12, set by the options that it uses. The [ICD](compliance/docs/ICD.md) says what each version adds and which release opens it.
+- **Version:** 2.38.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.38.0), [changelog](CHANGELOG.md)). The scenario format is version 49. Version 2.37.0 and older cannot open it. A spacecraft's budgets section is at its own version 4, which 2.33.0 and older cannot open. A thermal model has its own section version, 1 to 12, set by the options that it uses. The [ICD](compliance/docs/ICD.md) says what each version adds and which release opens it.
 - **Platforms:** the Linux `.deb`, the Windows setup program and the wheel. The release workflow builds, installs and runs the two installers offline ([`packaging/README.md`](packaging/README.md)). CI runs the tests on Linux and Windows. macOS is not supported.
 - **Licence:** the European Union Public Licence v. 1.2 (EUPL-1.2, [`LICENSE`](LICENSE), German text [`LICENSE.de`](LICENSE.de)), from the release after 2.6.0. Releases 1.0.0 to 2.6.0 stay under the ISC licence.
 - **Basilisk** keeps its ISC licence and its copyright holders. The EUPL covers only the work in `SpaceMissionStudio/`. [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES) lists each bundled component with its licence.

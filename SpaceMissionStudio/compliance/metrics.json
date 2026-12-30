@@ -1,32 +1,32 @@
 {
  "date": "2026-12-30",
  "size": {
-  "sloc_total": 236643,
+  "sloc_total": 240733,
   "sloc_by_package": {
-   "(top level)": 8678,
-   "analyses": 6625,
-   "cfs": 2134,
-   "commands": 3828,
+   "(top level)": 8703,
+   "analyses": 7078,
+   "cfs": 2149,
+   "commands": 3868,
    "config": 1745,
-   "engine": 56518,
-   "fil": 10057,
-   "fsw_export": 3013,
-   "ground_link": 1699,
-   "gui": 100963,
+   "engine": 58304,
+   "fil": 10137,
+   "fsw_export": 3135,
+   "ground_link": 1697,
+   "gui": 102218,
    "idm": 1477,
    "model3d": 6133,
-   "operations": 3861,
+   "operations": 3872,
    "payloads": 2723,
-   "scenarios": 180,
-   "schema": 15180,
+   "scenarios": 182,
+   "schema": 15483,
    "sil": 3887,
    "thermal": 7942
   },
-  "test_sloc": 144345
+  "test_sloc": 145852
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 14870,
+  "functions": 15305,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -168,10 +168,6 @@
     17
    ],
    [
-    "spacemissionstudio/engine/data_handling.py::build_data_handling",
-    17
-   ],
-   [
     "spacemissionstudio/engine/pointing_budget.py::_requirement_traces",
     17
    ],
@@ -200,6 +196,10 @@
     16
    ],
    [
+    "spacemissionstudio/engine/data_handling.py::build_data_handling",
+    16
+   ],
+   [
     "spacemissionstudio/engine/monte_carlo.py::_create_sim",
     16
    ],
@@ -222,11 +222,11 @@
   ]
  },
  "tests": {
-  "test_functions": 7451,
+  "test_functions": 7523,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 232,
+  "corrective_commits": 236,
   "per_ksloc": 0.98,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }

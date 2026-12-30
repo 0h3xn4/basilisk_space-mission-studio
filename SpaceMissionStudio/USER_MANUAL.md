@@ -5741,7 +5741,8 @@ Its apps get the messages of the flight software, and they can command it.
   same results.
 - **The cFS of the sample mission has no password and listens on each network
   of the computer.** Close its port in the firewall.
-- The app has no code of cFS. cFS runs on Linux.
+- The app has no code of cFS. cFS runs on Linux. On Windows it needs WSL, and
+  we did not test that. No person has tried the guide below yet.
 
 [Connect a run to NASA cFS](docs/user-manual/cfs.md) has the steps.
 [cFS on the Software Bus](docs/models/cfs.md) describes the messages, the
