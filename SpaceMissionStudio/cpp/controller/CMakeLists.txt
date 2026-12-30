@@ -53,16 +53,16 @@ set(module "${CMAKE_CURRENT_SOURCE_DIR}/../../spacemissionstudio/fsw_export/app_
 set(sources "${module}/designedController.c")
 set(folder "${CMAKE_BINARY_DIR}/controller")
 bsk_add_swig_module(
-  TARGET sms_controller
-  INTERFACE sms_controller.i
+  TARGET designedController
+  INTERFACE designedController.i
   SOURCES ${sources}
   INCLUDE_DIRS "${module}"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
 if(WIN32)
-  target_link_options(sms_controller PRIVATE -static)  # as sms_core: no DLL of GCC beside it
+  target_link_options(designedController PRIVATE -static)  # as sms_core: no DLL of GCC beside it
 else()
-  target_sources(sms_controller PRIVATE ../ground_link/older_libstdcxx.cpp)
+  target_sources(designedController PRIVATE ../ground_link/older_libstdcxx.cpp)
 endif()
 # The app asks this file whether Basilisk fits before it loads the extension.
 bsk_add_extension_compatibility_guard(EXTENSION_NAME SpaceMissionStudio-controller OUTPUT_DIR "${folder}")

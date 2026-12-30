@@ -33,7 +33,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
-_PACKAGE = "_sms_native_controller"
+PACKAGE = "_sms_native_controller"
 MISSING = ("Your own controller needs the app's module for it, and this installation has none. The installers bring "
            "it; for an install from source, build cpp/controller and set SMS_CONTROLLER_LIBRARY to its folder.")
 
@@ -44,7 +44,7 @@ def _folder() -> Path:
 
 def installed() -> bool:
     """Whether this installation has the extension; it is not loaded for the answer."""
-    return (_folder() / "sms_controller.py").is_file()
+    return (_folder() / "designedController.py").is_file()
 
 
 @lru_cache(maxsize=1)
@@ -55,11 +55,11 @@ def extension() -> ModuleType:
         raise RuntimeError(MISSING)
     folder = _folder()
     # The folder is no part of the package in a developer's build, so it gets a name of its own.
-    package = ModuleType(_PACKAGE)
+    package = ModuleType(PACKAGE)
     package.__path__ = [str(folder.resolve())]
-    sys.modules[_PACKAGE] = package
+    sys.modules[PACKAGE] = package
     try:
-        importlib.import_module(f"{_PACKAGE}._bsk_compatibility").check_basilisk_compatibility()
-        return importlib.import_module(f"{_PACKAGE}.sms_controller")
+        importlib.import_module(f"{PACKAGE}._bsk_compatibility").check_basilisk_compatibility()
+        return importlib.import_module(f"{PACKAGE}.designedController")
     except ImportError as error:
         raise RuntimeError(f"The app's module for your own controller, in {folder}, cannot be used: {error}") from error

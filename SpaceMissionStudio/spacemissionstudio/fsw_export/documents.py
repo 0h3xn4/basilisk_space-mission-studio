@@ -137,7 +137,7 @@ def icd_markdown(cap: FswCapture) -> str:
              f"One rate group at {_rate_text(cap.rate_ns)}, in this order (the order Basilisk ran them):", "",
              "| Order | Module | Basilisk module | Source |", "|---|---|---|---|"]
     for i, m in enumerate(cap.modules, 1):
-        lines.append(f"| {i} | `{m.name}` | `{m.python_name}` | `basilisk/{MODULES[m.python_name].source}` |")
+        lines.append(f"| {i} | `{m.name}` | `{m.python_name}` | `{sources.exported(MODULES[m.python_name].source)}` |")
     lines.append("")
     lines += _flow_diagram(cap)
     lines += ["## 5 Interfaces", "", "### 5.1 Inputs", ""]
@@ -196,7 +196,7 @@ def traceability_markdown(cap: FswCapture, config_lines: dict[str, int]) -> str:
              "| GUI | Scenario | Config symbol | fsw_config.c line | Value | Source file |",
              "|---|---|---|---|---|---|"]
     for m in cap.modules:
-        source = f"`basilisk/{MODULES[m.python_name].source}`"
+        source = f"`{sources.exported(MODULES[m.python_name].source)}`"
         for p in m.params:
             value = p.value if not isinstance(p.value, dict) else f"{p.value.get('message_type')} struct"
             text = str(value)

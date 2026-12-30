@@ -16,7 +16,7 @@
 */
 
 /* The user's controller for Python: only what sets it up. */
-%module sms_controller
+%module designedController
 
 %include "architecture/utilities/bskException.swg"
 %default_bsk_exception();

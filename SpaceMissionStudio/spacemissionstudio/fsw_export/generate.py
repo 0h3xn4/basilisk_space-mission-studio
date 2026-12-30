@@ -187,7 +187,7 @@ def _wrap(text: str, indent: str = "    ", width: int = 116) -> str:
 
 
 def source_closure(module_names: list[str]) -> tuple[list[str], list[str]]:
-    vendored = set(sources.paths())
+    vendored = {*sources.paths(), *sources.app_paths()}
     wanted, types = set(), set()
     todo = []
     for name in module_names:
@@ -726,10 +726,11 @@ def _generate_traces(ctx: _Context) -> None:
 def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str], tests: list[str]) -> None:
     cap = ctx.capture
     project = re.sub(r"[^A-Za-z0-9_]", "_", f"fsw_{cap.spacecraft}")
-    lib = ["    " + f"basilisk/{p}" for p in basilisk_sources if p.endswith(".c")]
+    lib = ["    " + sources.exported(p) for p in basilisk_sources if p.endswith(".c")]
     lib += [f"    generated/cMsgCInterface/{t}Msg_C.c" for t in types]
     lib += [f"    generated/{name}" for name in ("fsw_config.c", "fsw_scheduler.c", "fsw_ports.c", "fsw_layout_check.c",
                                                    "fsw_log.c")]
+    own = " ${CMAKE_CURRENT_SOURCE_DIR}" if any(p in sources.app_paths() for p in basilisk_sources) else ""
     cm = [f"# Flight software of {_comment(cap.spacecraft)}, exported by SpaceMissionStudio (see README.md).",
           "cmake_minimum_required(VERSION 3.16)", f"project({project} C)", "",
           "# Basilisk's C code needs C11, and M_PI from the compiler's extensions (gnu11 for GCC and Clang).",
@@ -737,7 +738,7 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
           "# Comparing payloads, trace files and the SIL link: shared by the exported flight software and the adapter.",
           "add_library(fsw_support STATIC generated/fsw_compare.c generated/fsw_trace.c generated/fsw_leaves.c",
           "    generated/fsw_transport_socket.c generated/fsw_transport_pipe.c)",
-          "target_include_directories(fsw_support PUBLIC basilisk generated)",
+          f"target_include_directories(fsw_support PUBLIC basilisk generated{own})",
           "if(MSVC)", "    target_compile_definitions(fsw_support PUBLIC _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)",
           "else()", "    target_link_libraries(fsw_support PUBLIC m)", "endif()",
           "if(WIN32)", "    target_link_libraries(fsw_support PUBLIC ws2_32)", "endif()", "",
@@ -893,7 +894,7 @@ def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportRes
     if missing:
         raise ExportError(f"the capture has no layout for {missing}")
     for path in basilisk_files:
-        ctx.write(f"basilisk/{path}", sources.read(path))
+        ctx.write(sources.exported(path), sources.read(path))
     ctx.write("basilisk/LICENSE", sources.read("LICENSE"))
     for t in types:
         header, source = _message_interface(t)

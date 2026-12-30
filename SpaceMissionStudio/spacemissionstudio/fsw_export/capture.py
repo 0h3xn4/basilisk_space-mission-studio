@@ -64,6 +64,7 @@ from dataclasses import dataclass
 
 from .. import __version__ as _tool_version
 from . import cdecl, sources
+from ..engine.controller_extension import PACKAGE
 from .catalog import BASILISK_REVISION, BASILISK_VERSION, MODULES, NOT_EXPORTED
 from .digest import fsw_config_digest
 from .model import (Constant, FswCapture, InputLink, MessageType, ModuleInstance, Param, Port, layout_of)
@@ -274,7 +275,7 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
     ordered = _tasks_in_order(service, tasks, fsw_task_name)
     position = {id(m): i for i, m in enumerate(ordered)}
 
-    fsw_models = [m for m in ordered if type(m).__module__.startswith("Basilisk.fswAlgorithms.")
+    fsw_models = [m for m in ordered if type(m).__module__.startswith(("Basilisk.fswAlgorithms.", f"{PACKAGE}."))
                   and str(getattr(m, "ModelTag", "")).startswith(prefix)]
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
