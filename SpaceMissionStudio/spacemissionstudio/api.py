@@ -47,7 +47,7 @@ from pathlib import Path
 API_VERSION = 1
 
 __all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "ground_link_description",
-           "ground_link_files", "lifetime", "budget",
+           "ground_link_files", "cfs_description", "cfs_files", "cfs_status", "cfs_send", "cfs_start_plan", "lifetime", "budget",
            "launch_delays", "altitude_trade", "monte_carlo", "monte_carlo_case", "compare", "design_checks", "power_budget", "pointing_budget",
            "budget_report",
            "model_analyses",
@@ -105,7 +105,7 @@ def assumptions(scenario=None) -> dict:
     return {parameter.name: registry.value(parameter.name, scenario) for parameter in registry.parameters()}
 
 
-def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
+def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None, cfs=None):
     """Run ``scenario`` (its Mission Sequence when it has one) and return the
     results (``engine.results.ResultSet``, with ``provenance`` and
     ``warnings``). With ``out_dir``, also write one CSV per series and
@@ -117,24 +117,40 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
         its telemetry to a ground tool on this computer
         (:func:`ground_link_files` writes the files the tool needs).
         ``result.ground_link`` then tells what each link did.
+    :param cfs: a ``cfs.session.CfsLink``: the run is on the Software Bus of
+        a NASA cFS on this computer, and goes at real time. With ``out_dir``
+        it writes its messages there. ``CfsLink(repeat=...)`` takes this
+        file: the run then needs no cFS, and gives the same results.
+        ``result.cfs`` then tells what the link did.
+    :raises CfsError: the run cannot have cFS; the text says why.
     :raises GroundLinkError: the ground link cannot start: its part in C++ is
         not in this installation, the port is in use, or no ground tool
         connected in time.
     """
+    from contextlib import nullcontext
+    from dataclasses import replace
+
+    link_session, cfs_session = nullcontext(), nullcontext()
+    if cfs is not None:
+        from .cfs.session import CfsSession
+
+        if out_dir is not None and cfs.record_dir is None:
+            cfs = replace(cfs, record_dir=str(out_dir))
+        cfs_session = CfsSession(cfs, scenario)
     if ground_link is not None:
         from .ground_link.session import GroundLinkSession
 
-        with GroundLinkSession(ground_link) as session:
-            return _run(scenario, out_dir, allow_scripts, session)
-    return _run(scenario, out_dir, allow_scripts, None)
+        link_session = GroundLinkSession(ground_link)
+    with cfs_session as on_bus, link_session as session:
+        return _run(scenario, out_dir, allow_scripts, session, on_bus)
 
 
-def _run(scenario, out_dir, allow_scripts: bool, session):
+def _run(scenario, out_dir, allow_scripts: bool, session, on_bus):
     from .engine.service import SimulationService
     from .schema.command import runs_sequence
 
     service = SimulationService(scenario, journal=True)  # the lineage's configured_by (TR-99)
-    service.ground_link = session
+    service.ground_link, service.cfs = session, on_bus
     if runs_sequence(scenario.mission_sequence):
         from .engine.mission_engine import MissionEngine
 
@@ -176,6 +192,56 @@ def ground_link_files(scenario, folder, ground_link=None, base_dir=None, program
     from .ground_link.files import write_files
 
     return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None, programs, tool)
+
+
+def cfs_description(scenario, spacecraft=None, base_dir=None, program=None):
+    """What a run of ``scenario`` has for NASA cFS: its messages with their
+    IDs, the parameters, the modes and the commands
+    (``cfs.flight_software.FlightSoftware``). ``program``: for a SIL run, the
+    flight software program; it is started and asked which commands it takes."""
+    from .cfs.describe import describe
+
+    return describe(scenario, spacecraft, str(base_dir) if base_dir is not None else None, program)
+
+
+def cfs_files(scenario, folder, spacecraft=None, base_dir=None, program=None, plan=None) -> list[Path]:
+    """Write what a NASA cFS needs for a run of ``scenario`` into
+    ``folder``: the change of its schedule table, C headers, the XTCE file,
+    the lists of commands and parameters, and the steps. Returns the paths
+    (``cfs.files.write_files``). ``program``: as in
+    :func:`cfs_description`. ``plan``: a plan of :func:`plan_schedule` or
+    :func:`plan_load`, whose command schedule becomes stored commands of the
+    app SC. The mode changes of the scenario become limits of the app LC."""
+    from .cfs.files import write_files
+
+    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None, program, plan)
+
+
+def cfs_status(cfs=None):
+    """Whether a cFS answers on this computer, its version and how quick it
+    is (``cfs.control.CfsStatus``). ``cfs``: a ``cfs.session.CfsLink`` with
+    other ports."""
+    from .cfs.describe import status
+
+    return status(cfs)
+
+
+def cfs_send(command: str, *arguments: float, cfs=None) -> None:
+    """Send a command of the adapter through cFS to the run that is
+    connected, for example ``cfs_send("SET_WHEEL_AVAILABLE", 1, 0)``. The run
+    tells its result as an event."""
+    from .cfs.describe import send
+
+    send(command, list(arguments), cfs)
+
+
+def cfs_start_plan(cfs=None) -> None:
+    """The app SC of cFS loads the stored commands of the plan and starts
+    them, during a run. With ``start_plan`` of a ``cfs.session.CfsLink`` this
+    is done with the start of the run."""
+    from .cfs.describe import start_plan
+
+    start_plan(cfs)
 
 
 def summary(result) -> list:

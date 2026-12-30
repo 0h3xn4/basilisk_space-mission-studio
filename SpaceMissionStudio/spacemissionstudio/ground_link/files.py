@@ -69,7 +69,7 @@ def write_files(scenario, folder, settings: LinkSettings | None = None, model_ba
     if writer is not None:
         run = writers.RunLinks(scenario.name, ADDRESS, settings.transport, links, folder / writer.key)
         texts |= {f"{writer.key}/{name}": text for name, text in _texts_of(writer, run).items()}
-    return _write(folder, texts, _what_for(scenario, settings, programs or {}, tool))
+    return write_texts(folder, texts, _what_for(scenario, settings, programs or {}, tool))
 
 
 def _texts_of(writer, run) -> dict[str, str]:
@@ -95,10 +95,8 @@ def _what_for(scenario, settings: LinkSettings, programs, tool: str | None) -> d
 
 def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str | None = None) -> str:
     """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
-    try:
-        record = json.loads((Path(folder) / RECORD_NAME).read_text(encoding="utf-8"))
-        written, made_for = str(record["written"]), dict(record["for"])
-    except (OSError, ValueError, KeyError, TypeError):
+    written, made_for = written_for(folder)
+    if not written:
         return ""
     wanted = _what_for(scenario, settings, programs, tool)
     if made_for == wanted:
@@ -108,21 +106,37 @@ def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str 
     return f"Written {written} for other settings of the link. Write them again."
 
 
-def _write(folder: Path, texts: dict[str, str], what_for: dict) -> list[Path]:
+def written_for(folder, record_name: str = RECORD_NAME) -> tuple[str, dict]:
+    """When the app wrote the files in ``folder``, and for what; ("", {}) when it wrote none there."""
+    try:
+        record = json.loads((Path(folder) / record_name).read_text(encoding="utf-8"))
+        return str(record["written"]), dict(record["for"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", {}
+
+
+def write_texts(folder: Path, texts: dict[str, str], what_for: dict, record_name: str = RECORD_NAME,
+                error: type[Exception] = GroundLinkError, tidy: bool = False) -> list[Path]:
     """Write ``texts`` (path in the folder -> text), and which they are and
-    ``what_for`` into :data:`RECORD_NAME`, so that the next call knows its
-    own files."""
-    record = folder / RECORD_NAME
+    ``what_for`` into ``record_name``, so that the next call knows its own
+    files. Raises ``error`` before it writes anything when another file is
+    in the way. ``tidy``: a file of an earlier call that ``texts`` does not
+    have goes away, when it is still as the app wrote it."""
+    record = folder / record_name
     try:
         ours = dict(json.loads(record.read_text(encoding="utf-8"))["files"])
     except FileNotFoundError:
         ours = {}
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise GroundLinkError(f"{record} cannot be read ({exc}): choose another folder") from None
+        raise error(f"{record} cannot be read ({exc}): choose another folder") from None
     in_the_way = [name for name in texts if (folder / name).exists() and _digest((folder / name).read_bytes()) != ours.get(name)]
     if in_the_way:
-        raise GroundLinkError(f"{folder} has files that would be lost, because they are not as the app wrote them: "
-                              f"{', '.join(in_the_way)}. Move them, or choose another folder")
+        raise error(f"{folder} has files that would be lost, because they are not as the app wrote them: "
+                    f"{', '.join(in_the_way)}. Move them, or choose another folder")
+    for name in [name for name in ours if tidy and name not in texts]:
+        if (folder / name).is_file() and _digest((folder / name).read_bytes()) == ours[name]:
+            (folder / name).unlink()
+            del ours[name]
     for name, text in texts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)

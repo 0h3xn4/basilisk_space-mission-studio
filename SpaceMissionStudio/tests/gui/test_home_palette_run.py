@@ -137,7 +137,8 @@ def test_the_sil_spacecraft_label_shows_only_with_its_list(qtbot):
     page.show_mode("sil")
     page.show()
     page.set_sil_spacecraft([], lambda _name: None)
-    labels = [label for label in page.findChildren(QLabel) if label.text() == "Spacecraft"]
+    labels = [label for label in page.findChildren(QLabel) if label.text() == "Spacecraft"
+              and not page.cfs.isAncestorOf(label)]  # the list of the link to cFS is another one
     assert len(labels) == 1
     assert not labels[0].isVisibleTo(page) and not page.sil_combo.isVisibleTo(page)
     assert page.sil_none_label.isVisibleTo(page)

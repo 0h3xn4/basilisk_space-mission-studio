@@ -14,13 +14,14 @@
 #
 #
 #
-"""Check that a package has no code of a ground tool.
+"""Check that a package has no code of a ground tool or of NASA cFS.
 
 The app writes files for ground tools such as Yamcs and AIT-Core and
 exchanges packets with them. They stay separate programs with their own
 licences, so nothing of them may be in a package of the app
 (docs/ground-link/GROUND_LINK_PLAN.md, section 10.4). The tools that only
 build the ground link, bsk-sdk and SWIG, may not be in one either (GL-12).
+Nor may NASA cFS: the user gets it from NASA (CFS-69).
 
 Usage: ``python check_no_ground_tool.py PATH...``, where a PATH is a
 folder or a wheel. The check looks for
@@ -30,7 +31,8 @@ folder or a wheel. The check looks for
   ground tool or a build tool;
 - a Python import of one;
 - a text with the notice of the GNU Affero General Public License;
-- a class name of Yamcs.
+- a class name of Yamcs;
+- a program or a source file of cFS, by its name or by the notice at its start.
 
 ``ALLOWED`` lists each file of the app that may have one of these, with
 the reason. Exit status 0 when nothing is found, else 1.
@@ -65,6 +67,9 @@ _IMPORT = re.compile(rb"^[ \t]*(?:from|import)[ \t]+(?:" + b"|".join(sorted(
 _AGPL = re.compile(rb"GNU\s+AFFERO\s+GENERAL\s+PUBLIC\s+LICENSE\s+Version\s+3|terms\s+of\s+the\s+GNU\s+Affero\s+General"
                    rb"|Licen[sc]e(?:-Identifier|-Expression)?:\s*\"?(?:GNU\s+)?A(?:GPL|ffero)", re.IGNORECASE)
 _CLASS = re.compile(rb"\borg[./]yamcs\b")
+#: The program, the headers of its core and of its operating system layer, and the first line of each of its files.
+_CFS_FILE = re.compile(r"(?:^|/)(?:core-cpu\d+(?:\.exe)?|(?:cfe|osapi|cfe_\w+|osapi-[\w-]+)\.[ch])$", re.IGNORECASE)
+_CFS_NOTICE = re.compile(rb"NASA\s+Docket\s+No\.\s+GSC-")
 
 
 def _named(path: str) -> bool:
@@ -106,14 +111,15 @@ def _files(root: Path):
 
 
 def findings(root: Path) -> list[str]:
-    """What of a ground tool or a build tool is in ``root``, a folder or a wheel."""
+    """What of a ground tool, a build tool or cFS is in ``root``, a folder or a wheel."""
     found = []
     for path, content in _files(root):
         source = re.sub(r"__pycache__/([^/.]+)\.[^/]*\.pyc$", r"\1.py", path)  # allowed as its source file is
         seen = [("java", "a Java file", _java(path, content)), ("name", "the name of a tool", _named(path)),
                 ("import", "imports a tool", path.endswith(".py") and _IMPORT.search(content) is not None),
                 ("agpl", "a notice of the AGPL", _AGPL.search(content) is not None),
-                ("class", "a class name of Yamcs", _CLASS.search(content) is not None)]
+                ("class", "a class name of Yamcs", _CLASS.search(content) is not None),
+                ("cfs", "code of NASA cFS", _CFS_FILE.search(path) or _CFS_NOTICE.search(content))]
         for kind, text, there in seen:
             if there and not any(kind == allowed and fnmatch.fnmatchcase("/" + source, pattern)
                                  for allowed, pattern, _reason in ALLOWED):
@@ -129,7 +135,7 @@ def main(argv: list[str]) -> int:
     for line in found:
         print(f"GROUND TOOL CHECK: {line}", file=sys.stderr)
     if not found:
-        print("No code of a ground tool in " + ", ".join(argv))
+        print("No code of a ground tool or of NASA cFS in " + ", ".join(argv))
     return 1 if found else 0
 
 

@@ -30,7 +30,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFormLayout, QVBoxLayout, QWidget
 
 from ..schema import flight_software as fs
-from .firmware_editor import RecordList, _ApplyBar, _note, _scrolled
+from .firmware_editor import RecordList, WaitingBody, _ApplyBar, _note, _scrolled
 from .theme import SPACE
 from .widgets import ComboBox, finish_form
 
@@ -101,7 +101,8 @@ class FlightSoftwareEditor(QWidget):
         column.addStretch(1)
         finish_form(body)
         self._tables = (self.modules.table, self.modes.table, self.transitions.table)
-        layout = QVBoxLayout(self)
+        self.body = WaitingBody(self)
+        layout = QVBoxLayout(self.body)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(_scrolled(body), 1)
         self.bar = _ApplyBar("Check the values and put them into the scenario (Undo takes them back).")
@@ -136,8 +137,11 @@ class FlightSoftwareEditor(QWidget):
         """The scenario as edited (None while it does not validate). The
         same sections again keep the edits not applied."""
         self._scenario = scenario
-        self.setEnabled(scenario is not None)
         craft = [sc for sc in scenario.spacecraft if sc.fsw_mode is not None] if scenario is not None else []
+        if scenario is None:
+            self.body.set_on(False)
+        else:
+            self.body.set_on(bool(craft), "No spacecraft has a pointing mode: give one its FSW mode in its Attitude section first.")
         loaded = {sc.name: copy.deepcopy(sc.flight_software) for sc in craft}
         if scenario is not None and loaded == self._loaded and self.spacecraft.count() == len(loaded):
             return
@@ -150,9 +154,7 @@ class FlightSoftwareEditor(QWidget):
             self.spacecraft.setCurrentText(shown)
         self.spacecraft.blockSignals(False)
         self._show_spacecraft(self.spacecraft.currentText())
-        self.bar.say("" if craft or scenario is None else
-                     "No spacecraft has a pointing mode: give one its FSW mode in its Attitude section first.")
-        self.setEnabled(bool(craft))
+        self.bar.say("")
 
     def revert(self) -> None:
         """Show the sections as the scenario has them."""

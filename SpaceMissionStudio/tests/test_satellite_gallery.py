@@ -91,6 +91,7 @@ def test_every_satellite_is_a_valid_new_spacecraft(attitude):
         _scenario(made, setup).validate()
         assert made.dry_mass_kg == pytest.approx(source.dry_mass_kg, rel=1e-9), satellite.key
         assert made.orbit.type == "classical_elements" and made.station_keeping is None
+        assert made.ground_link is None and made.cfs is None
         assert made.drag_area_m2 > 0.0
         if attitude:
             assert [asdict(a) for a in made.actuators] == [asdict(a) for a in source.actuators]

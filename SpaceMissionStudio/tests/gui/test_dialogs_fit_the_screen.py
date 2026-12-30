@@ -66,6 +66,16 @@ def _orbit_switch(_tmp_path):
     return OrbitSwitchDialog(None, "Classical elements", "Cartesian state", elements, converted, converted, "")
 
 
+def _cfs_command(_tmp_path):
+    from spacemissionstudio.cfs.flight_software import FlightSoftware, Parameter
+    from spacemissionstudio.gui.cfs_command_dialog import CfsCommandDialog
+    from spacemissionstudio.sil.contract import CommandSpec
+
+    software = FlightSoftware("sat-1", (), (), (Parameter(0, "mrpFeedback.K", "N*m", "Proportional gain", 3.5, "control_params.K", False),),
+                              ("nadir", "charge"), 4, ("Camera",), True, 0x0A00, 0x1A00, (CommandSpec("SET_GAINS", 3, "Three gains"),))
+    return CfsCommandDialog(software)
+
+
 def _model_editor(_tmp_path):
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 
@@ -224,6 +234,7 @@ _FACTORIES = {
     "help_dialog.ImageViewer": _image_viewer,
     "mission_sequence_editor._CommandEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.mission_sequence_editor")._CommandEditorDialog(spacecraft_names=["sat-1"]),
+    "cfs_command_dialog.CfsCommandDialog": _cfs_command,
     "command_palette.CommandPalette": _simple("command_palette", "CommandPalette", []),
     "ccsds_dialogs.OemOptionsDialog": _simple("ccsds_dialogs", "OemOptionsDialog", 10),
     "ccsds_dialogs.CcsdsCheckDialog": lambda p: importlib.import_module(

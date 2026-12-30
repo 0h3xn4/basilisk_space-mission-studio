@@ -15,7 +15,7 @@
 #
 #
 """The check that a package has no code of a ground tool
-(packaging/check_no_ground_tool.py, decision GL-63): it finds each kind of
+or of NASA cFS (packaging/check_no_ground_tool.py, decisions GL-63 and CFS-69): it finds each kind of
 planted file, and lets the app's own writers and texts pass."""
 
 import importlib.util
@@ -54,6 +54,10 @@ def _archive(path: Path, member: str) -> bytes:
     (f"{_SITE}/other/mdb.xml", b"<!-- under the terms of the GNU Affero General Public License -->", "a notice of the AGPL"),
     (f"{_SITE}/other-1.0.dist-info/METADATA", b"Name: other\nLicense-Expression: AGPL-3.0-only\n", "a notice of the AGPL"),
     (f"{_SITE}/spacemissionstudio/config.yaml", b"class: org.yamcs.tctm.TcpTmDataLink\n", "a class name of Yamcs"),
+    ("share/cfs/core-cpu1", b"\x7fELF", "code of NASA cFS"),
+    (f"{_SITE}/spacemissionstudio/cfs/cfe_sb.h", b"", "code of NASA cFS"),
+    (f"{_SITE}/spacemissionstudio/cfs/table.c", b"/***\n * NASA Docket No. GSC-19,200-1, and identified as \"cFS Draco\"\n",
+     "code of NASA cFS"),
 ])
 def test_a_planted_file_is_found(check, tmp_path, path, content, finding):
     """Each kind of file fails the check, with its path and what was found."""

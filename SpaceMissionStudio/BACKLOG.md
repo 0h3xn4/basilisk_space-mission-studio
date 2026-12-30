@@ -148,8 +148,16 @@ features, is in "Done". These two follow, in this order.
   - Result of phase 1: the design with its questions for the owner is
     `docs/cfs/CFS_PLAN.md`, the trial is `docs/developer/cfs-trial/`.
     The owner approved it with all its recommendations on 2026-12-29
-    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones,
-    after the ground link is in `develop`.
+    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones.
+  - Built: M1, the link, the commands and the time; M2, the files for a cFS
+    and the settings in the scenario file; M3, the window and the how-to
+    (`docs/models/cfs.md`, `docs/user-manual/cfs.md`); M4, the exchange with
+    a flight software program in C++, and such a program with cFS; M5, the
+    stored commands of a plan and the mode changes as limits; M6, the record
+    of a run and its repeat without cFS; M7, the packages and the records.
+  - Next: M8 of the plan's section 15.
+  - Before the release that has it: the owner or a person who does not know
+    cFS does the how-to once, and a person with Windows tries it with WSL.
 
 ### Drop unless a user asks
 

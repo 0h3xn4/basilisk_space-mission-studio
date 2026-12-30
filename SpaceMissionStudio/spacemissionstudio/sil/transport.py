@@ -188,6 +188,9 @@ class Listener:
     """Where the flight software connects. ``kind`` is ``"unix"``,
     ``"tcp"`` or ``"auto"`` (Unix-domain where there is one, else TCP)."""
 
+    #: What makes the transport of the connected socket. A run with the part in C++ sets another one.
+    transport_of: Callable = SocketTransport
+
     def __init__(self, kind: str = "auto"):
         if kind == "auto":
             kind = "tcp" if sys.platform == "win32" or not hasattr(socket, "AF_UNIX") else "unix"
@@ -219,7 +222,7 @@ class Listener:
     def started(self) -> None:
         """Nothing to do once the program runs (see :meth:`PipeLink.started`)."""
 
-    def accept(self, timeout_s: float | None, gone: Callable[[], str | None] = lambda: None) -> SocketTransport:
+    def accept(self, timeout_s: float | None, gone: Callable[[], str | None] = lambda: None) -> Transport:
         """The first connection within ``timeout_s`` (None: no limit, debug
         mode). ``gone()`` is asked between waits; a reason from it (the
         program exited) ends the wait."""
@@ -236,7 +239,7 @@ class Listener:
                 connection, _ = self._sock.accept()
             except TimeoutError:
                 continue
-            return SocketTransport(connection)
+            return self.transport_of(connection)
 
     def close(self) -> None:
         try:
@@ -381,6 +384,7 @@ class PipeLink:
     ends, so a program that exits closes the link)."""
 
     kind = "pipe"
+    transport_of: Callable = PipeTransport  # as Listener.transport_of
 
     def __init__(self):
         to_program_read, to_program_write = os.pipe()
@@ -418,7 +422,7 @@ class PipeLink:
             _close_fd(fd)
         self._child = ()
 
-    def accept(self, timeout_s: float | None, gone: Callable[[], str | None] = lambda: None) -> PipeTransport:
+    def accept(self, timeout_s: float | None, gone: Callable[[], str | None] = lambda: None) -> Transport:
         """The transport at once: a pipe has no connection to wait for.
         The handshake's own time limit covers a program that never sends
         ``HELLO``. ``gone()`` is asked once, as :meth:`Listener.accept` does."""
@@ -426,7 +430,7 @@ class PipeLink:
         if reason:
             raise SilLinkClosed(reason)
         if self._transport is None:
-            self._transport = PipeTransport(*self._ours)
+            self._transport = self.transport_of(*self._ours)
         return self._transport
 
     def close(self) -> None:

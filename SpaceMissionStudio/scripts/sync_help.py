@@ -54,7 +54,7 @@ MANUAL = TOOL / "USER_MANUAL.md"
 HELP = TOOL / "spacemissionstudio" / "help"
 MODELS = TOOL / "docs" / "models"
 SINGLE_PAGES = (TOOL / "docs" / "disclaimer.md", TOOL / "docs" / "sources.md",
-                TOOL / "docs" / "user-manual" / "ground-link.md")
+                TOOL / "docs" / "user-manual" / "ground-link.md", TOOL / "docs" / "user-manual" / "cfs.md")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 PAGE_MAP = HELP / "page_map.json"
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")

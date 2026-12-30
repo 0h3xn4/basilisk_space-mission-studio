@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 290 |
+| OK | 302 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 309 |
+| All | 321 |
 
 The audit fixed these items:
 
@@ -85,7 +85,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
+`pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
 `fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
@@ -124,6 +124,8 @@ targets from a CSV or GeoJSON file.
 | Payloads: what an instrument of each kind gives (camera, thermal infrared camera, imaging radar, signal receiver, weather profiles from GNSS, altimeter, camera for other satellites and debris, broadband antenna with several beams), in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | Payloads: pass the data, the power, the heat and the detector on to the run and the plan | **Scenario › Payloads** › **Pass on** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | What a run sends to a ground tool, and the names, units and ranges of a program's commands | **Scenario › Ground link** › List the packets, **Apply** | [Ground link](../user-manual/ground-link.md#change-what-the-run-sends) | `tests/gui/test_ground_link_editor.py` | OK |
+| How the messages of the flight software go to NASA cFS | **Scenario › NASA cFS** › List the messages, **Apply** | [cFS](../user-manual/cfs.md#change-what-goes-to-cfs) | `tests/gui/test_cfs_editor.py` | OK |
+| NASA cFS decides the mode changes | **Scenario › NASA cFS** › Decided by, **Apply** | [cFS](../user-manual/cfs.md#let-cfs-decide-the-mode-changes) | `tests/gui/test_cfs_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
@@ -255,7 +257,10 @@ targets from a CSV or GeoJSON file.
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
 | A run that a ground tool follows and commands | **Run › Run** › Ground link: the switch, Transport, Port, Take commands from the ground tool; during the run, **Ground link of this run** | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py` | OK |
+| A run on the Software Bus of NASA cFS | **Run › Run** › NASA cFS: the switch, the ports, Test the connection; during the run, **cFS in this run** | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
 | Files for a ground tool: XTCE, Yamcs, AIT-Core | **Run › Run** › Ground link: Write files... | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_section.py` | OK |
+| Files for NASA cFS: headers, schedule entry, XTCE | **Run › Run** › NASA cFS: Write files for cFS... | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
+| The commands of a plan, flown by NASA cFS | **Run › Run** › NASA cFS: With the commands of the plan, Start them with the run; **cFS in this run** › Commands: Start the plan | [cFS](../user-manual/cfs.md#fly-a-plan-from-cfs) | `tests/gui/test_cfs_window.py` | OK |
 | Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | Reference data downloads and imports | Tools › Reference Data... (`tools.reference_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | The modules of the scenario in execution order: sort, filter, copy | **Run › Pipeline** (Go to › Run › Pipeline in the palette) | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-table) | `tests/gui/test_pipeline_view.py::test_run_pipeline_is_reachable_from_the_palette` | OK |
@@ -300,6 +305,8 @@ targets from a CSV or GeoJSON file.
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | The packets, commands and events of the ground link, and the run again with its commands | **Results › Ground Link** › Repeat with these commands | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_view.py` | OK |
+| The messages, commands and events of cFS in a run | **Results › cFS** | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
+| A run with cFS again, without cFS | **Results › cFS** › Repeat without cFS, then **Run** | [cFS](../user-manual/cfs.md#repeat-a-run-without-cfs) | `tests/gui/test_cfs_window.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
 | Results shown are from an older scenario | the banner over the run views, with Re-run | [§6](../../USER_MANUAL.md#when-the-scenario-changed-after-a-run) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
@@ -411,7 +418,7 @@ result in another way. No command is CLI only (FA-15).
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
-| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/test_cli.py` | OK |
+| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` `--cfs` `--cfs-spacecraft` `--cfs-copy` `--cfs-lockstep` `--cfs-plan` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`); a run with cFS (`--cfs` and its options): **Run › Run** › NASA cFS | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
 | `export-script` | `--out` | File › Export script...: the file that `--out` names | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
 | `import-script` | `--out` `--dry-run` | File › Import script values...: the differences first (`--dry-run`), then Apply into the open scenario, saved with File › Save or Save as (`--out`) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
@@ -464,9 +471,14 @@ result in another way. No command is CLI only (FA-15).
 | `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--run-build-commands` `--case` `--seed` `--out` `--junit` `--summary-md` `--also-32-bit` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`); `--junit` and `--summary-md` are the command line's alone, for CI (slice SW-13); `--also-32-bit` is the command line's alone for now (slice FIL-40) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
 | `fil size` | `--project` `--device` `--target` `--zig` `--max-flash` `--fixed-point` | Command line only for now: the size and the fixed-point checks need zig, which the installers do not carry yet (slice FIL-22) | `tests/test_fil_budget.py`, `tests/test_fil_fixed_point.py` | OK |
 | `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks'; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/gui/test_sil_widgets.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` `--cfs` `--cfs-spacecraft` `--cfs-copy` `--cfs-lockstep` `--cfs-plan` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks'; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`); **Run › Run** › NASA cFS (`--cfs`, its spacecraft and the copy); `--cfs-lockstep` is for scripts | `tests/gui/test_sil_widgets.py`, `tests/gui/test_cfs_window.py` | OK |
 | `ground-link files` | `--out` `--ground-link` `--tool` `--sil` | **Run › Run** › Ground link: Write files..., with the transport, the port and the programs of the page | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_section.py` | OK |
 | `ground-link describe` | `--sil` | **Scenario › Ground link** › List the packets | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_editor.py` | OK |
+| `cfs status` | `--cfs` | **Run › Run** › NASA cFS: Test the connection | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py`, `tests/gui/test_cfs_window.py` | OK |
+| `cfs describe` | `--spacecraft` `--sil` | **Scenario › NASA cFS** › List the messages; during a run, **Send a command...** | `cpp/tests/test_cfs_run.py`, `tests/gui/test_cfs_editor.py` | OK |
+| `cfs files` | `--out` `--spacecraft` `--sil` `--plan` | **Run › Run** › NASA cFS: Write files for cFS... | `tests/test_cfs_files.py`, `tests/gui/test_cfs_window.py` | OK |
+| `cfs send` | `--cfs` `--command-base` | **Run › Run** › cFS in this run › Commands: Send a command... | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py`, `tests/gui/test_cfs_window.py` | OK |
+| `cfs start-plan` | `--cfs` | **Run › Run** › cFS in this run › Commands: Start the plan | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py`, `tests/gui/test_cfs_window.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
@@ -500,8 +512,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 1318 fields. 1019 pass the test. 32 always hold a record and
-pass through that record's fields. 267 are on this list, with their
+The file has 1331 fields. 1019 pass the test. 32 always hold a record and
+pass through that record's fields. 280 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |

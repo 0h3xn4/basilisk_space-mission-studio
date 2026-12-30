@@ -145,14 +145,14 @@ def environment(a_provenance: dict | None, b_provenance: dict | None) -> list[tu
         add(f"Configuration {name}", value(a_set.get(name)), value(b_set.get(name)))
     add("Plugins", a_provenance.get("plugins") or None, b_provenance.get("plugins") or None)
     a_commands, b_commands = _ground_commands(a_provenance), _ground_commands(b_provenance)
-    for craft in sorted(set(a_commands) | set(b_commands)):
-        add(f"Commands from the ground to {craft}", a_commands.get(craft), b_commands.get(craft))
+    for way in sorted(set(a_commands) | set(b_commands)):
+        add(f"Commands from {way}", a_commands.get(way), b_commands.get(way))
     return out
 
 
 def _ground_commands(provenance: dict) -> dict[str, str]:
-    """The commands of a ground tool that took part in a run, by spacecraft: how many, and which record."""
-    return {str(record.get("spacecraft")): f"{record.get('count')}, record SHA-256 {str(record.get('sha256'))[:12]}"
+    """The commands of a ground tool or of cFS that took part in a run, by their way: how many, and which record."""
+    return {f"{record.get('from', 'the ground')} to {record.get('spacecraft')}": f"{record.get('count')}, record SHA-256 {str(record.get('sha256'))[:12]}"
             for record in provenance.get("ground_commands") or [] if isinstance(record, dict)}
 
 

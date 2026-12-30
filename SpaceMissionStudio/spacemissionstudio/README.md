@@ -37,6 +37,7 @@ and the command line use the same engine.
 | [`sil/`](sil/) | Software in the loop: your flight software against the simulation |
 | [`fil/`](fil/) | Firmware in the loop: your device firmware against a simulated device |
 | [`ground_link/`](ground_link/) | The ground link: a run's packets and their description for a ground tool |
+| [`cfs/`](cfs/) | The link to NASA cFS: a run's flight software on its Software Bus |
 | [`idm/`](idm/) | The reader of IDM-CIC models |
 | [`data/`](data/) | Data files that come with the app: gravity, radiation, space weather |
 | [`help/`](help/) | A copy of the User Manual for the app. A script writes it: change [`USER_MANUAL.md`](../USER_MANUAL.md) instead. |

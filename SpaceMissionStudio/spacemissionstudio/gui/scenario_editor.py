@@ -86,6 +86,7 @@ from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .contact_editor import ContactListWidget
 from .contact_result import ContactResultSection
+from .cfs_editor import CfsEditor
 from .ground_link_editor import GroundLinkEditor
 from .docking_editor import DockingListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
@@ -277,6 +278,9 @@ class ScenarioEditorWidget(QWidget):
         self.ground_link_editor = GroundLinkEditor()  # schema 46 (docs/ground-link/GROUND_LINK_PLAN.md)
         self.ground_link_editor.section_changed.connect(self.set_ground_link)
         self.ground_link_page = _page(self.ground_link_editor, top=True)
+        self.cfs_editor = CfsEditor()  # schema 47 (docs/cfs/CFS_PLAN.md)
+        self.cfs_editor.section_changed.connect(self.set_cfs)
+        self.cfs_page = _page(self.cfs_editor, top=True)
         # Its tree and form scroll themselves: in a plain page, which the area insets.
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
@@ -309,6 +313,7 @@ class ScenarioEditorWidget(QWidget):
         self.contact_item = tree.add_page("Contact", self.contact_page)
         self.payloads_item = tree.add_page("Payloads", self.payloads_page)
         self.ground_link_item = tree.add_page("Ground link", self.ground_link_page)
+        self.cfs_item = tree.add_page("NASA cFS", self.cfs_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.sweep_item = tree.add_page("Sweep", self.sweep_page)
@@ -1328,7 +1333,7 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.docking_page, self.contact_page, self.payloads_page, self.ground_link_page,
+                        self.links_page, self.docking_page, self.contact_page, self.payloads_page, self.ground_link_page, self.cfs_page,
                         self.mission_sequence_page, self.monte_carlo_page, self.sweep_page, self.solve_page,
                         self.assumptions_page, self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
@@ -1439,11 +1444,13 @@ class ScenarioEditorWidget(QWidget):
 
     def show_spacecraft_problem(self, name: str, path: str = "", message: str = "") -> None:
         """The page of spacecraft ``name``, at the problem ``message`` about
-        its field ``path`` (Problems, U-12). The ground link has a page of
-        its own, for all spacecraft."""
-        if path.split(".")[0] == "ground_link":
-            self.page_tree.tree.setCurrentItem(self.ground_link_item)
-            self.ground_link_editor.show_problem(name, message)
+        its field ``path`` (Problems, U-12). The ground link and
+        cFS have a page each, for all spacecraft."""
+        own = {"ground_link": (self.ground_link_item, self.ground_link_editor), "cfs": (self.cfs_item, self.cfs_editor)}
+        if (section := path.split(".")[0]) in own:
+            item, page = own[section]
+            self.page_tree.tree.setCurrentItem(item)
+            page.show_problem(name, message)
             return
         rows = [node.config.name for node in self._spacecraft_nodes]
         if name in rows:
@@ -1772,6 +1779,11 @@ class ScenarioEditorWidget(QWidget):
         """Replaces the ``ground_link`` section of the spacecraft named
         ``spacecraft`` (the page Ground link; None removes it)."""
         return self._set_spacecraft_section(spacecraft, "ground_link", section)
+
+    def set_cfs(self, spacecraft: str, section) -> bool:
+        """Replaces the ``cfs`` section of the spacecraft named
+        ``spacecraft`` (the page NASA cFS; None removes it)."""
+        return self._set_spacecraft_section(spacecraft, "cfs", section)
 
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
