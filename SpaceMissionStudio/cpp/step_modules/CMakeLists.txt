@@ -48,7 +48,8 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources geodeticAccess.cpp planetOrientation.cpp spacecraftCopies.cpp)
+set(sources approach.cpp dockingControl.cpp geodeticAccess.cpp jointLoads.cpp movePlan.cpp planetOrientation.cpp
+            spacecraftCopies.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
 bsk_add_swig_module(
   TARGET sms_step_modules
@@ -56,7 +57,7 @@ bsk_add_swig_module(
   SOURCES ${sources}
   INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
   OUTPUT_DIR "${folder}")
-set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
+set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off;-fno-builtin-pow")
 if(WIN32)
   target_link_options(sms_step_modules PRIVATE -static)  # as sms_core: no DLL of GCC beside it
 else()
