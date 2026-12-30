@@ -104,7 +104,9 @@ def CombinedEclipse(name: str):  # noqa: N802 -- a Basilisk module's constructor
     """A :class:`CombinedEclipse` module (built on first use: Basilisk)."""
     global _COMBINED
     if _COMBINED is None:
-        _COMBINED = _make_combined()
+        from . import native_modules
+
+        _COMBINED = native_modules.of(_make_combined())
     return _COMBINED(name)
 
 

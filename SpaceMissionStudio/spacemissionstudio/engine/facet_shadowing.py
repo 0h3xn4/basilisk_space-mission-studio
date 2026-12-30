@@ -69,6 +69,8 @@ NEAREST = 3
 #: ephemeris (500), before the spacecraft integrates (10), as Basilisk's
 #: effectors (100).
 PRIORITY = 100
+#: The effector comes after the module: it reads the force of the C++ version in a message.
+EFFECTOR_PRIORITY = 99
 
 # What facetSRPDynamicEffector uses, measured from the effector
 # (tests/test_srp_flux.py), so that with nothing to shade the shadowed
@@ -258,6 +260,9 @@ def _make_module():
         radiation pressure (``kind`` "srp") of one spacecraft into its
         ``extForceTorque`` effector, once per step (module docstring)."""
 
+        nearest = NEAREST
+        sunlight = SOLAR_FLUX_EARTH, SPEED_LIGHT, AU_M  # [W/m^2], [m/s], [m]
+
         def __init__(self, name: str, kind: str, facets: FacetArrays, table: LitTable, record_interval_s: float):
             super().__init__()
             self.ModelTag = name
@@ -330,14 +335,16 @@ def attach(sim, task_name: str, sc_object, kind: str, facets, table: LitTable, r
 
     global _MODULE
     if _MODULE is None:
-        _MODULE = _make_module()
+        from . import native_modules
+
+        _MODULE = native_modules.of(_make_module())
     name = sc_object.ModelTag
     module = _MODULE(f"{name}{'Drag' if kind == 'drag' else 'Srp'}", kind, facet_arrays(facets), table,
                      float(record_interval_s or 0.0))
     effector = extForceTorque.ExtForceTorque()
     effector.ModelTag = f"{module.ModelTag}Force"
     sc_object.addDynamicEffector(effector)
-    sim.AddModelToTask(task_name, effector, PRIORITY)
+    sim.AddModelToTask(task_name, effector, EFFECTOR_PRIORITY)
     module.effector = effector
     module.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
     sim.AddModelToTask(task_name, module, PRIORITY)

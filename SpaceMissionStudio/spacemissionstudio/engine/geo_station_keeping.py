@@ -77,7 +77,7 @@ from Basilisk.utilities import macros
 from .. import constants
 from ..config import registry
 from ..schema.scenario import GeoStationKeepingConfig
-from . import build_journal, decision_log
+from . import build_journal, decision_log, native_orbit_control
 from .orbit_maintenance import G0_NOTE, MU_DETAIL, RADIUS_DETAIL, LogThinner
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -389,8 +389,8 @@ def build_geo_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: fl
     the hub mass. ``sc_index`` and ``links`` (the name of
     ``planet_state_out_msg``, ``"planet"``) are for the build journal
     only."""
-    controller = GeoStationKeepingController(f"{tag}GeoStationKeeping", mu, r_equator_m, config, dry_mass_kg,
-                                             scenario=scenario)
+    controller = native_orbit_control.orbit_controller(GeoStationKeepingController)(
+        f"{tag}GeoStationKeeping", mu, r_equator_m, config, dry_mass_kg, scenario=scenario)
     effector = extForceTorque.ExtForceTorque()
     effector.ModelTag = f"{tag}GeoStationKeepingThrust"
     sc_object.addDynamicEffector(effector)
@@ -400,7 +400,7 @@ def build_geo_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: fl
     controller.scObject = sc_object
     if build_journal.enabled():
         _journal(controller, sc_object, sc_index, (links or {}).get("planet", ""))
-    scSim.AddModelToTask(task_name, effector)
+    scSim.AddModelToTask(task_name, effector, native_orbit_control.ORBIT_FORCE_PRIORITY)
     scSim.AddModelToTask(task_name, controller)
     return controller
 

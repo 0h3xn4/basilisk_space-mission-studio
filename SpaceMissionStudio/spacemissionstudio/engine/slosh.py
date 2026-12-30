@@ -110,6 +110,11 @@ def state_names(tag: str, mode) -> dict:
     return {"rho": f"{base}_rho", "rhoDot": f"{base}_rhoDot", "mass": f"{base}_mass"}
 
 
+def _logged_states(tag: str, mode) -> tuple[str, ...]:
+    names = state_names(tag, mode)
+    return (names["phi"], names["theta"]) if mode.model == "pendulum" else (names["rho"],)
+
+
 def build(scSim, task_name: str, tag: str, sc_config, sc_object, record_interval_s: float = 0.0):
     """Adds every slosh mode of ``sc_config`` to ``sc_object`` and a logger
     of their motion. Returns ``(effectors, logger)``."""
@@ -117,6 +122,7 @@ def build(scSim, task_name: str, tag: str, sc_config, sc_object, record_interval
     from Basilisk.simulation import linearSpringMassDamper, sphericalPendulum
     from Basilisk.utilities import macros
 
+    from . import native_modules
     from .orbit_maintenance import LogThinner
 
     effectors = []
@@ -164,6 +170,8 @@ def build(scSim, task_name: str, tag: str, sc_config, sc_object, record_interval
             self.logThinner = LogThinner(record_interval_s)
             self.tLog: list = []
             self.modes = list(sc_config.slosh)
+            self.spacecraft = sc_object
+            self.states = {mode.name: _logged_states(tag, mode) for mode in sc_config.slosh}
             self.values: dict = {mode.name: [] for mode in sc_config.slosh}
 
         def Reset(self, CurrentSimNanos):
@@ -177,17 +185,12 @@ def build(scSim, task_name: str, tag: str, sc_config, sc_object, record_interval
             if not self.logThinner.due(t):
                 return
             self.tLog.append(t)
-            manager = sc_object.dynManager
-            for mode in sc_config.slosh:
-                names = state_names(tag, mode)
-                if mode.model == "pendulum":
-                    phi = float(manager.getStateObject(names["phi"]).getState()[0][0])
-                    theta = float(manager.getStateObject(names["theta"]).getState()[0][0])
-                    self.values[mode.name].append((phi, theta))
-                else:
-                    self.values[mode.name].append(float(manager.getStateObject(names["rho"]).getState()[0][0]))
+            manager = self.spacecraft.dynManager
+            for mode, names in self.states.items():
+                values = tuple(float(manager.getStateObject(name).getState()[0][0]) for name in names)
+                self.values[mode].append(values if len(values) > 1 else values[0])
 
-    logger = SloshLogger()
+    logger = native_modules.of(SloshLogger)()
     scSim.AddModelToTask(task_name, logger)
     return effectors, logger
 

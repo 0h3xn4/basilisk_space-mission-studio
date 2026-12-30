@@ -131,7 +131,7 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..config import registry
 from ..schema.scenario import ConstantThrustConfig, PhasingKeepingConfig, StationKeepingConfig
-from . import build_journal, decision_log
+from . import build_journal, decision_log, native_orbit_control
 from .constellation import SeparationSchedule
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -726,7 +726,7 @@ def build_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float,
     ``sc_index`` and ``links`` (the name of ``eclipse_out_msg``,
     ``"eclipse"``) are for the build journal only.
     """
-    controller = StationKeepingController(
+    controller = native_orbit_control.orbit_controller(StationKeepingController)(
         name=f"{tag}StationKeeping",
         mu=mu,
         nominal_alt_m=config.target_altitude_km * 1000.0,
@@ -745,7 +745,7 @@ def build_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float,
     thruster = extForceTorque.ExtForceTorque()
     thruster.ModelTag = f"{tag}StationKeepingThruster"
     sc_object.addDynamicEffector(thruster)
-    scSim.AddModelToTask(task_name, thruster)
+    scSim.AddModelToTask(task_name, thruster, native_orbit_control.ORBIT_FORCE_PRIORITY)
 
     controller.extForceEffector = thruster
     controller.scObject = sc_object
@@ -1007,6 +1007,18 @@ class PhasingKeepingController(sysModel.SysModel):
                  "steering burn starts"),
         (3, 0): ("the restore or trim burn delivered its delta-V", "correction ends"),
     }
+
+    def _warn_of_suspension(self, cycles: int, first_rad: float, last_rad: float) -> None:
+        """Logs that the corrections stop."""
+        _LOGGER.warning(
+            "%s: phasing correction did not reduce its own tracking error over %d "
+            "consecutive cycles (%.3f deg -> %.3f deg) -- suspending further automatic "
+            "corrections rather than keep burning propellant into a non-converging "
+            "spiral. This usually means the follower's real orbit has drifted too far "
+            "from the near-circular assumption this controller's own model relies on "
+            "(e.g. from a large initial radial/cross-track placement offset) -- see "
+            "PhasingKeepingController's own docstring.",
+            self.ModelTag, cycles, np.degrees(first_rad), np.degrees(last_rad))
 
     def _record_decision(self, t: float, stateBefore: int, suspendedBefore: bool, error: float, relA: float,
                          relASettled: bool) -> None:
@@ -1393,17 +1405,7 @@ class PhasingKeepingController(sysModel.SysModel):
                 if (self._consecutiveNonConvergentCycles >= self.maxNonConvergentCycles
                         and not self.suspendedDueToNonConvergence):
                     self.suspendedDueToNonConvergence = True
-                    _LOGGER.warning(
-                        "%s: phasing correction did not reduce its own tracking error over %d "
-                        "consecutive cycles (%.3f deg -> %.3f deg) -- suspending further automatic "
-                        "corrections rather than keep burning propellant into a non-converging "
-                        "spiral. This usually means the follower's real orbit has drifted too far "
-                        "from the near-circular assumption this controller's own model relies on "
-                        "(e.g. from a large initial radial/cross-track placement offset) -- see "
-                        "PhasingKeepingController's own docstring.",
-                        self.ModelTag, self._consecutiveNonConvergentCycles,
-                        np.degrees(self._errorAtCycleStartRad), np.degrees(error),
-                    )
+                    self._warn_of_suspension(self._consecutiveNonConvergentCycles, self._errorAtCycleStartRad, error)
 
         self._record_decision(t, stateBefore, suspendedBefore, error, relA, relASettled)
 
@@ -1511,7 +1513,7 @@ def build_phasing_keeping(scSim, task_name: str, tag: str, mu: float, chief_sc_o
         interval_days=config.reconfiguration_interval_days,
         semi_major_axis_m=nominal_a_m,
     )
-    controller = PhasingKeepingController(
+    controller = native_orbit_control.orbit_controller(PhasingKeepingController)(
         name=f"{tag}PhasingKeeping",
         mu=mu,
         nominal_a_m=nominal_a_m,
@@ -1727,7 +1729,7 @@ def build_constant_thrust(scSim, task_name: str, tag: str, sc_object, dry_mass_k
 
     ``sc_index`` is for the build journal only.
     """
-    controller = ConstantFrameThrustController(
+    controller = native_orbit_control.orbit_controller(ConstantFrameThrustController)(
         name=f"{tag}ConstantThrust",
         frame=config.frame,
         direction=config.direction,
@@ -1740,7 +1742,7 @@ def build_constant_thrust(scSim, task_name: str, tag: str, sc_object, dry_mass_k
     thruster = extForceTorque.ExtForceTorque()
     thruster.ModelTag = f"{tag}ConstantThrustThruster"
     sc_object.addDynamicEffector(thruster)
-    scSim.AddModelToTask(task_name, thruster)
+    scSim.AddModelToTask(task_name, thruster, native_orbit_control.ORBIT_FORCE_PRIORITY)
 
     controller.extForceEffector = thruster
     controller.scObject = sc_object

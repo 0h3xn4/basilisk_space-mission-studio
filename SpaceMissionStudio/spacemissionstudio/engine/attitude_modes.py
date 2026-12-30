@@ -357,6 +357,8 @@ def _make_bias_controller():
         ``ArrayMotorTorqueMsg`` like ``rwMotorTorque``'s) and, with rods,
         their dipoles (``mtbCmdOutMsg``)."""
 
+        damping = ZETA  # [-]
+
         def __init__(self, name: str, inertia, params: dict, wheel_axis_b, wheel_inertia: float,
                      bias_speed_rad_s: float, rod_axes_b, max_dipoles, record_interval_s: float):
             super().__init__()
@@ -438,7 +440,9 @@ _MODULES = None
 def _modules():
     global _MODULES
     if _MODULES is None:
-        _MODULES = _make_modules()
+        from . import native_modules
+
+        _MODULES = tuple(map(native_modules.of, _make_modules()))
     return _MODULES
 
 

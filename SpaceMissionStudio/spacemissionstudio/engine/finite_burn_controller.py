@@ -44,7 +44,7 @@ from Basilisk.architecture import sysModel
 from Basilisk.simulation import extForceTorque
 from Basilisk.utilities import macros
 
-from . import build_journal, finite_burn
+from . import build_journal, finite_burn, native_orbit_control
 from .mid_step import kepler_shift
 from .orbit_maintenance import LogThinner, _rtn_basis, _vnb_basis
 
@@ -183,8 +183,8 @@ def build(scSim, task_name: str, tag: str, sc_object, mu_m3_s2: float, sc_index:
     thruster = extForceTorque.ExtForceTorque()
     thruster.ModelTag = f"{tag}FiniteBurnThruster"
     sc_object.addDynamicEffector(thruster)
-    scSim.AddModelToTask(task_name, thruster)
-    controller = FiniteBurnController(f"{tag}FiniteBurn", mu_m3_s2)
+    scSim.AddModelToTask(task_name, thruster, native_orbit_control.ORBIT_FORCE_PRIORITY)
+    controller = native_orbit_control.orbit_controller(FiniteBurnController)(f"{tag}FiniteBurn", mu_m3_s2)
     controller.extForceEffector = thruster
     controller.scObject = sc_object
     if build_journal.enabled():
