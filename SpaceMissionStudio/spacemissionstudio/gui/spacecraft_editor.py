@@ -2736,7 +2736,8 @@ class SpacecraftEditorDialog(QDialog):
         self.choose_satellite_button.setToolTip("Swap this satellite for one of the gallery. It shows what changes "
                                                 "first, and Undo takes it back.")
         self.choose_satellite_button.clicked.connect(self.satellite_requested)
-        self.choose_satellite_button.setVisible(self._embedded)  # a dialog's own edits are not in the scenario yet
+        if not self._embedded:  # a dialog's own edits are not in the scenario yet
+            self.choose_satellite_button.hide()  # never shown here: without a parent it would be a window
         layout.addWidget(flow_row(self.open_model_button, self.choose_satellite_button, self.apply_model_button,
                                   self.remove_model_button))  # four do not fit side by side on a narrow page
         from .model_analyses_editor import ModelAnalysesGroup
