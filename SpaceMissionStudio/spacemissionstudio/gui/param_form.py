@@ -28,7 +28,8 @@ each known parameter gets its own row:
 - an optional parameter's label is a checkbox (unticked = the default is
   used and the key is left out of ``params``);
 - a 3-component vector gets x/y/z boxes, plus Normalize for directions;
-- keys the specs don't know stay editable in a collapsed "Advanced" JSON box.
+- keys the specs don't know stay as the file has them. A line names them and
+  says where to edit them (the scenario's JSON; decision NJ-1).
 
 A spec is any object with ``key``, ``required``, ``example`` and
 ``help_text`` attributes. It may also have ``normalizable`` (bool) and
@@ -36,13 +37,11 @@ A spec is any object with ``key``, ``required``, ``example`` and
 
 The form is a scope of :mod:`gui.field_paths` at ``path`` (the dict's
 field, e.g. ``params``): each row's widgets are tagged with their key, a
-vector's boxes with ``key[0]`` to ``key[2]``, and the Advanced box with
-the dict itself (slice TR-R1a-18).
+vector's boxes with ``key[0]`` to ``key[2]`` (slice TR-R1a-18).
 """
 
 from __future__ import annotations
 
-import json
 import math
 import re
 
@@ -54,11 +53,9 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QLayout,
-    QPlainTextEdit,
     QPushButton,
     QSizePolicy,
     QStyle,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -106,6 +103,13 @@ def choices(spec) -> list[str]:
     'none' / 'stuck_current'. Empty when fewer than two are listed."""
     found = re.findall(r"'([A-Za-z0-9_]+)'", spec.help_text)
     return list(dict.fromkeys(found)) if len(found) >= 2 else []
+
+
+def elsewhere_text(others: dict) -> str:
+    """What the form says of ``others``, the parameters that no row shows
+    (the C++ rows say the same, ``cpp/pages/param_editor.cpp``)."""
+    return (f"Also set in the scenario file: {', '.join(sorted(others))}. Change this under JSON, at the top of the "
+            "Scenario page.")
 
 
 def _described(spec) -> tuple[str, str, str]:
@@ -220,15 +224,16 @@ class _VectorRow(QWidget):
 
 
 class ParamForm(QWidget):
-    """Form rows for a list of specs, plus a collapsed JSON box for extras.
+    """Form rows for a list of specs; the other keys of the dict stay as
+    they are, and :attr:`elsewhere_label` names them.
 
     Call :meth:`set_specs` to (re)build it. :meth:`params` returns the
-    merged dict (form values win over extras with the same key).
+    whole dict, those other keys first.
     """
 
     changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None, show_advanced: bool = True, path: str = ""):
+    def __init__(self, parent: QWidget | None = None, path: str = ""):
         super().__init__(parent)
         scope(self, path)  # the dict this form edits (gui.field_paths)
         layout = QVBoxLayout(self)
@@ -241,23 +246,13 @@ class ParamForm(QWidget):
         self.form.setHorizontalSpacing(FORM_SPACING["label"])
         layout.addLayout(self.form)
 
-        self.advanced_toggle = QToolButton()
-        self.advanced_toggle.setText("Advanced: other parameters (JSON)")
-        self.advanced_toggle.setCheckable(True)
-        self.advanced_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.advanced_toggle.setArrowType(Qt.ArrowType.RightArrow)
-        self.advanced_toggle.toggled.connect(self._on_advanced_toggled)
-        layout.addWidget(self.advanced_toggle)  # parent it first: shown parentless it would be a window
-        self.advanced_toggle.setVisible(show_advanced)
-        self.params_edit = QPlainTextEdit("{}")
-        self.params_edit.setTabChangesFocus(True)
-        self.params_edit.setPlaceholderText('Extra parameters the form above does not cover, e.g. {"key": 1.0}')
-        self.params_edit.setFixedHeight(90)
-        self.params_edit.setVisible(False)
-        self.params_edit.textChanged.connect(self.changed)
-        tag(self.params_edit, "")  # its keys are the dict's own
-        layout.addWidget(self.params_edit)
+        self.elsewhere_label = QLabel()
+        self.elsewhere_label.setWordWrap(True)
+        set_role(self.elsewhere_label, tone="secondary")
+        self.elsewhere_label.hide()
+        layout.addWidget(self.elsewhere_label)
 
+        self._extras: dict = {}  # the parameters without a row, as they came
         self._page: native_pages.NativePage | None = None  # the rows in C++, where the installation has them (CPP-12)
         self.fields: dict = {}  # key -> (spec, include checkbox or None, widget)
         self.vector_boxes: dict[str, tuple[QDoubleSpinBox, QDoubleSpinBox, QDoubleSpinBox]] = {}
@@ -301,11 +296,9 @@ class ParamForm(QWidget):
             set_role(empty, tone="secondary")
             self.form.addRow(empty)
         known = {spec.key for spec in specs}
-        extras = {k: v for k, v in params.items() if k not in known}
-        self.params_edit.blockSignals(True)
-        self.params_edit.setPlainText(json.dumps(extras, indent=2) if extras else "{}")
-        self.params_edit.blockSignals(False)
-        self.advanced_toggle.setChecked(bool(extras))
+        self._extras = {k: v for k, v in params.items() if k not in known}
+        self.elsewhere_label.setText(elsewhere_text(self._extras))
+        self.elsewhere_label.setHidden(not self._extras)
 
     def _add_native_rows(self, specs: list, params: dict, options: dict, empty_text: str, headings: bool) -> None:
         """The rows of ``specs`` (the required ones first) as a C++ page
@@ -314,7 +307,7 @@ class ParamForm(QWidget):
             "params": [_native_row(spec, options.get(spec.key)) for spec in specs],
             "emptyText": empty_text, "headings": headings})
         self._page.load({spec.key: params[spec.key] for spec in specs if spec.key in params})
-        self.layout().insertWidget(1, self._page)  # over the Advanced box
+        self.layout().insertWidget(1, self._page)  # over the line that names the others
         for spec in specs:
             if is_vector(spec):
                 self.vector_boxes[spec.key] = tuple(self._page.field(f"{spec.key}[{k}]") for k in range(3))
@@ -456,20 +449,12 @@ class ParamForm(QWidget):
         return params
 
     def extra_params(self) -> dict:
-        text = self.params_edit.toPlainText().strip() or "{}"
-        try:
-            params = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"the advanced params are not valid JSON: {exc}") from exc
-        if not isinstance(params, dict):
-            raise ValueError("the advanced params must be a JSON object (e.g. {\"noise_std\": 0.01})")
-        return params
+        """The parameters without a row."""
+        return dict(self._extras)
 
     def params(self) -> dict:
-        """Extras first, then the form's values (the form wins on a clash)."""
-        params = {k: v for k, v in self.extra_params().items() if k not in self.fields}
-        params.update(self.form_params())
-        return params
+        """Those without a row first, then the form's values."""
+        return self._extras | self.form_params()
 
     def normalize(self, key: str) -> None:
         x, y, z = self.vector_boxes[key]
@@ -478,7 +463,3 @@ class ParamForm(QWidget):
             x.setValue(x.value() / magnitude)
             y.setValue(y.value() / magnitude)
             z.setValue(z.value() / magnitude)
-
-    def _on_advanced_toggled(self, checked: bool) -> None:
-        self.params_edit.setVisible(checked)
-        self.advanced_toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
