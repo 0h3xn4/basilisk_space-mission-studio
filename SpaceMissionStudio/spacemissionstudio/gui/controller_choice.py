@@ -124,6 +124,7 @@ class ControllerGroup(QGroupBox):
         self.filter_spin.setToolTip(tip)
         if self._chosen.filter is not None:
             set_file_value(self.filter_spin, float(self._chosen.filter.params["wc"]), _HZ_PER_RAD_S)
+        tag(self.filter_check, "flight_software.chain")
         filter_form.addRow(self.filter_check, self.filter_spin)
         column.addLayout(filter_form)
         self.response_table = ValueTable(
@@ -233,6 +234,7 @@ class ControllerGroup(QGroupBox):
             rows.changed.connect(self._on_edited)
             self._rows.addWidget(rows)
             self.param_forms[module.module] = rows
+        tag(self.filter_spin, f"flight_software.chain[{before + len(self._chosen.modules)}].params.wc")
         self.show_response()
 
     def _default_gains(self) -> dict[str, float]:

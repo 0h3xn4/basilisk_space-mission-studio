@@ -24,3 +24,6 @@
 
 - **The reference said that the installers carry no zig.** They do; the text
   of `fil size` says so now.
+- **An exported script of a spacecraft with a rate servo in its chain runs
+  again.** The script wrote no inertia for the servo, so its own check
+  stopped it. The runs in the app were right.

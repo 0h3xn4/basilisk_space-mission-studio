@@ -3289,7 +3289,8 @@ class SimulationService:
             return mrp
         return fsw_chain.build_control(
             self.scSim, task_name, sc_config.name, section, (guid_msg, (links or {}).get("guid", "")), veh_config_msg,
-            step_s, craft.fsw_inertia, craft.sc_index, mrp, rw_config_msg, rw_speed_msg)
+            step_s, craft.fsw_inertia, craft.sc_index, mrp, rw_config_msg, rw_speed_msg,
+            inertia_paths=(links or {}).get("inertia", ""))
 
     def _build_attitude_timeline(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
         """The attitude timeline's reference (engine.attitude_timeline) and its attTrackingError; returns
