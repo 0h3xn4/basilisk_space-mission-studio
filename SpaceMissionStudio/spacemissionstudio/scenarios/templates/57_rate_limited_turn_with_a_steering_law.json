@@ -7264,7 +7264,6 @@
           {
             "module": "mrpSteering",
             "params": {
-              "K1": 0.05,
               "omega_max": 0.005235987755982988
             }
           },

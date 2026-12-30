@@ -3653,7 +3653,7 @@ def build_57_rate_limited_turn_with_a_steering_law() -> Scenario:
     spacecraft = scenario.spacecraft[0]
     spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = [-0.4, -0.4, 0.1], [0.0, 0.0, 0.0]  # [-], [rad/s]
     spacecraft.flight_software = FlightSoftwareConfig(chain=[
-        FswModuleConfig("mrpSteering", {"K1": 0.05, "omega_max": math.radians(0.3)}),  # [rad/s], [rad/s]
+        FswModuleConfig("mrpSteering", {"omega_max": math.radians(0.3)}),  # [rad/s]
         FswModuleConfig("rateServoFullNonlinear")])
     return scenario
 

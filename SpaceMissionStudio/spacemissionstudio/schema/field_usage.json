@@ -397,9 +397,6 @@
   "spacecraft[].facets[].specular_coeff": [
    {"attribute": "scGeometry.facetSpecularCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43", "48", "51", "55", "57"], "unit": "", "with": []}
   ],
-  "spacecraft[].flight_software.chain[].params.K1": [
-   {"attribute": "K1", "module": "mrpSteering", "templates": ["57"], "unit": "rad/s", "with": []}
-  ],
   "spacecraft[].flight_software.chain[].params.omega_max": [
    {"attribute": "omega_max", "module": "mrpSteering", "templates": ["57"], "unit": "rad/s", "with": []}
   ],
