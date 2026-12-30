@@ -76,6 +76,7 @@ from Basilisk.architecture import messaging, sysModel
 from Basilisk.utilities import RigidBodyKinematics as rbk
 from Basilisk.utilities import macros
 
+from . import native_modules
 from .orbit_maintenance import LogThinner
 
 RATE_STEP_S = 0.5  # [s] half the span of the central difference of the reference
@@ -168,6 +169,16 @@ class AttitudeTimelineReference(sysModel.SysModel):
         self.primaryErrorDegLog: list = []  # [deg] primary body axis to its target
         self.secondaryErrorDegLog: list = []  # [deg] secondary body axis to the plane of its target
         self.degenerateLog: list = []  # 1 when the targets were parallel at that step
+
+    limits = RATE_STEP_S, PARALLEL_LIMIT_RAD, ECLIPSE_SUNLIGHT_BELOW
+
+    def named(self) -> dict[str, list[str]]:
+        """The names of the targets of each kind that has names."""
+        return {kind: named_targets(self.entries, kind) for kind in ("body", "spacecraft", "ground_station")}
+
+    def passes(self) -> list[str]:
+        """The stations whose passes start an entry."""
+        return pass_stations(self.entries)
 
     # -- inputs ----------------------------------------------------------
     def _planet(self, reader):
@@ -383,7 +394,7 @@ def build(scSim, task_name: str, tag: str, entries: list, nav, mu: float, centra
     spacecraft and access message exists."""
     body_state_msgs = body_state_msgs or {}
     station_positions = station_positions or {}
-    module = AttitudeTimelineReference(f"{tag}_attitudeTimeline", entries, mu)
+    module = native_modules.of(AttitudeTimelineReference)(f"{tag}_attitudeTimeline", entries, mu)
     module.transInMsg.subscribeTo(nav.transOutMsg)
     module.attInMsg.subscribeTo(nav.attOutMsg)
     if central_state_msg is not None:

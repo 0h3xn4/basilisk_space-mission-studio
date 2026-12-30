@@ -162,35 +162,6 @@ void OrbitController::runDry(double t)
 
 namespace sms::steps {
 
-double pairwiseSum(const double* values, std::size_t count)
-{
-    if (count < 8) {
-        double sum = -0.0;
-        for (std::size_t i = 0; i < count; ++i) {
-            sum += values[i];
-        }
-        return sum;
-    }
-    if (count > 128) {
-        std::size_t half = count / 2;
-        half -= half % 8;
-        return pairwiseSum(values, half) + pairwiseSum(values + half, count - half);
-    }
-    std::array<double, 8> r;
-    std::copy(values, values + 8, r.begin());
-    std::size_t i = 8;
-    for (; i < count - count % 8; i += 8) {
-        for (std::size_t k = 0; k < 8; ++k) {
-            r[k] += values[i + k];
-        }
-    }
-    double sum = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
-    for (; i < count; ++i) {
-        sum += values[i];
-    }
-    return sum;
-}
-
 double modulo(double a, double b)
 {
     // std::fmod by std::remainder: the first one ties the library to a new version of the C library.

@@ -22,12 +22,31 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <vector>
 
 namespace sms::steps {
 
 inline Vector vector(const double from[3])
 {
     return { from[0], from[1], from[2] };
+}
+
+/// @brief Three numbers from Python, from the place `first` on.
+inline Vector fromPython(const std::vector<double>& v, std::size_t first = 0)
+{
+    return { v.at(first), v.at(first + 1), v.at(first + 2) };
+}
+
+/// @brief Nine numbers from Python, row by row.
+inline Matrix matrixFromPython(const std::vector<double>& m)
+{
+    return { fromPython(m), fromPython(m, 3), fromPython(m, 6) };
+}
+
+inline Matrix matrix(const double from[3][3])
+{
+    return { vector(from[0]), vector(from[1]), vector(from[2]) };
 }
 
 inline Vector plus(const Vector& a, const Vector& b)
@@ -75,8 +94,8 @@ inline Matrix mrpToMatrix(const Vector& q)
     return c;
 }
 
-/// @brief `RigidBodyKinematics.C2MRP`: through the Euler parameters, by Stanley's method.
-inline Vector matrixToMrp(const Matrix& c)
+/// @brief `RigidBodyKinematics.C2EP`, by Stanley's method.
+inline std::array<double, 4> matrixToEulerParameters(const Matrix& c)
 {
     const double trace = c[0][0] + c[1][1] + c[2][2];
     const std::array<double, 4> squares{ (1.0 + trace) / 4.0, (1.0 + 2.0 * c[0][0] - trace) / 4.0,
@@ -99,7 +118,26 @@ inline Vector matrixToMrp(const Matrix& c)
         b[j + 1] = (c[i][j] + c[j][i]) / 4.0 / root;
         b[k + 1] = (c[k][i] + c[i][k]) / 4.0 / root;
     }
+    return b;
+}
+
+/// @brief `RigidBodyKinematics.C2MRP`.
+inline Vector matrixToMrp(const Matrix& c)
+{
+    const std::array<double, 4> b = matrixToEulerParameters(c);
     return { b[1] / (1.0 + b[0]), b[2] / (1.0 + b[0]), b[3] / (1.0 + b[0]) };
+}
+
+/// @brief `RigidBodyKinematics.C2PRV` [rad].
+inline Vector matrixToRotation(const Matrix& c)
+{
+    const std::array<double, 4> b = matrixToEulerParameters(c);
+    const double sine = hypot(b[1], hypot(b[2], b[3]));
+    if (sine == 0.0) {
+        return {};
+    }
+    const double angle = 2.0 * std::atan2(sine, b[0]);
+    return { b[1] / sine * angle, b[2] / sine * angle, b[3] / sine * angle };
 }
 
 } // namespace sms::steps

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "logs.hpp"
+#include "numbers.hpp"
 #include "rotations.hpp"
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
@@ -151,21 +152,6 @@ class OrbitController : public SysModel {
 
 #ifndef SWIG
 namespace sms::steps {
-
-constexpr double pi = 3.14159265358979323846;
-
-inline double seconds(uint64_t nanos)
-{
-    return static_cast<double>(nanos) * 1.0e-9;
-}
-
-inline double degrees(double angle)
-{
-    return angle * (180.0 / pi);
-}
-
-/// @brief The sum of numbers as `numpy.add.reduce` makes it, in pairs of blocks.
-double pairwiseSum(const double* values, std::size_t count);
 
 /// @brief The remainder with the divisor's sign, as Python's `%`.
 double modulo(double a, double b);
