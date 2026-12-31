@@ -7335,3 +7335,127 @@ No test was changed or removed.
   written in C++ as well as with the Python ones.
 
 No test was removed or made weaker.
+
+## The calmer card of values in the 3D view (2026-12-30)
+
+- `cpp/tests/test_view3d.cpp`: the sheets have no heading rows now, so three
+  tests count fewer rows. The numbers that they compare are the same.
+- `theSheetsKeepInsideTheView` opens the orbit's section first. Closed, both
+  sections are small enough for the low view of the test. It also checks that
+  a section without room is drawn closed.
+- New: a click opens only the section that it hits, and a drag turns the view
+  and opens nothing.
+- `cpp/tests/test_native_view3d.py`, new: a click in the app's window opens a
+  section, the menu entry follows, and the next view has it open. The test of
+  Copy values now checks that all values are in the text, with the card
+  closed.
+- `tests/gui/test_mission_view.py`: the test of the menu entries has
+  **Every value** too. It found that `Shift+V` did not work after `V` was
+  pressed twice; that is fixed.
+
+## The cFS repeat test waits for cFS (2026-12-30)
+
+- `tests/gui/test_cfs_window.py::test_a_run_is_repeated_without_cfs`
+  failed once on Windows (develop 7e02e8c81). It sent its command as soon
+  as there was a report. The link reports before cFS is connected, and a
+  command sent then is lost.
+- The release thread proved it: with the stand-in for cFS answering 2 s
+  late, the test failed in the same way.
+- The test now waits until the report has its version, as the first test
+  of the file does. With the same delay it passes.
+
+## The first values of the 3D view fit the scenario (2026-12-30)
+
+- `cpp/tests/test_view3d.cpp`: the body rate has a total row now, and the
+  closed orbit of the test run has the inclination too. The sheets are taller,
+  so `theSheetsKeepInsideTheView` takes its
+  heights from the boxes, which depend on the fonts of the machine. The numbers that these
+  tests compare are the same.
+- New: `theFirstValuesAreThoseTheScenarioIsAbout` checks the six lowest ranks,
+  the pointing error for each aim, the partner's distance and a missing
+  number. `aStationInViewIsNamed` checks the ground contact.
+- `tests/test_scene_values.py`, new: partner, aim and rows of recorded series,
+  against numbers worked out by hand.
+- `cpp/tests/test_native_view3d.py` and `tests/gui/test_mission_view.py`: the
+  attitude reference is "What suits the scenario" at first, so EME2000 and RTN
+  are one entry further down. A run without attitude has no such section now.
+
+## The ground link tests take ports that UDP may use too (2026-12-30)
+
+- `free_port` in `cpp/tests/ground_link_runs.py` checked its ports for TCP
+  only. Two UDP tests then failed to open their port on Windows with
+  WinError 10013 (develop's C++ run on c1cc77b97). Windows keeps ranges of
+  ports apart for each protocol, so a port that TCP may use
+  can be one that UDP may not.
+- `free_port` now opens each port for TCP and for UDP, and takes another
+  one when either is refused. A new test refuses UDP its first port and
+  failed before the change.
+
+## The missing values of the 3D view's card (2026-12-30)
+
+- `tests/golden/15_celestial_body_pointing.json`: one series and the seed name
+  of its recorder are new. No number that was there has changed.
+- `tests/test_target_pointing.py`, new: the angle against a case worked out by
+  hand, for a body and for a ground station, and the series of a run.
+- `tests/test_live_readings.py`, new: from the samples of the probe to the rows
+  of the card, without Basilisk.
+- `cpp/tests/test_native_live_view.py`: the rows of the card during a run are
+  those of its results, at each sample. The runs have a battery and a memory,
+  a tank, a controller, an impulsive burn, and segments. No step of a run calls
+  Python for them, and the readings change no result.
+- `cpp/tests/test_view3d.cpp`: the pointing error at the central body and at a
+  ground station, and rows that grow with the frames of a live run.
+
+## The exported scripts are tested with the C++ step modules (2026-12-30)
+
+- CI's C++ job on Linux now runs `tests/test_script_export.py` with the
+  step modules in C++, as the installers have them. Before, no job ran
+  the exported scripts that way, and that is what users get. Template 05
+  runs its whole 90 days there.
+- CI's main job runs the same tests with the steps in Python, as a
+  source install does. Template 05 is cut to its first 10 days there
+  (`PYTHON_STEPS_DAYS`). Its 90 days took up to 29 min, side by side
+  with the app's own run of them.
+- Measured locally with template 05 cut to 20 days: the exported script
+  took 20.6 s with the C++ step modules and 76.6 s without. The app took
+  19.2 s and 75.2 s. With the C++ step modules, the whole file took
+  3 min on 4 workers here, template 05's 90 days 159 s of it.
+- The Linux C++ job may run 65 min (was 50).
+- `tests/shard_durations.json` counts the shortened case as 200 s on both
+  platforms, so that the main job's shards stay even.
+
+## The shards' test times measured again (2026-12-30)
+
+- `tests/shard_durations.json` holds the times of develop's runs on
+  d21639482 and 5d2b20345 again, for Linux and Windows (`python
+  scripts/test_durations.py update`). The file was last refreshed before
+  many new tests came in. A test that is missing from it counts as 0.3 s.
+- Linux shard 2 of 4 took 58 to 75 min on develop, while the others took
+  33 to 45 min. One test that takes up to 29 min,
+  `test_the_scripts_of_the_first_templates_give_the_apps_series[05_formation_flying_phasing]`,
+  was missing, so it started last. The split from PR 664's estimates added
+  to it.
+- With the new times, each Linux shard of the same tests holds 164 to 172
+  min of test time (before: 145 to 193). Each Windows shard holds 146 to
+  152 min (before: 128 to 162). The long tests start first.
+
+## A garbage collection after the window tests (2026-12-31)
+
+- New: `tests/test_garbage_after_gui_tests.py`. A window test in a process of
+  its own drops a widget, and the next test without a window must not find
+  it. It fails without the change in `tests/conftest.py` (decision K44-20).
+
+## The documents match the app (2026-12-31)
+
+- `tests/gui/test_menu_bar.py`, new:
+  `test_the_user_manual_names_each_menu_item`. It failed before the change of
+  the manual, with the items that it did not have.
+- `tests/test_docs_navigation.py`, new:
+  `test_the_page_of_the_command_line_has_every_command` and
+  `test_the_examples_of_the_guides_show_the_scenario_version_of_the_app`.
+  Both failed before.
+- `tests/gui/test_help.py`, new:
+  `test_each_picture_of_a_bundled_page_is_in_the_package`. The how-to of the
+  ground link is the first page beside the manual with a picture, and
+  `scripts/sync_help.py` did not copy it.
+- No older test changed.

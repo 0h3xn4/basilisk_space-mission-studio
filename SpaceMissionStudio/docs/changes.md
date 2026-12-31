@@ -17,6 +17,27 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-31: the pointing error of target pointing, and the firmware loops in C++ (decisions VAL-11 and CFS-80)
+
+**No result of a run changes.** Template 15 gets one new series.
+
+- **New:** a run with Target pointing records
+  `<name>.target_pointing.pointing_error_deg` (#677). It is the true angle
+  between the pointing axis and the direction to the target. The pointing
+  budget does not use it.
+- **A closed loop with device firmware:** its pointing error can differ in
+  the last digit (#676). The C++ part adds three squares in another order
+  than NumPy. The tests allow 1e-9 of the value. Every other
+  number of the firmware tests is the same, bit for bit on Linux.
+- **The round trip in the report of a firmware test** is smaller, because it
+  has less of the app's own time in it: a median of 0.02 ms, before
+  0.18 ms. It is a measured time, not a result of the simulation.
+- **Affected:** template 15, which only gets the new series. The live 3D view
+  in C++ (#674) changes nothing.
+- Checked with the golden files, of which only that of template 15 gets the
+  new series, with `tests/test_target_pointing.py`, and with
+  `cpp/tests/test_native_firmware.py`.
+
 ## 2026-12-30: the remaining modules of a step in C++ (decisions STEP-11 to STEP-14)
 
 **Two examples change, in the twelfth digit of a number.** 53 of the 55

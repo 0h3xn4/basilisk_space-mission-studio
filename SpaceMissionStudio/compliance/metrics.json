@@ -1,32 +1,32 @@
 {
- "date": "2026-12-30",
+ "date": "2026-12-31",
  "size": {
-  "sloc_total": 240733,
+  "sloc_total": 241956,
   "sloc_by_package": {
-   "(top level)": 8703,
+   "(top level)": 8706,
    "analyses": 7078,
-   "cfs": 2149,
+   "cfs": 2153,
    "commands": 3868,
    "config": 1745,
-   "engine": 58304,
-   "fil": 10137,
+   "engine": 58807,
+   "fil": 10727,
    "fsw_export": 3135,
    "ground_link": 1697,
-   "gui": 102218,
+   "gui": 102339,
    "idm": 1477,
    "model3d": 6133,
    "operations": 3872,
    "payloads": 2723,
    "scenarios": 182,
    "schema": 15483,
-   "sil": 3887,
+   "sil": 3889,
    "thermal": 7942
   },
-  "test_sloc": 145852
+  "test_sloc": 146313
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 15305,
+  "functions": 15415,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -222,11 +222,11 @@
   ]
  },
  "tests": {
-  "test_functions": 7523,
+  "test_functions": 7552,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 236,
+  "corrective_commits": 237,
   "per_ksloc": 0.98,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }

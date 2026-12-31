@@ -12,6 +12,209 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.39.0 (2026-12-31)
+
+SpaceMissionStudio 2.39.0 shows the values that matter for your mission in
+the 3D view, also while a run goes on.
+
+**3D view.** One calm card shows at most six values, chosen from what your
+scenario contains. A formation shows the distance to the partner, and a
+satellite with a pointing mode shows its pointing error. A click opens all
+values with all digits. The body rate, the battery, the stored data, the
+delta-V and the propellant now change during the run.
+
+**Pointing error.** A run with **Target pointing** records how far the axis
+is from the true direction to the body or the ground station.
+
+**NASA cFS.** A command can no longer go out before cFS is connected.
+
+**Speed.** The live 3D view and the tests of device firmware keep their pace
+in C++ now. A step of the wheel bench takes 0.04 ms, before 0.42 ms.
+
+**No simulation result changes.** Template 15 gets one new series, the
+pointing error. In a closed loop with firmware, the pointing error can differ
+in its last digit. `docs/changes.md` has both.
+
+A scenario saved with 2.39.0 opens in 2.38.0 too: both use schema version 49.
+2.37.0 and earlier cannot open it.
+
+**Not tested: cFS on Windows.** cFS needs WSL there, and we did not test
+that. No person has tried the cFS guide or the ground link guide yet. Only
+automatic tests ran their steps.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. **Help › Disclaimer and
+sources...** has the full text, and names the engine, the data and the
+methods that come from others. SpaceMissionStudio does not contain cFS. You
+get it from NASA, with its own licence. NASA does not endorse this app.
+
+### Added
+
+- **The card of values in the 3D view shows first what the scenario is
+  about.** It chooses six values at most from what the scenario contains. A
+  formation shows the distance to the partner, and an orbit raise shows the
+  periapsis, the apoapsis and the delta-V used. A satellite with a pointing
+  mode shows its pointing error. A new scenario gets this in the same way as
+  a template.
+- **The card shows more during a run:** the body rate, the battery, the
+  stored data, the delta-V used and the propellant left. Before, they appeared
+  once the run had finished.
+- **A section Systems on the card** has the ground contact, the battery, the
+  stored data, the delta-V, the propellant, the wheels and the navigation
+  error. **Show › System values** turns it on or off.
+- The section **Orbit** now also has the sunlight, the periapsis and apoapsis
+  altitude, the longitude of a geostationary spacecraft, and the distance to
+  a partner.
+- **A run with Target pointing records its pointing error.** It is the angle
+  between the **Pointing axis** and the true direction to the body or the
+  ground station. You find it on **Results › Plots** as
+  `<name>.target_pointing.pointing_error_deg`, and on the card. All other
+  results stay the same, and older runs still open.
+
+### Changed
+
+- **The orbit and attitude values in the 3D view are calmer to read.** The
+  view had about 20 values open at once. Now a click on **Orbit** adds the
+  osculating elements, and a click on **Attitude** adds the quaternion and the
+  body rate. `Shift+V` or **Show › Every value** opens all sections. The app
+  keeps what you opened. An open section shows all digits, as before. **Show ›
+  Copy values** always copies all values with all digits.
+- **Show › Attitude relative to** has a new first choice, **What suits the
+  scenario**. It is the orbit frame (RTN) when the attitude follows the orbit,
+  else EME2000. An RTN or LVLH choice of yours stays.
+- **The live 3D view keeps its pace in C++.** A run at real time, or at 10,
+  100 or 1,000 times real time, is now steadier while the window is busy. No
+  step runs Python for the view. The samples and the results are the same.
+- **A test of device firmware is quicker, and its timing is that of the
+  firmware.** The loops of the benches and of the closed loop are in C++. A
+  step of the wheel bench takes 0.04 ms, before 0.42 ms. The round trip in the
+  report now has little of the app's own time in it. The results are the same.
+  Only the pointing error of a closed loop can differ in its last digit.
+- **The documents and the pictures show the app as it is now.** The User
+  Manual names every menu item, also **Export script...**, **Export
+  project...** and **Firmware Tests**. The page of the command line has the
+  commands `export-script`, `import-script` and `ephemeris`.
+- **The guides tell the installers and an installation from source apart.**
+  The installers draw the plots and the 3D views in C++. An empty plot or a
+  message about WebGL is only for an installation from source.
+- **Four guides have a first picture:** Trace a number, See the pipeline and
+  See a run in a ground tool. The fourth is Payloads in the User Manual.
+- **The glossary explains the terms of the payloads,** for example ground
+  resolution, MTF, NEdT, NESZ and SAR.
+
+### Fixed
+
+- **A command to NASA cFS can no longer go out too early.** On **Run › Run**,
+  **Send a command...** and **Start the plan** were on before cFS was
+  connected, and a command sent in that time was lost. Both are now off until
+  cFS is connected and the run has started. The window says why they are off,
+  also in a run without its cFS and in a run that repeats a record. The
+  window to choose a command closes when the run ends.
+- **One possible cause of a crash is gone, when the ground map draws for the
+  first time.** The map draws in the background. Its first drawing and the
+  window's could make the same part of Qt at the same moment. An automatic test
+  ended with a crash there. This is the likely cause, not a proven one. The
+  app now makes those parts at start-up (decision K44-19).
+
+### Who should update
+
+- **Everyone who watches a run in the 3D view:** the card has the values that
+  fit your scenario, and more of them change during the run.
+- **Everyone who works with NASA cFS:** 2.38.0 could lose a command that you
+  sent just after the start of a run.
+- **Everyone who points at a body or a ground station:** run it again to get
+  the pointing error. A saved run of an earlier version does not have it.
+- **Everyone who tests device firmware:** the tests take less time, and the
+  round trip in the report is that of the firmware.
+- **Everyone who shares scenario files:** nothing changes for you if the
+  others have 2.38.0. The scenario file stays at schema version 49.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.39.0_amd64.deb` replaces 2.38.0. On Windows, the
+  setup program does the same. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **cFS on Windows is not tested.** cFS has no version for Windows. It needs
+  WSL there, and we did not test that. On Windows, only a test program in
+  place of cFS was connected to a run.
+- **No person has tried the cFS guide yet.** Automatic tests ran its steps on
+  Linux with the real cFS. Tell us which step is not clear.
+- **The link to cFS is for one computer and one spacecraft.** It has no
+  password. A run with cFS takes as long as its simulated time. Runs longer
+  than one hour with the real cFS are not tested. The link is for
+  simulation. It is not flight software.
+- **A controller test does not qualify a controller for flight.** It flies
+  your scenario from one attitude. The margins of your own design come from
+  a linear model of the loop.
+- **An install from source needs a build for your own design of a
+  controller.** The installers have it. `cpp/README.md` says how to build it.
+- **The satellites of the gallery are generic designs** of this app. They
+  are not copies of real satellites. After a swap of the body only, set the
+  attitude gains again.
+- **The ground link stays on one computer too.** It uses only the address
+  127.0.0.1, because it has no password and no encryption. It is for a
+  simulation, not for a real spacecraft. AIT-Core gets the telemetry, but
+  cannot send commands. The app contains no ground tool: get it from its
+  makers.
+- **Nobody who is new to Yamcs has tried its how-to yet.** Tests on Linux
+  ran its commands with the real Yamcs. Its steps for Windows were tried on
+  Windows Server, not on Windows 10 or 11.
+- **A payload is beside the run.** Its data, power and heat count in a run
+  only after you select **Pass on**. The numbers are first estimates. The
+  page of each kind lists what it leaves out.
+- **The view of a camera on the ground has no clouds and no terrain.** It
+  starts at the centre of the spacecraft.
+- **An install from source has no C++ parts.** It has no ground link and no
+  link to cFS, and its Earth keeps 10 km for each pixel. It shows the web
+  pages and uses the Python calculations, as before. They need more time,
+  and the results differ by rounding only.
+- **Arms, booms and docking are first models.** The segments are rigid.
+  Drag, solar pressure and shadows do not see them. Spacecraft that miss
+  the port go through each other in a run; a contact study shows the
+  touch, beside the run. The control gains do not change when two
+  spacecraft join. The model pages list every limit.
+- **A guided approach has an ideal force and exact navigation.** It uses no
+  thrusters and no propellant of a tank, and it has no abort.
+- **Some values of the card come after the run:** the attitude mode, the
+  wheels and the navigation errors. In an installation from source, the body
+  rate, the battery, the stored data, the delta-V and the propellant come
+  after the run too. The card has no temperatures.
+- **The power bus, the heaters and the data store of a firmware test keep
+  their models in Python.** Only their exchange with the firmware is in C++.
+  They depend on the time of the simulation only.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The command of magnetic torque rods can differ a little between
+  computers.** In a few steps, Basilisk's solver does not converge, and the
+  last digits decide the result (decision CI-12).
+- **The orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. Each page names what it leaves out.
+- **A SIL run does not run the Mission Sequence.** A flight software export
+  and SIL refuse a spacecraft with a detumble or a guided approach.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.38.0 (2026-12-30)
 
 SpaceMissionStudio 2.38.0 connects a run to NASA's core Flight System

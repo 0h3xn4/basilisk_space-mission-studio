@@ -26416,3 +26416,42 @@ The records: SRelD issue 100 ("How 2.38.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.38.0).
+
+## Release 2.39.0 prepared (2026-12-31)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+stays at schema version 49.
+
+Contents since 2.38.0 (`git log 5d2b203..develop`):
+- the card of values in the 3D view, calmer and with the values that fit the
+  scenario (#671, VAL-9 and VAL-10);
+- the pointing error of Target pointing, and the values during a run (#677,
+  VAL-11 and VAL-12);
+- the commands to NASA cFS that wait for the connection (#669, CFS-78);
+- the pace of the live 3D view in C++ (#674, CFS-79), and the loops with
+  device firmware in C++ (#676, CFS-80);
+- Qt's classes made on the window's thread before a worker starts (#672,
+  K44-19);
+- the documents and pictures that match the app (#679, NAV-7 and PIC-4);
+- changes of the tests only (#668, #673, #675, #678), and the record of the
+  2.38.0 publication (#670).
+
+No simulation result changes. The golden file of template 15 has one new
+series. Every other golden file is byte for byte that of 2.38.0. `docs/changes.md`
+now also says that the pointing error of a closed loop with firmware can differ
+in its last digit, which #676 had only in its decision.
+
+Nobody has tried the cFS guide, cFS in WSL or the ground link guide yet. The
+release notes, the how-tos and the known limitations say so.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.39.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.39.0` moved the waiting entries under
+2.39.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. SRelD issue 101 records the release, with the
+corrected problems K-72 and K-73. The SDP, SRS, ICD (a change record row),
+CSD, SUM, `releasing.md` and the `README.md` are up to date. The PDF
+editions are new. The pictures are those of #679.
+
+The space weather is not refreshed: no package carries it since #440, and
+the app fetches it on its first start.

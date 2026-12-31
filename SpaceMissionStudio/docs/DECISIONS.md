@@ -23190,3 +23190,224 @@ with its own Python interface.
 | TRC-1 | The rule of TR-1 holds for every feature as well as every setting, and for the example scripts as well as the templates: whatever a template or an example has, a user can make in a new scenario from File › New, with the app's forms, menus and dialogs | The owner, 2026-12-30: "any and every feature or setting that is available in any form in an example or template, must be recreateable by the user from scratch in a new custom scenario" |
 | TRC-2 | `tests/gui/test_template_recreatability.py` starts from a blank scenario: a new spacecraft's form must offer each section, and the Add menus each kind, that a template or an example uses; every parameter key must be a row. It runs in the main suite and with the C++ pages | `test_field_editability.py` proves each field once, on one template's page. A new template could use a section or kind that a blank scenario cannot add, and nothing failed |
 | TRC-3 | The detailed 3D models of the templates count as recreatable through the model editor, part by part; a gallery that offers them whole is the work of its own thread. A part from a mesh file comes from Import mesh... with Help › Template files (TR-3) | Each field of a part is edited in the model editor (the field test proves it), but nobody types 150 parts again |
+
+## VAL-9: few values at first, the rest one click away (2026-12-30)
+
+- **The owner**, 2026-12-30, on a picture of the two sheets: "this looks too
+  crowded and chaotic". About 20 rows had the same weight, with headings and
+  notes between them.
+- **One card, two sections.** The spacecraft's name is on top, then "Orbit"
+  and "Attitude". Closed, a section has the values that one looks at while
+  the run plays: altitude and speed, and yaw, pitch and roll. They have fewer
+  digits, so the numbers move less.
+- **Open, a section has all values and all digits.** They are in groups with
+  a heading each: osculating elements, quaternion, body rate. No value is
+  gone.
+- **A click on the section opens it**, wherever the click is. A drag still
+  turns the view. `Shift+V` and **Show › Every value** open both. The app
+  keeps the state of each section.
+- **Definitions are in the tooltip** of each section and in the manual, no
+  longer in rows of their own.
+- **Without room**, an open second section goes beside the first, or is drawn
+  closed. The user's choice stays as it is.
+- **Copy values** and the state for the tests have all rows with all digits,
+  also of a closed section.
+- The card is drawn in C++, with the numbers (VAL-1). Python keeps only the
+  menu entry and the setting.
+
+## 2026-12-30: cFS, commands before the connection (CFS-78)
+
+- **CFS-78. The first SMS_HK of a run turns the command buttons on.** The
+  window got its first report when the simulation was built, before cFS was
+  asked to send the commands to the run. A command in this gap was lost. A
+  test on Windows found it. The version of cFE in the report is not enough:
+  TO_LAB may still have the request for the commands in its queue. The first
+  step sends SMS_HK, and it comes after the time of cFS was set, with answers
+  that TO_LAB sent on after that request.
+
+## 2026-12-30: The firmware loops in C++ (cFS plan 13.3, step C)
+
+- **CFS-80. The exchange with a device's firmware and the plants of its step
+  are C++.** They are in `cpp/firmware`, in the extension of the ground link,
+  and use the session of `cpp/sil` (decisions NP-1, CFS-45 and STEP-13).
+  `fil/native.py` sets a run up before its first step and reads its record at
+  the end.
+  - One module of the task for each: the wheel bench, the bench of the torque
+    rods, the bench of the thrusters, and the wheels of the closed loop.
+    `test_a_step_has_no_python` counts the functions of Python.
+  - What a step needs is worked out before the run: the profile, the noise of
+    the current sensors and the steps in which each fault acts. The noise has
+    the same random numbers in the same order.
+  - The sun sensors, the magnetometer, the IMU and the star tracker do not
+    react to the firmware. Their Basilisk run comes first, then one call in
+    C++ has all steps of the exchange.
+  - **The power bus, the heaters and the data store keep their plant in
+    Python.** Only their exchange is in C++. They use Basilisk's storage units
+    and the app's thermal solver through Python, and they depend on simulated
+    time only (decision NP-2, "in doubt"). This is less than the plan has in
+    13.3, step C.
+  - The Python version stays for an installation without the extension. A
+    test compares both in the library's cases of each device, bit for bit on
+    Linux. For the three plants above it has the three shortest cases.
+  - The pointing error of the closed loop is the one series that can differ
+    in its last digit, because NumPy adds three squares in another order.
+
+  One step at 100 Hz, the reference firmware for wheels:
+
+  | | In Python | In C++ |
+  |---|---|---|
+  | Wheel bench, the whole step | 0.42 ms | 0.04 ms |
+  | Round trip in the report, median | 0.18 ms | 0.02 ms |
+  | Closed loop with four wheels, the whole step | 2.1 ms | 1.0 ms |
+  | The same scenario without firmware | 0.6 ms | 0.6 ms |
+  | Wheel bench, beside a thread that computes in Python | 60 ms | 0.8 ms |
+  | Closed loop, beside the same thread | 95 ms | 14 ms |
+
+## VAL-10: the first values fit the scenario (2026-12-30)
+
+- **The owner**, 2026-12-30, on the question whether another value should be
+  visible right away: "Yes, display whatever you think makes sense for each
+  specific simulation scenario."
+- **The scenario's content decides, not its name.** Each value has a rank that
+  depends on what the scenario has: a partner, burns, a pointing mode, a power
+  system. The closed card shows the six lowest ranks. A new scenario of the
+  user gets the same choice as a template with the same content.
+- **Six at most**, because VAL-9 asked for a calm card. Yaw, pitch and roll
+  stay together or go together. The pointing error stands for them where there
+  is one.
+- **The choice stays the same during a run.** The orbit at the start decides
+  about apsides and longitude, not the orbit of the frame.
+- **Every number is from the run.** `engine/scene_values.py` samples recorded
+  series once, when the scene is built. The C++ view calculates the numbers
+  that follow from position and attitude for each frame. Nothing is estimated,
+  and the results of a run have no new series.
+- **The pointing error** is the recorded one where the run has it. Else the
+  view calculates it for the orbit frame, the velocity frame, an inertial
+  attitude and the Sun. This needs one mode for the whole run, so a plan or a
+  mode change of the flight software gives no calculated error.
+- **Left out, because the results do not have them:** the pointing error of
+  modes that point at a body or a ground target, and the battery, the data and
+  the body rate while a run goes on (VAL-6).
+- **The reference of the attitude** is "What suits the scenario" at first. The
+  angles of a satellite that follows the orbit are then small numbers, not a
+  turn once per orbit. The setting has a new key, `attitude_axes`, because the
+  old one always had a value.
+
+## VAL-11 and VAL-12: the missing values of the card (2026-12-30)
+
+- **The owner**, 2026-12-30, on two proposals to add what VAL-10 left out:
+  "As per your recommendations please". The limits of the proposals: a run may
+  save more values, and the simulation itself does not change.
+- **VAL-11. Target pointing records its pointing error**, as
+  `<sc>.target_pointing.pointing_error_deg` (`engine/target_pointing.py`).
+  - It is the true error, from the true attitude and position. The card, the
+    plots and the results have one number for "how well does it point".
+  - During the run, only one more recorder of Basilisk works, on a message
+    that the guidance reads already. The angle is calculated after the run.
+    All other series of template 15 are the same, bit for bit.
+  - The pointing budget does not use it. Its measured error is the one that
+    the flight software sees (PE-27), and a second source would change its
+    results without a word.
+  - A saved run from before has no such series. The card then calculates the
+    error for the central body and a ground station, and has no row for
+    another body.
+- **VAL-12. The card has the body rate and the supplies during a run.** This
+  replaces VAL-6 and the last point of VAL-10 on them.
+  - The probe in C++ (CFS-79) reads the numbers by their address, as it reads
+    the position: from the messages of Basilisk, and from the orbit
+    controllers of `cpp/step_modules`. No step runs Python for them.
+  - `engine/live_readings.py` names the numbers when the run is built. They
+    are those that the results record, so the card does not jump when the run
+    ends. A test compares the two at each sample.
+  - A reading is a sum of numbers, because a spacecraft can have more than one
+    tank or controller. The view adds them up, not the run.
+  - An impulsive burn and the segments before are one more number of the
+    delta-V. The app writes it between two parts of the run, not in a step.
+  - The probe in Python does not read them (hard rule NP-1). An installation
+    without the extension shows them once the run has finished, and says so.
+  - The attitude mode, the wheels and the navigation errors still wait for the
+    end of the run. The open section says so only if the scenario has them.
+
+## 2026-12-30: The live 3D view in C++ (cFS plan 13.3, step D)
+
+- **CFS-79. The probe of the live view, its samples and its pace are C++.**
+  They are in `cpp/step_modules/liveView.h` (decisions NP-1 and STEP-13). This
+  replaces the sentence of STEP-14 on this probe.
+  - The probe reads the numbers in the messages of the run by their address.
+    It does not subscribe, so the graph of the run stays the same.
+  - A sample is one row of numbers. `_sources` in `engine/live_view.py` has
+    their order. For one more number, it needs one more entry there.
+  - Cancel tells the samples to stop the wait. The probe does not ask Python.
+  - The Python version stays for an installation without the extension, and
+    gives the same samples, bit for bit. A test compares the two.
+  - `cpp/link/fine_timer.cpp` is a file of its own now, because both
+    extensions use it.
+
+  The delay of a step of 20 ms at real time, 400 steps:
+
+  | | Median | 99 % | Largest |
+  |---|---|---|---|
+  | In Python | 0.35 ms | 0.49 ms | 0.62 ms |
+  | In C++ | 0.38 ms | 0.46 ms | 0.51 ms |
+  | In Python, beside a thread that computes in Python | 5.2 ms | 10.6 ms | 15.8 ms |
+  | In C++, beside the same thread | 0.33 ms | 5.6 ms | 11.1 ms |
+
+  The last row is not zero. After the wait, the caller of the simulation
+  needs Python's lock again.
+
+## Two threads make the same Qt class at the same moment (2026-12-30)
+
+- **K44-19 (Qt's classes made before the workers):** PySide6 makes most of
+  its classes at their first use. `background_threads.install()` now makes
+  every class of QtCore, QtGui and QtSvg on the window's thread, before any
+  worker starts (`make_qt_classes`). The ground map and the thermal plots
+  paint in workers, and the help pages read images there.
+- Why: a GUI test process on Linux ended with a segmentation fault (CI on
+  PR 669). The window's thread and the ground map's worker were both in
+  their first `drawPolygon` call, which makes `QPolygon`. The fault was in
+  shiboken, where a new class is taken off the list of classes still to be
+  made. In PySide6 6.11.2 that code (`incarnateType`) lets the interpreter
+  go while it makes the class, and then takes it off the list; two threads
+  can both do that for the same class. This is the likely cause, not a
+  proven one: a script with eight threads in that call did not crash in
+  400 runs.
+- It costs about 30 ms once, at start-up. Most of those classes were made
+  during the window's build anyway.
+- Not done: `PYSIDE6_OPTION_LAZY=0`, which turns lazy loading off for every
+  module. It must be set before the first import of PySide6, which the
+  test runner makes before our code runs. The other Qt modules (widgets,
+  web engine, Quick, OpenGL) are used on the window's thread only.
+
+## No window test leaves its widgets to a run (SRelD K-44, 2026-12-31)
+
+- **K44-20. The first test without a window that comes after window tests
+  starts with a garbage collection on the main thread.**
+  `tests/gui/conftest.py` gives Python's automatic collection back after each
+  of its files. Basilisk steps in a thread of its own, and a collection there
+  deleted the dialogs that earlier window tests had dropped. A test worker
+  ended with a segmentation fault in
+  `test_thermal_analysis.py::test_the_cli_seeks_a_goal` (Linux, job
+  163649225886). Rationale: Qt lets only the GUI thread delete a widget. The
+  app is not affected, because it collects on the GUI thread from its start.
+
+## NAV-7: tests find the stale text in the documents (2026-12-31)
+
+- **The menus of the app and the User Manual agree.** A test opens the window
+  and looks for each menu item in the section "Menus". It found items
+  that the manual did not have, and one with an old name.
+- **The page of the command line has each command.** The test takes the
+  commands from the program itself. The page of the capabilities counts them.
+- **An example of `validate` shows the scenario version of the app.** One
+  guide showed version 38, and the app was at 49.
+- **Not tested:** the text of buttons inside a page. A check by hand compared
+  them with the running app.
+
+## PIC-4: pictures taken again after 2.38.0 (2026-12-31)
+
+- All 37 pictures were taken again from the app with its C++ parts. Only
+  `mission_view.png` shows something else: the new card of values. The others
+  differ in a time, a number of a run or a checksum, so they stay.
+- `scripts/capture_screenshots.py` lets Qt delete the widgets that the app
+  has dropped. Before, a picture could show an old text under the new one.
+- New pictures: `trace_panel.png`, `pipeline.png`, `ground_link.png` and
+  `payloads.png`.
