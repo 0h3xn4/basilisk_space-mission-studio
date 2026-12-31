@@ -4,7 +4,7 @@
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
-release 2.38.0, which was prepared on 2026-12-30.
+release 2.39.0, which was prepared on 2026-12-31.
 
 ## Later
 
@@ -148,7 +148,7 @@ The owner asked for both on 2026-12-27. Both are built and released.
     of a run and its repeat without cFS; M7, the packages and the records.
   - Built after 2.38.0: M8, the pace of the live 3D view (CFS-79) and the
     loops with device firmware (CFS-80) in C++.
-  - Released: M1 to M7, in 2.38.0.
+  - Released: M1 to M7, in 2.38.0; M8, in 2.39.0.
   - Later, no date (CFS-77): the owner or a person who does not know cFS does
     the how-to `docs/user-manual/cfs.md` once. Write down the steps that
     were not clear and the time.

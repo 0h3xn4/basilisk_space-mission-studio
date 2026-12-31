@@ -21,12 +21,12 @@ The developer guide tells how to
 
 | Document | ID | Pages | What it contains |
 |---|---|---|---|
-| [User Manual](SMS-UM.pdf) | SMS-UM | 156 | How to use the app, from the first run to each feature; annexes: getting started, troubleshooting, FAQ, tips, glossary |
+| [User Manual](SMS-UM.pdf) | SMS-UM | 159 | How to use the app, from the first run to each feature; annexes: getting started, troubleshooting, FAQ, tips, glossary |
 | [How-to Guide](SMS-HOWTO.pdf) | SMS-HOWTO | 208 | One task in each chapter, with the clicks and the commands |
 | [Models and Methods Reference](SMS-MMR.pdf) | SMS-MMR | 225 | How each model calculates: its rules with value, unit and source, and its assumptions |
-| [Reference Guide](SMS-REF.pdf) | SMS-REF | 83 | The Python API, where each feature is, the capabilities and limits, the network use, the data and standards |
+| [Reference Guide](SMS-REF.pdf) | SMS-REF | 84 | The Python API, where each feature is, the capabilities and limits, the network use, the data and standards |
 | [Input and Output Formats](SMS-IOF.pdf) | SMS-IOF | 7 | The files that the app reads and writes, for exchange with other tools |
-| [Developer Guide](SMS-DEV.pdf) | SMS-DEV | 192 | Set-up, tests, releases, the architecture and the design of the features |
+| [Developer Guide](SMS-DEV.pdf) | SMS-DEV | 193 | Set-up, tests, releases, the architecture and the design of the features |
 
 ## ECSS documents
 
@@ -38,7 +38,7 @@ with its own issue and DRD.
 | [Interface Control Document](SMS-ICD.pdf) | SMS-ICD | 148 | The interfaces of the app; annexes: the scenario file fields and the command-line interface |
 | [Software Requirements Specification](SMS-SRS.pdf) | SMS-SRS | 22 | The requirements, each with its source |
 | [Coordinate Systems Document](SMS-CSD.pdf) | SMS-CSD | 12 | The coordinate systems and time scales, one section for each frame |
-| [Software Design Document](SMS-SDD.pdf) | SMS-SDD | 91 | The design; annex: the component descriptions |
+| [Software Design Document](SMS-SDD.pdf) | SMS-SDD | 92 | The design; annex: the component descriptions |
 | [Software User Manual](SMS-SUM.pdf) | SMS-SUM | 13 | The ECSS user manual: the purpose of the app, an overview and its operation |
 | [Software Development Plan](SMS-SDP.pdf) | SMS-SDP | 13 | How the software is developed, with the configuration management |
 | [Software Product Assurance Plan](SMS-SPAP.pdf) | SMS-SPAP | 9 | The product assurance plan, an outline |
@@ -50,7 +50,7 @@ with its own issue and DRD.
 | [Software Verification Report](SMS-SVR.pdf) | SMS-SVR | 10 | The results of the verification |
 | [Software Reuse File](SMS-SRF.pdf) | SMS-SRF | 10 | The software that the app reuses, its evaluation and the corrective actions |
 | [Software Product Assurance Milestone Report](SMS-SPAMR.pdf) | SMS-SPAMR | 7 | The product assurance status: the verification, the standards, the metrics and the tests |
-| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 106 | The contents, known problems and records of each release |
+| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 109 | The contents, known problems and records of each release |
 
 ## How they are kept current
 
