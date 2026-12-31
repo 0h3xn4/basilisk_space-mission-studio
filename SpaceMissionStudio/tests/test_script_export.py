@@ -1067,14 +1067,25 @@ def _same_series_as_the_app(tmp_path, names: list[str], days: float = 0.0) -> No
     assert differences == []
 
 
+#: [days] Where the modules of each step run in Python (a source install, CI's main test job), template 05 is cut
+#: to this many days: its 90 days took up to 29 min there (2026-12-30). With the C++ step modules, as the
+#: installers have them (CI's C++ job), it runs its whole 90 days, in about a quarter of the time.
+PYTHON_STEPS_DAYS = {"05_formation_flying_phasing": 10.0}
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("name", ["01_two_body_circular_orbit", "05_formation_flying_phasing",
                                   "14_css_sun_heading_estimation"])
 def test_the_scripts_of_the_first_templates_give_the_apps_series(tmp_path, name):
     """The scripts of templates 01, 05 and 14, run as programs, check
     their calls and write the same series as the app's run of the same
-    values, over the whole run, within 1e-6 of each series' scale."""
-    _same_series_as_the_app(tmp_path, [name])
+    values, within 1e-6 of each series' scale. With the C++ step modules
+    over the whole run; without them, template 05 over its first
+    :data:`PYTHON_STEPS_DAYS` days."""
+    from spacemissionstudio.engine import step_modules
+
+    days = 0.0 if step_modules.extension() is not None else PYTHON_STEPS_DAYS.get(name, 0.0)
+    _same_series_as_the_app(tmp_path, [name], days)
 
 
 _GROUPS = 5  # the templates in this many tests, so that the test workers share them
