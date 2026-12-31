@@ -3,7 +3,7 @@
 This page tells how the app tests a reaction wheel's own firmware on a
 bench. It also tells how each pass or fail figure of a test case is
 computed. Code: `fil/bench.py`, `fil/device_bridge.py`, `fil/cases.py`
-and `fil/metrics.py`. Design: `docs/developer/firmware-in-the-loop-design.md`,
+and `fil/metrics.py`; the steps of a run are in C++ (`cpp/firmware`). Design: `docs/developer/firmware-in-the-loop-design.md`,
 sections 8 and 9. Decisions: FB15-1 to FB15-6, FM-1 to FM-8.
 
 ## The bench

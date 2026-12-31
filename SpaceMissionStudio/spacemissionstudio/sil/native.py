@@ -273,21 +273,25 @@ class NativeBridge:
     @property
     def failure(self) -> SilError | None:
         """Why the exchange stopped the run."""
-        text = _text(self.model.failure())
+        text = self.model.failure()
         if text and self._failure is None:
-            if self.model.linkClosed():
-                self._failure = self.session._closed(SilLinkClosed(text))
-            elif self.model.contractBroken():
-                self._failure = ContractError(text)
-            elif text == "over":
+            if text == "over":
                 self.comparator.load(self.model)
                 self._failure = over_the_limit(self.stop_above, self.comparator.step_worst)
             else:
-                self._failure = SilError(text)
+                self._failure = failure_of(self.model, self.session)
         return self._failure
 
     def close(self) -> None:
         self._over.set()
+
+
+def failure_of(exchange, session: SimulationSide) -> SilError:
+    """Why an exchange in C++ has failed, as ``session`` says it."""
+    text = _text(exchange.failure())
+    if exchange.linkClosed():
+        return session._closed(SilLinkClosed(text))
+    return ContractError(text) if exchange.contractBroken() else SilError(text)
 
 
 def _text(text: str) -> str:

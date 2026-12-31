@@ -41,6 +41,10 @@ as ``field_T``; the torque of a step is read one step
 later, so the run takes one more Basilisk step than it has device steps.
 A failure of the firmware ends the run with :attr:`MtbBenchResult.error`;
 it never raises.
+
+The device model is in C++ (``RodBench`` of ``cpp/firmware``, see
+:mod:`.native`). The one here is for an installation without it, with the
+same results.
 """
 
 from __future__ import annotations
@@ -54,8 +58,9 @@ import numpy as np
 
 from ..schema.firmware import CoilParameters
 from .bench import HUB_INERTIA_KG_M2, HUB_MASS_KG, _close, _start, _timeouts
+from . import native
 from .device_bridge import DeviceError, DeviceLink
-from .faults import RodFaults
+from .faults import RodFaults, acting_steps
 from .guard import Limits
 from .interfaces.magnetorquer import RODS_MAX
 from .plants.mtb_drive import LIMIT_CODES, CoilDrive
@@ -162,6 +167,10 @@ class _Plant:
         self.seq = 0
         self.current_meas = [0.0] * RODS_MAX
 
+    def noise(self) -> np.ndarray:
+        """The current sensors' noise in one step, a sample for each rod."""
+        return self.rng.standard_normal(len(self.coils))
+
     def inputs(self, time_ns: int) -> dict:
         wanted = dict(self.setup.commands(time_ns * 1e-9))
         if time_ns > 0 and not wanted.get(FREEZE_SEQ):  # a new command each step, as from flight software
@@ -180,7 +189,7 @@ class _Plant:
                 coil.step(mode, outputs["duty"][i], int(outputs["polarity"][i]), outputs["current_cmd_A"][i],
                           period_s, values["bus_voltage_V"], values["temperature_degC"])
                 for i, coil in enumerate(self.coils)]
-        noise = self.rng.standard_normal(len(self.coils))
+        noise = self.noise()
         self.current_meas = [coil.measured_current(float(n)) for coil, n in zip(self.coils, noise)] + [0.0] * (
             RODS_MAX - len(self.coils))
         return done
@@ -234,6 +243,11 @@ def run_mtb_bench(setup: MtbBenchSetup) -> MtbBenchResult:
     recorder = _Recorder(steps + 1)
     plant = _Plant(setup, np.random.default_rng(derived_seed(int(setup.seed), f"filMtbBench_{setup.device}_current")))
     faults = RodFaults(setup.faults, rods.count)
+    if native.there():
+        error = _start(link) if owned else None
+        if error is None:
+            error = _run_in_cpp(setup, link, sim, effector, plant, faults, steps + 1, recorder)
+        return _finish(link, owned, error, recorder, rods, faults)
 
     class Device(sysModel.SysModel):
         def __init__(self):
@@ -282,12 +296,74 @@ def run_mtb_bench(setup: MtbBenchSetup) -> MtbBenchResult:
             if device.failure is not None:
                 break
         error = device.failure
+    return _finish(link, owned, error, recorder, rods, faults)
+
+
+def _finish(link: DeviceLink, owned: bool, error: str | None, recorder: _Recorder, rods: Rods, faults: RodFaults) -> MtbBenchResult:
     output = link.output_tail()
     measures = list(link.guarded.measures) if link.guarded is not None else []
     if owned:
         error = _close(link, error)
     return MtbBenchResult(recorder.series(), error, rods, recorder.count, recorder.dropped, recorder.unwritten, output,
                           measures, faults.rows())
+
+
+#: What the model in C++ adds to each step's record for each rod.
+_ROD_SIGNALS = ("coil_current_A", "coil_current_mean_A", "dipole_Am2", "coil_voltage_V", "power", "drive_limits")
+
+
+def _coil_numbers(coil: CoilDrive) -> list[float]:
+    """A rod for C++ (``RodBench::addRod``)."""
+    p = coil.p
+    return [float(v) for v in (p.coil_resistance_ohm, p.coil_inductance_H, p.resistance_tempco_per_K, p.current_max_A, p.duty_max,
+                               p.current_lag_s, p.current_noise_A, p.current_step_A, coil.dipole_max_Am2, coil.dipole_per_amp)]
+
+
+def _run_in_cpp(setup: MtbBenchSetup, link: DeviceLink, sim, effector, plant: _Plant, faults: RodFaults, steps: int,
+                recorder: _Recorder) -> str | None:
+    """The run with the device model in C++: what stopped it, or None."""
+    period_ns = int(setup.rate_ns)
+    signals = [f"{name}[{i}]" for i in range(setup.rods.count) for name in _ROD_SIGNALS] + [f"torque_Nm[{i}]" for i in range(3)]
+    flight = native.Flight(link, _config(setup, period_ns), held=_HELD, plant=signals)
+    planned = native.table([native.flat(setup.interface, "inputs", plant.inputs(k * period_ns)) for k in range(steps)])
+    noise = native.table([plant.noise() for _ in range(steps)])
+
+    device = native.module("RodBench", "filMtbBenchDevice")
+    device.setLink(flight.link)
+    for coil in plant.coils:
+        device.addRod(_coil_numbers(coil))
+    device.setInputs(native.address(planned), steps, period_ns)
+    device.setNoise(native.address(noise), steps)
+    device.setPlaces(native.places(flight.inputs, ("coil_current_meas_A", "field_meas_T", "bus_voltage_V", "temperature_degC")),
+                     native.places(flight.outputs, ("drive_mode", "duty", "polarity", "current_cmd_A")))
+    active = _set_faults(faults, flight, device, steps, period_ns)
+    device.torqueInMsg.subscribeTo(effector.mtbOutMsg)
+    effector.mtbCmdInMsg.subscribeTo(device.dipoleOutMsg)
+    effector.magInMsg.subscribeTo(device.fieldOutMsg)
+    sim.AddModelToTask("filMtbBenchTask", device, 5)
+    error = native.fly(sim, flight, steps, period_ns)  # one more step for the last step's torque
+    faults.count(active, flight.count("Begun"), flight.count("Recorded"))
+    recorder.load(flight, period_ns, setup.rods.count, planned)
+    return error
+
+
+def _set_faults(faults: RodFaults, flight: native.Flight, device, steps: int, period_ns: int) -> list[np.ndarray]:
+    """The faults for C++; for each, the steps in which it acts."""
+    active = [acting_steps(fault, steps, period_ns) for fault in faults.faults]
+    for fault, acts in zip(faults.faults, active, strict=True):
+        if fault.kind == "bit_flip":
+            flight.flip(fault.signal, fault.bit, acts)
+        elif fault.kind == "current_bias":
+            for rod in faults.rods_of(fault):
+                flight.fault("Bias", f"coil_current_meas_A[{rod}]", fault.value, acts)
+        elif fault.kind == "coil_open":
+            for rod in faults.rods_of(fault):
+                for first, end in native.spans(acts):
+                    device.addOpenCoil(rod, first, end)
+        else:
+            for i in range(3):
+                flight.fault("Off" if fault.kind == "magnetometer_off" else "Stuck", f"field_meas_T[{i}]", 0.0, acts)
+    return active
 
 
 class _Recorder:
@@ -334,6 +410,25 @@ class _Recorder:
         """The torque of the last recorded step [N*m], from ``MtbEffector``."""
         if 0 < self.count <= self.capacity:
             self._put(self.count - 1, "torque_Nm", [float(v) for v in torque_B[:3]])
+
+    def load(self, flight: native.Flight, period_ns: int, rods: int, planned: np.ndarray) -> None:
+        """The record of a run in C++."""
+        self.count, self.dropped, self.unwritten = flight.steps, flight.count("Dropped"), flight.count("Unwritten")
+        record = flight.record()
+        first = flight.inputs.index("field_meas_T[0]")
+        plant = {f"field_T[{i}]": planned[:self.count, first + i].copy() for i in range(3)}
+        for name in _ROD_SIGNALS:
+            columns = [record[f"{name}[{i}]"] for i in range(rods)]
+            if name == "power":
+                # Python's own sum, as in :meth:`add`: it keeps what the rounding of each step loses.
+                plant["coil_power_W"] = np.array([sum(powers) for powers in zip(*(c.tolist() for c in columns), strict=True)])
+            else:
+                plant.update({f"{name}[{i}]": column for i, column in enumerate(columns)})
+        limits = [record[f"drive_limits[{i}]"].astype(int) & LIMIT_CODES["current"] for i in range(rods)]
+        plant["current_limited"] = np.any(limits, axis=0).astype(float)
+        self.data = flight.series(record, period_ns, [n for n in flight.inputs if n != "time_ns"] + flight.outputs, plant)
+        if self.data:
+            self.data.update({name: record[name] for name in (f"torque_Nm[{i}]" for i in range(3))})
 
     def series(self) -> dict[str, np.ndarray]:
         return {name: values[:self.count].copy() for name, values in self.data.items()}

@@ -39,10 +39,17 @@ Each step's signals are recorded, an array element as ``name[i]``: the
 inputs as the firmware read them, its outputs, the truth and the errors.
 A failure of the firmware ends the run with
 :attr:`SensorBenchResult.error`; it never raises.
+
+In a kit with ``open_loop``, nothing that the firmware does acts on what
+it reads. Its Basilisk run then comes first, and the exchange of all
+steps is one call in C++ (:meth:`.native.Flight`). An installation without
+the part in C++ goes step by step, as the other kits do, with the same
+results.
 """
 
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -51,8 +58,9 @@ from pathlib import Path
 import numpy as np
 
 from .bench import _close, _start, _timeouts
+from . import native
 from .device_bridge import DeviceError, DeviceLink
-from .faults import SensorFaults
+from .faults import SensorFaults, acting_steps
 from .guard import Limits
 from .sensors.geometry import ORBIT_RADIUS_M, SUN_DISTANCE_M
 
@@ -251,6 +259,10 @@ def run_sensor_bench(setup: SensorBenchSetup) -> SensorBenchResult:
             prepare(first, 0, True)
         sim.InitializeSimulation()
         kinematics.truth = None
+    if native.there() and getattr(kit, "open_loop", False):
+        if error is None:
+            error = _run_in_cpp(setup, link, sim, kit, _Motion(kinematics, links), faults, steps, recorder)
+        steps = 0
     for k in range(steps if error is None else 0):
         time_ns = k * period_ns
         truth = kinematics.at(time_ns * 1e-9, period_s)
@@ -276,6 +288,54 @@ def run_sensor_bench(setup: SensorBenchSetup) -> SensorBenchResult:
         error = _close(link, error)
     return SensorBenchResult(recorder.series(), error, setup.sensors, recorder.count, recorder.dropped,
                              recorder.unwritten, output, measures, faults.rows())
+
+
+@dataclass
+class _Motion:
+    """The truth of a run and its messages."""
+
+    kinematics: Kinematics
+    links: Links
+
+    def at(self, time_ns: int, period_s: float) -> Truth:
+        truth = self.kinematics.at(time_ns * 1e-9, period_s)
+        self.links.write(truth, time_ns)
+        return truth
+
+
+def _run_in_cpp(setup: SensorBenchSetup, link: DeviceLink, sim, kit, motion: _Motion, faults: SensorFaults, steps: int,
+                recorder: _Recorder) -> str | None:
+    """The run of a kit with ``open_loop``: what stopped it, or None."""
+    period_ns = int(setup.rate_ns)
+    rows, seen = [], []  # each step's inputs, and the kit with the truth of that time
+    for k in range(steps):
+        time_ns = k * period_ns
+        truth = motion.at(time_ns, period_ns * 1e-9)
+        sim.ConfigureStopTime(time_ns)
+        sim.ExecuteSimulation()
+        rows.append(native.flat(setup.interface, "inputs", kit.inputs(time_ns, truth)))
+        seen.append((copy.copy(kit), truth))
+    planned = native.table(rows)
+    flight = native.Flight(link, kit.config(period_ns))
+    active = [acting_steps(fault, steps, period_ns) for fault in faults.faults]
+    for fault, acts in zip(faults.faults, active, strict=True):
+        if fault.kind == "bit_flip":
+            flight.flip(fault.signal, fault.bit, acts)
+            continue
+        for name in kit.fault_arrays:  # a scalar, such as a sample counter, only with a fault of every element
+            numbers = [n for n in flight.inputs if n.split("[")[0] == name]
+            for number in numbers if fault.unit is None else [f"{name}[{fault.unit}]"] if len(numbers) > 1 else []:
+                flight.fault("Off" if fault.kind == "sensor_off" else "Stuck", number, 0.0, acts)
+    error = None
+    try:
+        with flight.failures():
+            if steps:
+                flight.link.fly(native.address(planned), steps, period_ns)
+    except DeviceError as exc:
+        error = str(exc)
+    faults.count(active, flight.count("Begun"))
+    recorder.load(flight, period_ns, seen)
+    return error
 
 
 class _Recorder:
@@ -311,6 +371,19 @@ class _Recorder:
         for name, value in row.items():
             self._put(k, name, value)
         self.count += 1
+
+    def load(self, flight: native.Flight, period_ns: int, seen: list) -> None:
+        """The record of a run in C++, with what each step's kit has to it."""
+        self.count, self.dropped, self.unwritten = flight.steps, flight.count("Dropped"), flight.count("Unwritten")
+        self.capacity = self.count
+        record = flight.record()
+        answered = np.logical_or.accumulate((record["dropped"] == 0.0) & (record["unwritten"] == 0.0))  # there was an output
+        for k, (kit, truth) in enumerate(seen[:self.count]):
+            outputs = flight.group("outputs", record, k) if answered[k] else {}
+            for name, value in kit.record(truth, outputs).items():
+                self._put(k, name, value)
+        kept = [n for n in flight.inputs if n != "time_ns"] + (flight.outputs if answered.any() else [])
+        self.data = flight.series(record, period_ns, kept, self.data)
 
     def series(self) -> dict[str, np.ndarray]:
         return {name: values[:self.count].copy() for name, values in self.data.items()}

@@ -25,6 +25,11 @@ device step. Payloads are the interface's signal dictionaries
 (a crash, a hang, a wrong port, a broken frame) is a :class:`DeviceError`
 whose text says what happened and why the program ended; the caller
 keeps running.
+
+Where the installation has the part in C++, the exchange is there. A run
+of a bench or of the closed loop then has it without Python
+(:class:`.native.Flight`); :meth:`DeviceLink.step` is for a plant that is
+in Python.
 """
 
 from __future__ import annotations
@@ -34,13 +39,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..sil.contract import SESSION_VARIABLE, ContractError, SilError
+from ..sil.native import NativeTransport
 from ..sil.session import Expected, SimulationSide, Timeouts
 from ..sil.transport import PipeLink, SilLinkClosed
-from .guard import Guarded, GuardError, Limits, new_run_dir
-
-
-class DeviceError(RuntimeError):
-    """The firmware failed; the text says how, and why it ended."""
+from . import native
+from .guard import DeviceError, Guarded, GuardError, Limits, new_run_dir
 
 
 @dataclass
@@ -72,6 +75,7 @@ class DeviceLink:
         self.guarded: Guarded | None = None
         self.side: SimulationSide | None = None
         self._link: PipeLink | None = None
+        self._flight: native.Flight | None = None  # the run that :meth:`step` steps, in C++
         specs = interface.port_specs()
         self._expected = Expected(specs["inputs"], specs["outputs"], specs["telemetry"], self.rate_ns)
         self._input_groups = interface.port_groups()["inputs"]
@@ -84,6 +88,8 @@ class DeviceLink:
             raise DeviceError(f"could not start {self.program.name}: there is no such program ({self.program}); "
                               "build the firmware first")
         link = PipeLink()
+        if native.there():
+            link.transport_of = NativeTransport.of_pipes
         token = secrets.token_hex(16)
         try:
             self.guarded = Guarded([str(self.program), "sil", link.address], self.run_dir, self.limits,
@@ -115,12 +121,16 @@ class DeviceLink:
         try:
             return function(*args)
         except (SilError, ContractError, SilLinkClosed) as exc:
-            reason = self._exit_text()
-            text = str(exc)
-            if reason and reason not in text:
-                text = f"{text}; {reason}"
-            self.close()
-            raise DeviceError(text) from None
+            raise self.failed(exc) from None
+
+    def failed(self, exc: Exception) -> DeviceError:
+        """Stops the program after ``exc``: the error with why it ended."""
+        reason = self._exit_text()
+        text = str(exc)
+        if reason and reason not in text:
+            text = f"{text}; {reason}"
+        self.close()
+        return DeviceError(text)
 
     def _inputs(self, config: dict | None, inputs: dict) -> list[bytes | None]:
         payloads = []
@@ -133,10 +143,17 @@ class DeviceLink:
 
     def reset(self, time_ns: int, config: dict, inputs: dict) -> None:
         """``RESET`` with the configuration and the first inputs."""
+        if native.there():
+            self._flight = native.Flight(self, config, keep=native.TIMING[:1])
+            with self._flight.failures():
+                self._flight.link.reset(int(time_ns), native.flat(self.interface, "inputs", inputs))
+            return
         self._call(self.side.reset, int(time_ns), self._inputs(config, inputs))
 
     def step(self, time_ns: int, inputs: dict) -> DeviceStep:
         """One ``STEP``: the configuration port is not sent again."""
+        if native.there():
+            return self._native_step(int(time_ns), inputs)
         reply = self._call(self.side.step, int(time_ns), self._inputs(None, inputs))
         if reply is None:
             return DeviceStep(None, None, 0, 0, dropped=True)
@@ -148,6 +165,18 @@ class DeviceLink:
             return DeviceStep(None, telemetry, reply.execution_ns, reply.round_trip_ns, unwritten=True)
         return DeviceStep(self.interface.unpack("outputs", output), telemetry, reply.execution_ns,
                           reply.round_trip_ns)
+
+    def _native_step(self, time_ns: int, inputs: dict) -> DeviceStep:
+        flight = self._flight
+        dropped = flight.count("Dropped")
+        with flight.failures():
+            flight.link.step(time_ns, native.flat(self.interface, "inputs", inputs))
+        if flight.count("Dropped") > dropped:
+            return DeviceStep(None, None, 0, 0, dropped=True)
+        output, telemetry = (self.interface.unpack(group, bytes.fromhex(text)) if text else None
+                             for group, text in (("outputs", flight.link.output()), ("telemetry", flight.link.telemetry())))
+        return DeviceStep(output, telemetry, flight.link.executionNs(), int(flight.link.roundTripNs()),
+                          unwritten=output is None)
 
     def output_tail(self) -> str:
         """The program's last output (``fil.guard.LOG_TAIL`` characters)."""

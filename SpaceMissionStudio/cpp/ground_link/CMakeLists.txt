@@ -50,7 +50,8 @@ find_package(bsk-sdk CONFIG REQUIRED)
 
 set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp ../link/fine_timer.cpp
     ../cfs/adapter.c ../cfs/cfsBus.cpp ../cfs/cfsRecord.cpp ../cfs/cfsModules.cpp ../cfs/modeSwitch.cpp  # the link to NASA cFS
-    ../sil/silExchange.cpp ../sil/stream.cpp)  # the exchange with a flight software program
+    ../sil/silExchange.cpp ../sil/silStream.cpp ../sil/session.cpp ../sil/stream.cpp  # the exchange with a flight software program
+    ../firmware/firmwareLink.cpp ../firmware/firmwareBenches.cpp)  # the firmware of devices
 set(folder "${CMAKE_BINARY_DIR}/ground_link")
 bsk_add_swig_module(
   TARGET sms_ground_link
@@ -58,10 +59,11 @@ bsk_add_swig_module(
   SOURCES ${sources}
   INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../link"
                "${CMAKE_CURRENT_SOURCE_DIR}/../cfs" "${CMAKE_CURRENT_SOURCE_DIR}/../sil"
+               "${CMAKE_CURRENT_SOURCE_DIR}/../firmware"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
 # The comparison gives the same bits on each processor: no sum and product in one operation.
-set_property(SOURCE ../sil/silExchange.cpp APPEND PROPERTY COMPILE_OPTIONS "-ffp-contract=off")
+set_property(SOURCE ../sil/silExchange.cpp ../firmware/firmwareBenches.cpp APPEND PROPERTY COMPILE_OPTIONS "-ffp-contract=off")
 if(WIN32)
   target_link_libraries(sms_ground_link PRIVATE ws2_32 winmm)  # sockets, and timers to the millisecond (fine_timer.hpp)
   target_link_options(sms_ground_link PRIVATE -static)  # as sms_core: no DLL of GCC beside it

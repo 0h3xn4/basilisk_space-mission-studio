@@ -28,6 +28,7 @@
 #include "portTelemetry.h"
 #include "cfsModules.h"
 #include "silExchange.h"
+#include "firmwareBenches.h"
 %}
 
 %pythoncode %{
@@ -74,7 +75,23 @@ struct RWSpeedMsg_C;
 %include "cfsModules.h"
 
 /* The exchange with a flight software program (cpp/sil). */
+%include "silStream.h"
 %include "silExchange.h"
+
+/* The firmware of devices, on their benches and in the closed loop (cpp/firmware). */
+%include "architecture/msgPayloadDefC/ArrayMotorTorqueMsgPayload.h"
+%include "architecture/msgPayloadDefC/MTBCmdMsgPayload.h"
+%include "architecture/msgPayloadDefC/MTBMsgPayload.h"
+%include "architecture/msgPayloadDefC/MagneticFieldMsgPayload.h"
+%include "architecture/msgPayloadDefC/THRArrayOnTimeCmdMsgPayload.h"
+struct ArrayMotorTorqueMsg_C;
+struct MTBCmdMsg_C;
+struct MTBMsg_C;
+struct MagneticFieldMsg_C;
+struct THRArrayOnTimeCmdMsg_C;
+class DynamicObject;
+%include "firmwareLink.h"
+%include "firmwareBenches.h"
 
 %pythoncode %{
 import sys

@@ -40,6 +40,7 @@ from ...schema.firmware import MagnetometerParameters
 
 
 class MagnetometerKit:
+    open_loop = True
     fault_arrays = ("field_counts", "sample_count")
 
     def __init__(self, sensors, parameters, seed: int):

@@ -149,7 +149,8 @@ features, is in "Done". These two follow, in this order.
     a flight software program in C++, and such a program with cFS; M5, the
     stored commands of a plan and the mode changes as limits; M6, the record
     of a run and its repeat without cFS; M7, the packages and the records.
-  - Next: M8 of the plan's section 15.
+  - Built after 2.38.0: M8, the pace of the live 3D view (CFS-79) and the
+    loops with device firmware (CFS-80) in C++.
   - Released: M1 to M7, in 2.38.0.
   - Later, no date (CFS-77): the owner or a person who does not know cFS does
     the how-to `docs/user-manual/cfs.md` once. Write down the steps that
