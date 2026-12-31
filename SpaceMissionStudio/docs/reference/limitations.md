@@ -160,9 +160,13 @@ item was checked against Basilisk's own source.
     through the real geomagnetic field, not a discrete burst.
   * The rods can also stop a tumbling spacecraft at the start of a run
     (`detumble`, schema 37). Reaction wheels then take over.
+  * The rods also steer a momentum-bias spacecraft (`fsw_mode:
+    momentumBias`), together with its pitch wheel.
   * There is no attitude control with magnetic torque rods only. Thus the
-    validation refuses a `"magnetic_torque_rod"` actuator without
-    `magnetic_momentum_management` or `detumble`, with a specific error.
+    validation refuses a `"magnetic_torque_rod"` actuator without one of
+    these three roles, with a specific error.
+  * `"control_moment_gyro"` comes at least in pairs, and is then the only
+    control hardware of the spacecraft (schema 19).
 * **By default, the attitude control loop closes on the true state.**
   * `simpleNav` is in the loop (not the raw `scStateOutMsg`). Its error
     is zero, except when you turn on **Navigation error** (User Manual
@@ -604,21 +608,22 @@ item was checked against Basilisk's own source.
     sea shows the depth of its floor, not how the sea looks.
   * A spacecraft goes dark in an eclipse only in the C++ view. No part
     casts a shadow on another one.
-  * The sheets with the orbit and the attitude need the C++ view. They
-    have no body rate while a run goes on (decision VAL-6).
-  * Frame time measured at 1296 x 720 pixels in software rendering
-    (SwiftShader, no graphics card, 2026-11-10):
+  * The card with the values of a spacecraft needs the C++ view. An
+    installation from source shows no body rate, battery, data and
+    propellant while a run goes on (decision VAL-12).
+  * The card has no temperatures and no time to the next contact.
+  * Frame time of the web view (an installation from source) at 1296 x
+    720 pixels in software rendering (SwiftShader, no graphics card,
+    2026-11-10):
     * full quality: 67 ms (15 frames a second);
     * reduced quality: 40 ms (25 frames a second; 27 ms when the view
       follows a spacecraft).
   * When a frame takes longer than 50 ms, the view selects reduced
     quality. The full-quality target of 20 frames a second is not met
     in software rendering. With a graphics card it was not measured.
-  * After the app starts, the first run in the view holds the window
-    for about 0.12 s. The web view is made and Qt WebEngine starts
-    (measured offscreen). Later runs reach the view in about 5 ms
-    of the GUI thread.
-  * No panels or instrument readouts in the view, and no video file.
+  * In an installation from source, the first run in the view holds the
+    window for about 0.12 s, because Qt WebEngine starts then.
+  * No video file.
     **Show › Export frames…** writes numbered pictures for a video tool.
   * **Live** (Show in 3D View while running; `engine/live_view.py`):
     the probe samples each spacecraft about 200 times an orbit, in whole
@@ -627,10 +632,9 @@ item was checked against Basilisk's own source.
   * Between samples the view shows the last one. With a large dynamics
     step and a slow pace, the spacecraft moves in jumps. The page is up
     to one tick (50 ms) behind the run.
-  * Live shows only the position, velocity and attitude. A solar array
-    with a drive stays at its initial angle; the view of the finished run
-    turns it. Equipment, stations and the ground track come from the
-    scenario.
+  * Live shows the position, the velocity, the attitude, the solar array
+    drives, the joints, the eclipses and the values on the card. The
+    equipment, the stations and the ground track come from the scenario.
   * Live does not work in SIL mode (the SIL runner builds its run) or in
     a Monte Carlo batch (separate processes).
   * Pacing only waits. A run slower than its pace runs at its own speed.

@@ -34,8 +34,9 @@ lifetime and sweeps it over four altitudes, estimates template 18's
 propellant budget, opens template 33's Generate dialog, runs template 33
 and solves its meshed thermal model, and saves each view at 1600 x 900
 pixels. It also opens a part of template 35's run in the 3D View, the steps of
-template 08, the design checks of template 32, the plan of template 35 and
-the 3D model editor with the satellite of template 28, and the satellite
+template 08, the design checks of template 32, the plan of template 35, the
+trace of a figure of template 22, the pipeline and the ground link of
+template 07, the payloads of template 55, the 3D model editor with the satellite of template 28, and the satellite
 gallery. The thermal solve
 and the batch take the longest (a few minutes each).
 
@@ -91,6 +92,7 @@ def _offscreen_screen(size: tuple) -> None:
 
 def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     _offscreen_screen(size)
+    from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv[:1])
@@ -103,16 +105,23 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     apply_theme(app, theme)
     out.mkdir(parents=True, exist_ok=True)
 
+    def process_events() -> None:
+        """One turn of the event loop, with the widgets that the app
+        gave to deleteLater() gone: processEvents() alone leaves them, and
+        a picture then shows an old text under the new one."""
+        app.processEvents()
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def spin(duration_s: float) -> None:
         end = time.time() + duration_s
         while time.time() < end:
-            app.processEvents()
+            process_events()
             time.sleep(0.02)  # [s]
 
     def wait(done, limit_s: float, what: str) -> None:
         end = time.time() + limit_s
         while time.time() < end:
-            app.processEvents()
+            process_events()
             time.sleep(0.05)  # [s]
             if done():
                 spin(1.0)  # [s]
@@ -130,7 +139,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     window.resize(*size)
     window.show()
-    spin(1.5)  # [s]
+    spin(5.0)  # [s] the status bar has its last text
 
     home = window.load_scenario_widget
     card = next(card for card in home.cards if card.name.startswith("22 "))
@@ -154,6 +163,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(2.0)  # [s]
     save("events_tab.png")
     capture_plots(window, out, spin)
+    capture_trace(window, out, spin)
     capture_radiation_dose(window, out, spin, wait)
     capture_tle_from_run(window, out, spin, wait)
     capture_orbit_knowledge(window, out, spin, wait)
@@ -209,6 +219,8 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(1.5)  # [s]
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
+    capture_ground_link(window, out, spin)
+    capture_pipeline(window, out, spin, wait)
     capture_firmware(window, out, spin, wait)
     open_template("57_rate_limited_turn_with_a_steering_law.json")
     capture_controller_test(window, out, spin, wait)
@@ -226,6 +238,8 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     capture_design_checks(window, out, spin, wait)
     open_template("35_eo_operations_week.json")
     capture_operations_plan(window, out, spin, wait)
+    open_template("55_earth_observation_payloads.json")
+    capture_payloads(window, out, spin)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 
@@ -330,6 +344,66 @@ def capture_plots(window, out: Path, spin) -> None:
     spin(5.0)  # [s] the plot loads
     window.grab().save(str(out / "results_plots.png"))
     print(f"wrote {out / 'results_plots.png'}")
+
+
+def capture_trace(window, out: Path, spin) -> None:
+    """``trace_panel.png``: how the eclipse time of the run of the open
+    template 22 was computed, beside Results › Overview."""
+    from PySide6.QtCore import Qt
+
+    overview = window.results_overview
+    window.show_view(overview)
+    spin(1.0)  # [s]
+    side = window.side_dock.isVisible()
+    card = next(card for card in overview.cards if card.figure.key == "my-sat.eclipse_time")
+    window.activateWindow()
+    card.setFocus()
+    window.explain_focused()  # Ctrl+Shift+I
+    window.side_dock.hide()
+    window.resizeDocks([window.calculation_dock], [660], Qt.Orientation.Horizontal)  # [px] its lines without a scroll bar
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "trace_panel.png"))
+    print(f"wrote {out / 'trace_panel.png'}")
+    window.calculation_dock.hide()
+    window.side_dock.setVisible(side)
+    spin(0.5)  # [s]
+
+
+def capture_pipeline(window, out: Path, spin, wait) -> None:
+    """``pipeline.png``: the modules of the open template 07 as a graph,
+    the attitude controller selected."""
+    view = window.pipeline_view
+    window.show_view(view)
+    wait(lambda: bool(view.record) and view.worker is None, 120.0, "the pipeline of template 07")  # [s]
+    view.show_graph()
+    spin(1.0)  # [s]
+    view.graph.select(next(key for key, item in view.graph.modules.items() if "mrpFeedback" in key))
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "pipeline.png"))
+    print(f"wrote {out / 'pipeline.png'}")
+
+
+def capture_ground_link(window, out: Path, spin) -> None:
+    """``ground_link.png``: Run › Run for the open template 07, the ground
+    link on. Off again after."""
+    section = window.run_page.ground_link
+    window.show_view(window.run_page)
+    section.on_check.setChecked(True)
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "ground_link.png"))
+    print(f"wrote {out / 'ground_link.png'}")
+    section.on_check.setChecked(False)
+
+
+def capture_payloads(window, out: Path, spin) -> None:
+    """``payloads.png``: the first payload of the open template 55 and what
+    it gives."""
+    editor = window.scenario_editor
+    window.show_view(editor.payloads_page)
+    editor.payloads_group.list.list_widget.setCurrentRow(0)
+    spin(3.0)  # [s]
+    window.grab().save(str(out / "payloads.png"))
+    print(f"wrote {out / 'payloads.png'}")
 
 
 def capture_mission_sequence(window, out: Path, spin) -> None:
@@ -598,6 +672,9 @@ def capture_own_control_law(window, out: Path, spin, wait) -> None:
     controller: the starter law with twice its rate gain."""
     import re
 
+    from PySide6.QtWidgets import QScrollArea
+
+    from spacemissionstudio.analyses import controller_test
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
 
     folder = Path(tempfile.mkdtemp(prefix="sms-shot-law-"))
@@ -627,10 +704,18 @@ def capture_own_control_law(window, out: Path, spin, wait) -> None:
     law.write_text(re.sub(r"(KD\[3\] = \{)(.*?)\}", lambda m: m.group(1) + ", ".join(
         f"{2 * float(gain):.4g}" for gain in m.group(2).split(",")) + "}", law.read_text(encoding="utf-8")),
         encoding="utf-8")
+    page.turn_spin.setValue(controller_test.DEFAULT_TURN_DEG)  # not the turn of the page's test before (template 57)
+    page.band_spin.setValue(controller_test.DEFAULT_BAND_DEG)
     page.run_button.click()
     wait(lambda: page._worker is None and page.result is not None, 300.0, "the test of the control law in C")  # [s]
     page.table.view.selectRow(len(page.result.runs) - 1)
     spin(1.5)  # [s]
+    area = page.parentWidget()
+    while area is not None:  # the selection scrolled the page down: its choices are part of the picture
+        if isinstance(area, QScrollArea):
+            area.verticalScrollBar().setValue(0)
+        area = area.parentWidget()
+    spin(0.3)  # [s]
     window.grab().save(str(out / "controller_test_own_law.png"))
     print(f"wrote {out / 'controller_test_own_law.png'}")
 

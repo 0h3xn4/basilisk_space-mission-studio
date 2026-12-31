@@ -19,7 +19,7 @@ You work in forms, not in code. It answers questions such as these:
 
 [**Download**](#install) · [**Start here**](SpaceMissionStudio/docs/start-here.md) (new to the app) · [**Space basics**](SpaceMissionStudio/docs/space-basics.md) (new to satellites) · [**All documents**](SpaceMissionStudio/docs/README.md)
 
-![The 3D View: a satellite over Egypt with its orbit and its attitude in numbers, the ground that its camera sees, and the target in it](SpaceMissionStudio/docs/images/mission_view.png)
+![The 3D View: a satellite over Egypt with a card of its main values, the ground that its camera sees, and the target in it](SpaceMissionStudio/docs/images/mission_view.png)
 
 | | |
 |---|---|

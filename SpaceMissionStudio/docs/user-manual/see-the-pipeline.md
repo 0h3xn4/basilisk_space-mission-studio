@@ -49,6 +49,8 @@ You should see one lane for each spacecraft and task, with the modules
 in the order that they run. An arrow is a message from one module to
 another.
 
+![Run › Pipeline as a graph for template 07: the attitude controller selected, its messages in blue, and its parameters as built on the right](../images/pipeline.png)
+
 - **Select a module:** click it. Its connections show in the accent
   colour.
 - **Zoom:** `Ctrl` and the mouse wheel, `Ctrl+=` and `Ctrl+-`. `Ctrl+0`

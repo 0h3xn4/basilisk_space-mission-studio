@@ -20,12 +20,8 @@ The script has these parts:
   that the app makes to build the simulation. A value comes from
   `SCENARIO` or `PARAMETERS` where the app knows its source; else the
   value is written out, with a comment that names its source. The calls
-  make the whole build: the process and the tasks, the spacecraft with
-  their integrators, mass properties and initial states, the gravity
-  bodies and SPICE, the environment and the forces, the power, data and
-  comms modules, the wheels, thrusters and sensors, the flight software
-  with its configuration messages, SpaceMissionStudio's own modules and
-  the recorders;
+  make the whole build, from the tasks and the spacecraft to the flight
+  software and the recorders;
 - the code that runs the values with the app, and prints how it runs
   them;
 - the last line: the SHA-256 of the text outside the marked blocks.
@@ -50,10 +46,14 @@ CSV file per series and `provenance.json` into `results/`, as
 `spacemissionstudio run --out-dir` does. It also runs the scenario's
 script blocks: they are Python code.
 
-The check compares the processes and the tasks, the order of the
-modules in each task, each value that the calls set, the configuration
-messages that the modules read, and the connections between Basilisk's
-modules. For every template, the script writes the same series as the
+The check compares:
+
+- the processes, the tasks, and the order of the modules in each task;
+- each value that the calls set;
+- the configuration messages that the modules read;
+- the connections between Basilisk's modules.
+
+For every template, the script writes the same series as the
 app's run of the same values, within 1e-6 of each series' scale.
 
 When a call no longer gives what the app builds, the script lists each
@@ -75,9 +75,9 @@ with their conditions, and the code of each script block. Then the
 script stops and writes nothing. It prints the same lines before each
 run.
 
-When the app cannot build the scenario as it writes the script (for
-example, a reference file is not installed), the script has its values
-but no Basilisk calls. The app tells you so. Export the script again
+Sometimes the app cannot build the scenario as it writes the script, for
+example because a reference file is not installed. The script then has its
+values but no Basilisk calls, and the app tells you so. Export the script again
 when the build works.
 
 ## Bring the values back
@@ -102,11 +102,13 @@ parameter: add one on the Assumptions page first.
 
 ## Copy an analysis as a script
 
-The analysis pages have a **Copy as script** button: the lifetime, the
-propellant budget with its launch delays and altitude trade, the link
-budget, the design checks, the re-entry estimate, the power, mass and
-pointing budgets, Lifetime against altitude, the thermal analysis, the
-model analyses, the control margins, the controller test and the plan.
+These analysis pages have a **Copy as script** button:
+
+- the lifetime, Lifetime against altitude, and the re-entry estimate;
+- the propellant budget with its launch delays and altitude trade;
+- the link budget, and the power, mass and pointing budgets;
+- the design checks, the model analyses and the thermal analysis;
+- the control margins, the controller test and the plan.
 
 1. Compute the analysis on its page.
 2. Click **Copy as script**.
@@ -116,8 +118,8 @@ model analyses, the control margins, the controller test and the plan.
 
 The script holds the scenario's values as the page computed them, edits
 that you did not save yet included. When the page took its numbers
-from a run, the script runs the same values first (the thermal page:
-the values of the run, and the thermal model as the editor has it).
+from a run, the script runs the same values first. For the thermal page,
+these are the values of the run and the thermal model of the editor.
 Then it calls the Python API ([The Python API](../api.md)) with the
 page's options, and prints each number that the page shows, with its
 label. The button is off until the page has numbers. On the plan page

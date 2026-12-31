@@ -261,7 +261,8 @@ it from these parts:
 
 - boxes, n-sided prisms (an octagonal bus), cylinders, cones, spheres
   and thin panels;
-- the groups of imported `.obj` files.
+- the groups of imported files: `.obj`, `.stl`, `.glb`, `.gltf`, STEP
+  and Nastran.
 
 The tool computes the mass, the center of mass and the inertia from the
 parts. You can also type them, or read them from a JSON or CSV file. The
@@ -782,9 +783,15 @@ The fuel tank is Basilisk's own effector.
 - spacecraft models, turned by their attitude, with their fields of view
   and thruster plumes;
 - arms and booms that move with their joints;
-- ground stations with their line of sight.
+- ground stations with their line of sight;
+- targets, and the ground that a camera sees;
+- a flat map of the ground tracks, alone or beside the globe;
+- a card with the values that fit the scenario: altitude, speed,
+  attitude, pointing error, battery, data, propellant and more.
 
-The playback uses the shared time cursor. The view can show:
+It also shows a run while it goes on, as fast as possible or at a pace
+from real time to 1000 times real time. The playback uses the shared time
+cursor. The view can show:
 
 - the whole orbit;
 - a spacecraft at its true size, which the view follows;
@@ -795,7 +802,9 @@ The playback uses the shared time cursor. The view can show:
 
 - Four spacecraft "bus" templates: 100 kg ESPA-class, 150 kg
   microsatellite, 300 kg and 500 kg small satellites.
-- Fifty-six complete example scenarios. Most show one concept each,
+- The satellite gallery: every satellite of the examples with its 3D
+  model, to add to a scenario ([how to use it](../user-manual/satellite-gallery.md)).
+- 57 complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -890,14 +899,14 @@ result from the files that were exported with it
 - Monte Carlo, live progress, a visual theme and icons;
 - a navigation rail and a command palette.
 
-**The command line** does the same work without a window: 38 commands
+**The command line** does the same work without a window: 62 commands
 (see [Use the command line](../user-manual/command-line.md)).
 [Feature access](feature-access.md) gives the place in the app of each
 feature and each command. The app and the command line use the same
 `schema` and `engine` layer. Neither is a thin wrapper around the
 other.
 
-**Result plots** are Plotly figures:
+**Result plots** have:
 
 - a validated, colorblind-safe categorical palette;
 - one hover tooltip for all series;
@@ -906,10 +915,10 @@ other.
 - a shared x-axis (elapsed time, calendar date or orbit number), and a
   conversion to km for each series.
 
-An embedded `QWebEngineView` shows them. The module docstring of
-`results_widget.py` tells why the tool uses `QWebEngineView` and not a
-static image. "Verification status" below gives its one packaging
-caveat.
+In the installers, C++ code draws the plots, the 3D views, the look of
+the app and most of its forms. An installation from source draws the
+plots with Plotly and the 3D views with three.js, in an embedded web
+view (`QWebEngineView`). The numbers are the same.
 
 **Results › Dashboard** (`mission_dashboard_widget.py`) shows the same
 live run as groups of status readouts (operating state, attitude, power,
@@ -932,10 +941,10 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   - on `windows-latest`: the full test suite.
 - **The GUI is tested for real,** headless, with `pytest-qt`. The tests
   cover the forms, the areas and commands of the shell, the dialogs, and
-  the plots in their embedded web view.
+  the plots. Other tests cover the C++ widgets of the installers.
 - **The tests check the claims of the templates again.**
-  `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
-  17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
+  `tests/test_template_claims.py` runs most of them in Basilisk (03, 04,
+  06-08, 10-14, 16, 17, 19-24, 26-48 and 50-57). It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
   `tests/test_golden_outputs.py` checks that all 57 templates still give
   the outputs recorded in `tests/golden/`.
@@ -962,8 +971,8 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
     hand yet.
   - [`packaging/README.md`](../../packaging/README.md) tells exactly what
     was run where.
-  - On a minimal Linux installation, the web view of the plots needs
-    more system libraries
+  - An installation from source on a minimal Linux needs more system
+    libraries for the web view of the plots
     ([Troubleshooting](../troubleshooting.md#the-results-plot-stays-blank)).
 
 ---

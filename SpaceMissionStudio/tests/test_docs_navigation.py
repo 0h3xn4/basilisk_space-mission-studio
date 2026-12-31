@@ -20,7 +20,8 @@
 """A reader finds the way through the documents (decision NAV-1): every
 relative link and anchor in them resolves, each index page names every
 page of its folder, the number of templates is the catalog's, and the
-Basilisk README in the root README is upstream's text.
+Basilisk README in the root README is upstream's text. The command line's
+page has every command (decision NAV-7).
 """
 
 import re
@@ -28,8 +29,10 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.cli import build_parser
 from spacemissionstudio.dependencies import QUALIFIED_BASILISK_VERSION
 from spacemissionstudio.scenarios import catalog
+from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
 _TOOL = Path(__file__).resolve().parent.parent
 _REPO = _TOOL.parent
@@ -206,3 +209,28 @@ def test_the_basilisk_readme_in_the_root_readme_is_upstreams_text():
             fenced = not fenced
         expected.append("#" + line if line.startswith("#") and not fenced else line)
     assert shown.rstrip("\n") == "\n".join(expected).rstrip("\n")
+
+
+def _commands() -> set[str]:
+    """The commands of ``spacemissionstudio``, without those inside a command."""
+    return set(next(action.choices for action in build_parser()._actions if action.dest == "command"))
+
+
+def test_the_page_of_the_command_line_has_every_command():
+    """Each command has a row in a table of ``command-line.md``, and the
+    capabilities page counts them."""
+    page = (_TOOL / "docs" / "user-manual" / "command-line.md").read_text(encoding="utf-8")
+    listed = {code.split()[0] for line in page.split("\n") if line.startswith("|")
+              for code in re.findall(r"`([^`]+)`", re.split(r"(?<!\\)\|", line)[1]) if code.split()}
+    assert _commands() - listed == set()
+    capabilities = (_TOOL / "docs" / "reference" / "capabilities.md").read_text(encoding="utf-8")
+    assert f"without a window: {len(_commands())} commands" in capabilities
+
+
+def test_the_examples_of_the_guides_show_the_scenario_version_of_the_app():
+    """The output of ``validate`` that a guide shows has today's schema version."""
+    guides = [*(_TOOL / "docs").glob("*.md"), *(_TOOL / "docs" / "user-manual").glob("*.md"),
+              *_TOOL.glob("*.md"), _TOOL / "examples" / "README.md"]
+    shown = {(page.name, int(number)) for page in guides if page.name not in {"CHANGELOG.md", "HISTORY.md", "DECISIONS.md"}
+             for number in re.findall(r"^OK: .*schema version (\d+)", page.read_text(encoding="utf-8"), re.MULTILINE)}
+    assert shown and {number for _page, number in shown} == {CURRENT_SCHEMA_VERSION}, shown

@@ -56,9 +56,15 @@ one file that needs no data.
 
 **Basilisk comes from PyPI, not from this repository.** The tool imports
 the `bsk` wheel installed above. The Basilisk sources in `../src` (the
-upstream fork, currently `2.13.0b0`) are not built or used by the tool.
+upstream fork, currently `2.14.0b0`) are not built or used by the tool.
 The verified version is set in
 `spacemissionstudio/dependencies.py` (`QUALIFIED_BASILISK_VERSION`).
+
+**The C++ part is optional here.** The installers hold libraries in C++
+for the plots, the 3D views, the look, the forms and the steps of a run.
+Without them, the app uses its Python and web versions, with the same
+results. The ground link, cFS and a controller of your own need them.
+[`cpp/README.md`](../../cpp/README.md) tells how to build them.
 
 ## 2. Run the tests
 
@@ -68,8 +74,9 @@ From the `SpaceMissionStudio` folder, with the environment active:
 QT_QPA_PLATFORM=offscreen python -m pytest tests -q -n auto
 ```
 
-- `-n auto` runs on every CPU core (pytest-xdist). A full run takes about
-  7 minutes on 4 cores.
+- `-n auto` runs on every CPU core (pytest-xdist). The suite needs about
+  12 hours of one core, so about 3 hours on 4 cores. Run the files for
+  your change, and let CI run all of them (about 70 minutes).
 - `QT_QPA_PLATFORM=offscreen` runs the GUI tests without a display. On
   Windows PowerShell: `$env:QT_QPA_PLATFORM = "offscreen"`.
 - Markers (`tests/conftest.py`) skip what your machine cannot run:
@@ -326,7 +333,7 @@ the loaded libraries. The output is in that step's log and in the
 crash. Before the tests, the job crashes one Python process on purpose
 to check that cores are written and readable, and warns if not.
 
-SpaceMissionStudio has nine more workflows of its own:
+SpaceMissionStudio has fourteen more workflows of its own:
 
 | Workflow | When | What |
 |---|---|---|
@@ -338,6 +345,11 @@ SpaceMissionStudio has nine more workflows of its own:
 | `spacemissionstudio-licences.yml` | A change to the files that feed the wheel | The licence gate of the wheel ([`packaging/legal/README.md`](../../packaging/legal/README.md)) |
 | `spacemissionstudio-signoff.yml` | A pull request from a fork | Checks the `Signed-off-by:` line of each commit (`scripts/check_signoff.py`) |
 | `spacemissionstudio-cpp.yml` | A change to `cpp/`, `engine_host.py` or its file | Builds and tests the C++ part with GCC on Linux and Windows ([`cpp/README.md`](../../cpp/README.md)) |
+| `spacemissionstudio-cfs.yml` | A change to the link to NASA cFS, or by hand | Builds the real cFS and flies runs on its Software Bus (decision CFS-21) |
+| `spacemissionstudio-install-scripts.yml` | A change to `install.sh`, `install.ps1` or what they install | Runs both install scripts from start to end |
+| `spacemissionstudio-latest-deps.yml` | Every Monday, or by hand | Runs the suite with the newest release of each package |
+| `spacemissionstudio-crash-loop.yml` | Every night, or by hand | Looks for native crashes of the GUI tests on Windows and Linux |
+| `spacemissionstudio-windows-stack.yml` | A change to `packaging/windows/gcc/`, or by hand | Builds Python, Qt and Basilisk for Windows with GCC ([the guide](../../packaging/windows/gcc/README.md)) |
 | `spacemissionstudio-sil-stress.yml` | By hand, or a change to its file | The SIL link test, many times, and the whole suite several times, each run split over two runners, on Windows |
 
 Basilisk's own workflows (in `.github/workflows/`, from upstream) also
@@ -354,8 +366,8 @@ Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 | [IDM-CIC import: design](idm-cic-integration.md) | How the importer reads an IDM-CIC model (© CNES) and maps it into a spacecraft, with its decisions |
 | [The JSON page as a code editor](json-editor.md) | Highlighting, problem marks, completion and help from the schema, and refactoring (rename, go to definition, quick fixes, format), with its decisions |
 | [Analyses built on the 3D spacecraft model: design](model-analyses-design.md) | The design checks and the model analyses, with the [decision log](model-analyses-decisions.md), the [progress](model-analyses-progress.md) and the [sources](model-analyses-sources.md) |
-| [cFS interface: plan](../cfs/CFS_PLAN.md) | The approved design for a run on the Software Bus of NASA cFS, with its [trial](cfs-trial/README.md). Its first milestone is [in the app](../models/cfs.md) |
-| [Ground link: plan](../ground-link/GROUND_LINK_PLAN.md) | The approved design for live packets to a ground tool and commands from it, with its [trial](ground-link-trial/README.md). Nothing of it is in the app |
+| [cFS interface: plan](../cfs/CFS_PLAN.md) | The approved design for a run on the Software Bus of NASA cFS, with its [trial](cfs-trial/README.md). It is [in the app](../models/cfs.md) since version 2.38.0 |
+| [Ground link: plan](../ground-link/GROUND_LINK_PLAN.md) | The approved design for live packets to a ground tool and commands from it, with its [trial](ground-link-trial/README.md). It is [in the app](../models/ground-link.md) since version 2.37.0 |
 | [Monte Carlo: plan](monte-carlo-plan.md) | What a batch does, its gaps with file and line references, and the phases that make it useful |
 | [Mission operations planning: design](operations-planning-design.md) | The operations section, the planner and the scheduler, with the [decision log](operations-planning-decisions.md) and the [progress](operations-planning-progress.md) |
 | [Spacecraft thermal analysis: design](thermal-design.md) | The thermal model, with the [decision log](thermal-decisions.md) and the [progress](thermal-progress.md) |

@@ -93,7 +93,7 @@ does the same sweep from Python, with the same numbers.
    control, formation keeping, collision avoidance, disposal.
 4. For an ESA AD10 budget, open the **Environment** page. Set
    **Solar activity** to
-   **Conservative: MSFC 95th percentile (AD10 operations)**.
+   **Conservative: 95th percentile (AD10 operations)**.
 5. Set the drag coefficient of the spacecraft to 3.0.
 6. Run the mission, if possible for its full length.
    Template **45** flies 110 days at the 95th percentile, longer than

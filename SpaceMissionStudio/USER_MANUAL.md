@@ -739,12 +739,12 @@ The **menu bar** at the top holds every command:
 
 | Menu | Items |
 |---|---|
-| **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export orbits as CCSDS...**, **Export budget report...** (the budgets of every spacecraft as PDF, Markdown or CSV), **Export ephemeris as CCSDS OEM...** and **Export reproduction bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
+| **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export script...** and **Import script values...** ([Export a scenario as a script](docs/user-manual/scripts.md)), **Export orbits as CCSDS...**, **Export ephemeris as CCSDS OEM...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export budget report...** (the budgets of every spacecraft as PDF, Markdown or CSV), **Export reproduction bundle...** (of the run shown), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Export project...** and **Import project...** (a folder of scenarios as one file, [Project files](docs/user-manual/project-file.md)), **Open ephemeris as run...** ([Show an ephemeris as a run](docs/user-manual/orbit-files.md#show-an-ephemeris-as-a-run)), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How was this computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show globe**, **Show map**, **Show globe and map**), **Menu bar**, **Status bar: all details**, **Navigation: icons only**, the four theme choices, **Reset layout** and **Command palette...** |
 | **Go** | The areas of the navigation rail, each with its keys, and the **Time Cursor** commands of the **Results** area |
-| **Run** | **Run**, **Cancel run**, **Run Mode**, **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
-| **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
+| **Run** | **Run**, **Cancel run**, **Run Mode** (**Single run**, **Monte Carlo**, **Sweep**, **Solve** and **SIL (flight software in the loop)**), **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
+| **Tools** | **3D Model...**, **Flight Software**, **Firmware**, four submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Disclaimer and sources...** (what the results are not for, and where the engine, the data and the methods come from), **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the disclaimer, the third-party licences and this manual) |
 
 ![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
@@ -753,7 +753,8 @@ The submenus of **Tools**:
 
 | Submenu | Items |
 |---|---|
-| **Scenario** | **Add spacecraft**, **New spacecraft from template...**, **Generate Walker constellation...**, **Generate phasing formation...**, **Generate ROE formation...**, **Add ground station**, **Add operations section**, **Add activity type**, **Add target**, **Add request** and **Add what-if event**. Each command shows its page and does what the button on that page does |
+| **Firmware Tests** | **New firmware test...**, **Build firmware** and **Run firmware tests** ([Test your own firmware](#testing-your-own-firmware)) |
+| **Scenario** | **Add spacecraft**, **New spacecraft from the satellite gallery...**, **Generate Walker constellation...**, **Generate phasing formation...**, **Generate ROE formation...**, **Add ground station**, **Add operations section**, **Add activity type**, **Add target**, **Add request** and **Add what-if event**. Each command shows its page and does what the button on that page does |
 | **Budgets** | **Add equipment item** (`Ctrl+Shift+N`), **Remove equipment item** (`Ctrl+Del`) and **Copy as CSV** (`Ctrl+Shift+C`) |
 | **Pointing Budget** | The commands of the pointing budget ([The pointing error budget](#the-pointing-error-budget)) |
 
@@ -1896,9 +1897,10 @@ step.
 
 ### The plot area stays blank
 
-**The plot area of Results stays blank after a run.** The plots use an
-embedded web-rendering component. A very small Linux installation can
-need some more system libraries.
+**The plot area of Results stays blank after a run.** This concerns an
+installation from source. It draws the plots in an embedded web page,
+and a very small Linux installation can need some more system libraries.
+The installers draw the plots without a web page.
 [Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)
 gives the names of the packages.
 
@@ -2273,14 +2275,13 @@ draws the items below.
   the Sun. Mars, Mercury, Venus, the Moon and Jupiter have their maps,
   and the asteroid Eros has its own shape. The map of Venus is a radar
   map of the ground below its clouds, in added colours. The clouds of
-  Jupiter move, so the place of a cloud in the view means nothing. On
-  Windows and in an install from source, these bodies are plain spheres
-  for now;
+  Jupiter move, so the place of a cloud in the view means nothing. In an
+  install from source, these bodies are plain spheres;
 * each spacecraft: its [3D model](docs/user-manual/3d-model.md) (or else
   a 1 m cube), turned by the attitude of the run. In a run that tracks
   the Sun, it goes dark in an eclipse, as the eclipse model of the run
-  has it. It never goes black, so that you still see it. (On Windows and
-  in an install from source it stays lit for now.) Also:
+  has it. It never goes black, so that you still see it. (In an
+  install from source it stays lit.) Also:
 
   * its path over the run, and its trail (the last tenth of the run);
   * its body axes (x red, y green, z blue);
@@ -4546,6 +4547,8 @@ anything. There are these kinds:
 - **Broadband antenna with several beams:** it sends data to many users on
   the ground.
 
+![Scenario › Payloads with template 55: the list of eight payloads, and the form of the camera under it](docs/images/payloads.png)
+
 A payload changes nothing in a run by itself. It uses no power, memory or
 mass of the spacecraft until you pass its values on.
 
@@ -4668,7 +4671,8 @@ above the parts do the same. **Delete** (or the `Delete` key in the
 parts list) removes a part at once; `Ctrl+Z` brings it back. `Ctrl+D`
 duplicates the selected part and `Ctrl+N` opens the **Add** menu.
 
-**Export .obj...** writes the model as an `.obj` file. On the **3D
+**Export mesh...** writes the model as an `.obj`, `.glb` or `.gltf` file, or
+as glTF for STK. On the **3D
 model** page, **Apply the model** writes the mass properties and the
 facets of the model into the spacecraft. **Remove the model** keeps the
 values that it gave, and you can edit them again.
@@ -5222,7 +5226,7 @@ spacecraft, as the ESA guideline AD10 asks:
    control and propulsion** page of the spacecraft.
 2. Run the mission, if possible for its full length.
    An ESA AD10 budget needs Cd 3.0 and the **Solar activity**
-   **Conservative: MSFC 95th percentile (AD10 operations)**.
+   **Conservative: 95th percentile (AD10 operations)**.
 3. On the page **Orbit › Delta-V and propellant**, press **Compute
    budget**.
    It lists each contributor for each mission phase with its margin, the
@@ -5711,7 +5715,7 @@ An arm can catch, hold and move a spacecraft. Give spacecraft 1 an arm on
 its page **Arms and booms** first. Then set **Port 1 is on** to the segment
 that has the port. Type the port in the body frame as it is with every
 joint at zero, as you typed the segments. The arm lets go without a push.
-When the motors are weak for what they carry, **Check scenario** says so.
+When the motors are weak for what they carry, the **Problems** panel says so.
 
 To let spacecraft 2 fly to the port by itself, tick **Guided approach**:
 

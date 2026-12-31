@@ -57,6 +57,9 @@ Nobody who is new to Yamcs has tried this guide yet. If a step is not clear,
    **07 - Attitude pointing with real ADCS hardware**.
 3. Click **Run** on the navigation rail. Below **Ground link**, tick
    **Connect the run to a ground tool**.
+
+   ![Run › Run with the ground link on: the transport, the port, the commands, the wait for the ground tool and the files for Yamcs; NASA cFS below](../images/ground_link.png)
+
 4. Set **Files for** to **Yamcs**, then click **Write files...**. Choose
    an empty folder.
    You should see "They fit this scenario." below the button.

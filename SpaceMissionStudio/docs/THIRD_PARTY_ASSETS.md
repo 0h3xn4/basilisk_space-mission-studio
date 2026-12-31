@@ -170,7 +170,7 @@ Files in the package:
 
 | Package | Version range (`gui` extra) | Version verified | Licence | Used for |
 |---|---|---|---|---|
-| PySide6 (Qt for Python) | `>=6.6` | 6.11.2 (Qt 6.11.2) | LGPL-3.0 (Qt and PySide6, as installed from PyPI) | Widgets, `QtSvg` (icon rendering), Qt WebEngine (plots, the 3D model view, Results › 3D View) |
+| PySide6 (Qt for Python) | `>=6.6` | 6.11.2 (Qt 6.11.2) | LGPL-3.0 (Qt and PySide6, as installed from PyPI) | Widgets, `QtSvg` (icon rendering), Qt OpenGL Widgets (the 3D views of the installers), Qt WebEngine (the plots and the 3D views of an install from source) |
 | plotly | `>=5.0` | 7.1.0 | MIT | Figures and the 3D model view; `plotly.min.js` loaded from `plotly/package_data/` by local file URL (Results › 3D View no longer uses it) |
 | PyYAML | `>=6.0` (a core dependency) | 6.0.3 | MIT | Project configuration files (`config/files.py`, transparency plan Phase 3b); it came with `bsk[all]` before it was declared |
 

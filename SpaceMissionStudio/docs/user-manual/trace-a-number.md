@@ -12,7 +12,11 @@ and where each input came from.
 3. Press `Ctrl+Shift+I`, click the calculator icon, or right-click the
    number and choose **How was this computed?**.
 
-The **Trace** panel opens beside the **Inspector**. It shows:
+The **Trace** panel opens beside the **Inspector**.
+
+![Results › Overview of template 22 with the Trace panel on the right: the eclipse time of 528 min, its equation, and the 31 680 s in 15 eclipses that it comes from](../images/trace_panel.png)
+
+It shows:
 
 - the value, its unit, and the model that computed it;
 - the equation, with **Open model page** for the model's own page;

@@ -82,12 +82,14 @@ what still feels slow (2026-12-27).
   - Who: beginners and experts. Each video is for one of the two.
   - Length: 3 to 5 minutes, with one task in each video.
   - Language: English only, with captions on the screen.
-  - Voice: the one of the owner's lecture videos, "Preston" of the model
-    Phonon 31M by gradium. Before the first video, check its licence at
-    the source: a note of that project says Apache-2.0.
+  - Who watches: colleagues at work, engineers and software developers who
+    build satellites. The tone is professional (the owner, 2026-12-28).
   - Where: in this repository on GitHub, with links from the front page
     and from Help in the app. Before the first video, decide how to store
     the files, because videos make each clone of the repository larger.
+
+  The owner agreed to a list of 13 topics on 2026-12-28. The first one comes
+  first, and the owner looks at it before the others are made.
 
   The first five, for beginners:
   1. Install the app and do the first run
@@ -96,8 +98,7 @@ what still feels slow (2026-12-27).
   4. Attitude and pointing
   5. Thermal analysis
 
-  Then the more complex tasks, for experts. The owner did not name them.
-  This list is a proposal:
+  Then the more complex tasks, for experts:
   1. A Mission Sequence with burns, and a goal that the app solves for
   2. Station keeping and formations
   3. Monte Carlo batches and requirements with a confidence bound
@@ -107,11 +108,9 @@ what still feels slow (2026-12-27).
   7. Trace a number, and compare it with another tool
   8. The command line and Python scripts
 
-### After all of the above
+### The links to other programs: what is left
 
-The owner put three items here on 2026-12-27, to start after the
-multi-body simulation. The first one, the rule on Python in time-critical
-features, is in "Done". These two follow, in this order.
+The owner asked for both on 2026-12-27. Both are built and released.
 
 - **Ground link: built, with these items left.** A run sends its telemetry
   to a ground tool, takes commands from it and repeats a run with them
@@ -124,10 +123,8 @@ features, is in "Done". These two follow, in this order.
     pointing mode (GL-19), a pace for a run without the 3D view.
   - Left out: OpenC3 COSMOS, because its licence is not an open-source one
     (GL-20).
-- **An interface to NASA's core Flight System (cFS).** The owner gave a brief
-  on 2026-12-27. It comes after the ground link, with the same gate.
-  Phase 1 is a trial and a design in one pull request, and it waits for
-  the owner's approval in writing.
+- **The interface to NASA's core Flight System (cFS): built, with the last
+  items left.**
   - Goal: a user connects a run to a cFS that they build and start. The
     flight software of the run is then a node on the cFS Software Bus. It
     takes commands from cFS and sends its telemetry there.
@@ -226,6 +223,12 @@ features, is in "Done". These two follow, in this order.
   list of the time-critical paths that are Python today. Documents only.
   The measurement of these paths and the proposal to migrate them are a
   later task.
+
+- **The repository matches the app again, before the videos.** Done on
+  2026-12-31, after the last feature that the owner approved. The guides,
+  the manual, the reference pages, the READMEs and the pictures show the
+  app as it is after 2.38.0. Tests now find a menu item, a command, a
+  scenario version or a count that a document does not have.
 
 - **A refresh of the whole repository, before the videos.** Done after
   the detailed satellites (2026-12-28, decisions PIC-1 to PIC-3). Every
