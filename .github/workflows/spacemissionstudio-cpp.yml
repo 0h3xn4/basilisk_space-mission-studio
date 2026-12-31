@@ -95,7 +95,7 @@ jobs:
   linux:
     name: Linux, GCC, inside PySide6 as well
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     env:
       QT_QPA_PLATFORM: offscreen
     defaults:
@@ -164,6 +164,13 @@ jobs:
             tests/test_data_handling.py tests/test_comms_pointing.py tests/test_run_control.py tests/test_live_view.py \
             -q -n auto -p no:cacheprovider
           python -m pytest cpp/tests/test_native_live_view.py -q -p no:cacheprovider  # alone: it looks at the clock
+      # What the user's exported scripts give with the step modules in C++, as the installers have them: template 05
+      # runs its whole 90 days here. CI's main job runs the same tests with the steps in Python, template 05 cut short.
+      - name: The exported scripts give the app's series with the C++ step modules
+        run: |
+          export SMS_STEP_MODULES_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/step_modules"
+          python -c "from spacemissionstudio.engine import step_modules; assert step_modules.extension() is not None"
+          python -m pytest tests/test_script_export.py -q -n auto -p no:cacheprovider
       # The extension of Basilisk makes the packets that the description gives, and a reader that is not ours reads
       # them with the XTCE file of every template (decision GL-28). The reader is in no package.
       - name: The ground link's packets, and an independent reader of them
