@@ -32,6 +32,7 @@ erroring the whole run when the corresponding install extra is missing:
   not just designed to work that way in theory.
 """
 
+import gc
 import importlib.util
 import logging
 import os
@@ -362,6 +363,24 @@ def basilisk_unavailable(monkeypatch):
         if parent in sys.modules:
             monkeypatch.delattr(sys.modules[parent], child, raising=False)
         monkeypatch.delitem(sys.modules, name)
+
+
+#: Whether the last test of this process was one of the window.
+_WINDOW_TEST = {"last": False}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Before the first test without a window that comes after window tests:
+    collect the widgets they dropped, on the main thread (decision K44-20).
+
+    ``tests/gui/conftest.py`` gives the automatic collection back after each
+    of its files. Basilisk then steps in a thread of its own, and a
+    collection there deleted the widgets: a segmentation fault."""
+    window = "requires_gui" in item.keywords or "gui" in item.path.parts
+    if _WINDOW_TEST["last"] and not window:
+        gc.collect()
+    _WINDOW_TEST["last"] = window
 
 
 _MEASURED: dict[str, float] = {}
