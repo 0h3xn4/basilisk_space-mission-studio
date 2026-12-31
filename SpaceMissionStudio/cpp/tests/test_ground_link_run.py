@@ -90,8 +90,25 @@ def _loaded():
 
 @pytest.fixture
 def port() -> int:
-    """The first of two ports that nobody uses."""
+    """The first of two ports that nobody uses, for TCP and for UDP."""
     return free_port()
+
+
+def test_free_port_skips_a_port_that_udp_may_not_use(monkeypatch):
+    """Windows may refuse UDP a port that TCP may use (WinError 10013): ``free_port`` takes the next one."""
+    refused = []
+    real = socket.socket
+
+    class Socket(real):
+        def bind(self, address):
+            if self.type == socket.SOCK_DGRAM and not refused:
+                refused.append(address[1])
+                raise PermissionError(10013, "forbidden by its access permissions")
+            return super().bind(address)
+
+    monkeypatch.setattr(socket, "socket", Socket)
+    found = free_port(1)
+    assert refused and found != refused[0]
 
 
 def test_free_port_finds_as_many_ports_in_a_row_as_asked():
