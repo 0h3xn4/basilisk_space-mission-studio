@@ -20,6 +20,8 @@
 (gui.theme.combo), dialogs that fit their text (gui.theme.dialogs), and the optional reference files that are not
 downloaded (engine.reference_data)."""
 
+from pathlib import Path
+
 import pytest
 
 
@@ -81,6 +83,31 @@ def test_every_command_is_in_exactly_one_menu(window):
     in_menus = [action for menu in (a.menu() for a in window.menuBar().actions()) for action in actions(menu)]
     for command in window.commands:
         assert command.action in in_menus, command.id
+
+
+def test_the_user_manual_names_each_menu_item(window):
+    """The section "Menus" of the User Manual has the row of each menu, and
+    each item in it by its name (decision NAV-7). A few rows say in words
+    what a long list of like items is."""
+    manual = (Path(__file__).parents[2] / "USER_MANUAL.md").read_text(encoding="utf-8")
+    section = manual.split("\n### Menus\n")[1].split("\n### ")[0]
+    rows = {line.split("**")[1]: line for line in section.split("\n") if line.startswith("| **")}
+    in_words = {"Go", "Own Windows", "Debug", "Open Recent", "Pointing Budget"}
+    states = {"Live plot: on": "Live plot", "Theme: System": "theme", "Theme: Light": "theme", "Theme: Dark": "theme",
+              "Theme: Dim": "theme"}
+    missing = []
+
+    def look(menu, title, row):
+        for text, action in _items(menu):
+            if text not in rows and states.get(text, text) not in row:
+                missing.append(f"{title} › {text}")
+            if action.menu() and text not in in_words:
+                look(action.menu(), text, rows.get(text, row))
+
+    for title, action in _items(window.menuBar()):
+        if title not in in_words:
+            look(action.menu(), title, rows[title])
+    assert missing == []
 
 
 def test_the_menus_put_the_commands_where_people_look_for_them(window):

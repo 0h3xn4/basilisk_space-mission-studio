@@ -61,9 +61,12 @@ HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
 
 
-def manual_images(text: str) -> list:
-    """Relative paths of the images the manual shows."""
-    return [path for path in IMAGE.findall(text) if not path.startswith(("http://", "https://"))]
+def images() -> list:
+    """The images that the manual and the single pages show, relative to
+    the SpaceMissionStudio folder. (The model pages have none.)"""
+    return sorted({posixpath.normpath(posixpath.join(posixpath.dirname(page.relative_to(TOOL).as_posix()), path))
+                   for page in (MANUAL, *SINGLE_PAGES) for path in IMAGE.findall(page.read_text(encoding="utf-8"))
+                   if not path.startswith(("http://", "https://"))})
 
 
 def _build_pdf_docs():
@@ -168,12 +171,12 @@ def page_map() -> dict:
 
 
 def main() -> int:
-    text = MANUAL.read_text(encoding="utf-8")
     if HELP.exists():
         shutil.rmtree(HELP)
     HELP.mkdir(parents=True)
     shutil.copyfile(MANUAL, HELP / MANUAL.name)
-    for relative in manual_images(text):
+    shown = images()
+    for relative in shown:
         target = HELP / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(TOOL / relative, target)
@@ -186,7 +189,7 @@ def main() -> int:
         shutil.copyfile(page, HELP / page.relative_to(TOOL))
     mapped = page_map()
     PAGE_MAP.write_text(json.dumps(mapped, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"copied {MANUAL.name}, {len(manual_images(text))} image(s) and {len(pages)} model page(s) to {HELP}; "
+    print(f"copied {MANUAL.name}, {len(shown)} image(s) and {len(pages)} model page(s) to {HELP}; "
           f"mapped the {len(mapped['pages'])} linked page(s) of the PDF editions in {PAGE_MAP.name}")
     return 0
 

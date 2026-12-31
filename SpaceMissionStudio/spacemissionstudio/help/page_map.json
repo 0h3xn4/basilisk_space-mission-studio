@@ -160,7 +160,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 38, Exchange orbits with other tools (CCSDS and TLE)",
-   "sections": {}
+   "sections": {
+    "show-an-ephemeris-as-a-run": "Show an ephemeris as a run"
+   }
   },
   "docs/user-manual/overrides.md": {
    "pdf": "SMS-HOWTO.pdf",

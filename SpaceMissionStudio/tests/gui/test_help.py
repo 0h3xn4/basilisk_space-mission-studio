@@ -55,6 +55,18 @@ def test_the_other_bundled_pages_are_the_current_pages():
         assert (HELP_DIR / name).read_bytes() == (_TOOL / name).read_bytes(), name
 
 
+def test_each_picture_of_a_bundled_page_is_in_the_package():
+    """The app has the pictures of the how-tos that it opens, not only
+    those of the manual: a page without its picture shows an empty box."""
+    from spacemissionstudio.gui.help_dialog import HELP_DIR
+
+    shown = [(page, link) for page in HELP_DIR.rglob("*.md")
+             for link in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", page.read_text(encoding="utf-8"))
+             if not link.startswith(("http://", "https://"))]
+    assert any(page.name != "USER_MANUAL.md" for page, _link in shown)
+    assert [f"{page.name}: {link}" for page, link in shown if not (page.parent / link).is_file()] == []
+
+
 def test_a_link_to_another_model_page_opens_it(qtbot):
     """On a model page, a link to another bundled page opens that page."""
     from spacemissionstudio.gui.help_dialog import MODELS, ManualDialog

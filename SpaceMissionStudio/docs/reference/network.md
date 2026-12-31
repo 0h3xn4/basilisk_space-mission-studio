@@ -39,8 +39,8 @@ All other work stays on your computer:
 
 - a run, an export and a Monte Carlo batch;
 - the plots of the GUI and the 3D model editor;
-- **Results › 3D View** (the run in 3D, drawn by the copy of three.js
-  and the NASA images in the package);
+- **Results › 3D View** (the run in 3D, drawn from the images in the
+  package);
 - the IDM-CIC import.
 
 You can also install each file of a download from disk
@@ -91,8 +91,9 @@ reason.
   thread. It refuses a listening socket on all addresses except
   127.0.0.1. The processes that the tool starts (runs, Monte Carlo
   workers) also have the guard.
-- **The web views load only the app's own pages.** The plots and the 3D
-  view run in Qt WebEngine (Chromium). A request interceptor blocks each
+- **The web views load only the app's own pages.** The installers draw
+  the plots and the 3D views in C++, without a web view. An installation
+  from source draws them in Qt WebEngine (Chromium). A request interceptor blocks each
   request that is not for a local file. Chromium starts with its
   background requests off (`--disable-background-networking`,
   `--disable-component-update`, `--disable-domain-reliability`,

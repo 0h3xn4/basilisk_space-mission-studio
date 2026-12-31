@@ -67,8 +67,11 @@ sudo apt-get install libegl1 libopengl0 libxcb-cursor0 libgl1 libxkbcommon0
 
 ### The Results plot stays blank
 
-The plots use an embedded web view (Qt WebEngine). On a minimal Linux
-system, it needs more libraries. On Debian or Ubuntu, install them:
+This concerns an installation from source. The installers draw the plots
+in C++, without a web view.
+
+An installation from source draws the plots in an embedded web view (Qt
+WebEngine). On a minimal Linux system, it needs more libraries. On Debian or Ubuntu, install them:
 
 ```bash
 sudo apt-get install libnss3 libatk-bridge2.0-0 libgbm1
@@ -88,8 +91,11 @@ while the plot area is blank.
 
 ### A 3D view says WebGL is not supported or could not start, or stays blank
 
-The 3D model editor and **Results › 3D View** use WebGL. Without a
-usable GPU (a virtual machine, a remote desktop), the app lets Chromium
+The installers draw the 3D views with OpenGL 3.3. If a view stays empty
+there, update the graphics driver first.
+
+An installation from source uses WebGL in the 3D model editor and in
+**Results › 3D View**. Without a usable GPU (a virtual machine, a remote desktop), the app lets Chromium
 use software rendering.
 
 If you set `QTWEBENGINE_CHROMIUM_FLAGS` yourself, the app uses only your

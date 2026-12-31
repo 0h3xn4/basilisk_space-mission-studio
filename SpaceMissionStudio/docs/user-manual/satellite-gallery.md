@@ -34,13 +34,18 @@ says where the sizes of their units come from.
 
 You get the 3D model with its mass, center of mass, inertia and surfaces
 for drag and sunlight. You also get all that the satellite has on board
-in its mission: the moving solar arrays, the arm and boom joints, the
-wheels, torque rods, thrusters, sensors, power, radio, data storage,
-thermal model and equipment list. You can edit all of it.
+in its mission, and you can edit all of it:
+
+- the moving solar arrays, and the joints of arms and booms;
+- the wheels, torque rods, thrusters and sensors;
+- the power, the radio and the data storage;
+- the thermal model and the equipment list.
 
 These things belong to a mission and not to a satellite, so they stay out:
-the orbit, the maneuvers, station keeping, formations, the ground station
-that it points at, and the settings of the ground link and of NASA cFS.
+
+- the orbit, the maneuvers, station keeping and formations;
+- the ground station that it points at;
+- the settings of the ground link and of NASA cFS.
 
 Some missions simulate the orbit only. Their satellites have a 3D model
 and a mass, but no wheels, sensors or power. The gallery says so.

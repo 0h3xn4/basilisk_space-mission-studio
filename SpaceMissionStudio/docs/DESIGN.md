@@ -528,10 +528,12 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 
   The figures are worked out in a `QThread`. The provenance is in
   History's popover. The empty state has Run.
-- **The plot page (M6a):** one persistent `QWebEngineView` page
-  (`plot_page.shell_page`): plotly.js loaded once, each change sent with
-  `Plotly.react` (`render_script`, only the cells whose figure changed);
-  the page reports "drawn" through its title (`plot_drawn`). Figures are
+- **The plots:** the C++ widget of `cpp/plots` draws them in the installers
+  (decision CPP-8). It takes the same figures as the plot page.
+- **The plot page (M6a), in an install from source:** one persistent
+  `QWebEngineView` page (`plot_page.shell_page`). It loads plotly.js once.
+  Each change goes there with `Plotly.react` (`render_script`, only the
+  cells whose figure changed). The page reports "drawn" through its title (`plot_drawn`). Figures are
   kept per plot until what they show changes.
 - **The Timeline (M7):** its table is a `DataTable` over lazy rows
   (`data_table.LazyRows`, `direct=True`). A row is formatted when shown,

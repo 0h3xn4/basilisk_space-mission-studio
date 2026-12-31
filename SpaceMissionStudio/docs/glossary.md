@@ -146,6 +146,10 @@ data down or up. A station serves a limited number of spacecraft at the
 same time. When more spacecraft want the same pass, the pass is
 *contested*.
 
+**Contact study:** a calculation of how two spacecraft touch at their ports,
+or how one touches flat ground. It is beside the run
+([Contact studies](models/contact.md)).
+
 **Contact conductance:** how well heat goes across a joint between two
 parts: an area times a coefficient in W/(m² K). A bare bolted aluminium
 joint has about 136 W/(m² K) (NASA GSFC). A filler makes it about twenty
@@ -283,6 +287,10 @@ the same point on the ground.
 **Gap (revisit time):** the time that a place on the ground waits between
 two views of a spacecraft
 ([Coverage and revisit](models/coverage.md)).
+
+**Ground resolution (GSD):** the distance on the ground between two pixels
+of an image. A smaller number shows smaller things
+([Payload: camera](models/payload-camera.md)).
 
 **Ground link:** the connection of a run to a ground tool on the same
 computer. The run sends its [telemetry](#t) and takes [commands](#c)
@@ -442,6 +450,9 @@ of outcomes, not one answer.
 **MRP (modified Rodrigues parameters):** three numbers that describe an
 [attitude](#a). Basilisk uses them for attitudes and attitude errors.
 
+**MTF (modulation transfer function):** how much of the contrast of fine
+detail a camera keeps, from 0 to 1. It is the sharpness of the image.
+
 **MSFC:** NASA's Marshall Space Flight Center. It publishes the monthly
 prediction of solar activity ([F10.7](#f) and [Ap](#a)).
 SpaceMissionStudio uses it after the end of the measured record.
@@ -454,6 +465,13 @@ publishes the [SPICE kernels](#s) and the Earth orientation files.
 **Navigation error:** an error that you add on purpose to what the
 flight software knows about the spacecraft: attitude, rate, position.
 The run then shows how the software works with imperfect sensors.
+
+**NEdT:** the smallest temperature difference that a thermal camera can
+see above its noise ([Payload: thermal infrared
+camera](models/payload-infrared.md)).
+
+**NESZ:** the darkest ground that a radar can see above its noise, in dB. A
+lower number is better ([Payload: imaging radar](models/payload-radar.md)).
 
 **NRLMSISE-00:** the model of the density of the upper atmosphere that
 the drag uses. [F10.7](#f) and [Ap](#a) drive it.
@@ -527,6 +545,10 @@ The app shows the closest radial and cross-track approach.
 gain is highest straight out of the face and decreases to the sides.
 Thus the link depends on the pointing of the spacecraft.
 
+**Payload:** the instrument that a mission is for, for example a camera, a
+radar or a receiver. The app calculates what it gives
+([Payloads](models/payloads.md)).
+
 **Phase angle:** the angle at a planet between the Sun and the
 spacecraft. At 0 deg, the camera sees the full lit disk. Above 90 deg,
 it sees mostly the night side.
@@ -595,6 +617,10 @@ of the orbit plane.
 usually faces away from the Sun. It has a low [absorptance](#a) and a
 high [emissivity](#e), for example white paint or silvered Teflon.
 
+**Radio occultation:** a measurement of the weather with the signals of
+navigation satellites. The air bends a signal when its satellite sets behind
+the Earth ([Payload: weather profiles](models/payload-occultation.md)).
+
 **Random seed:** a number (`sim_settings.seed`, default 0). The app
 derives the random sequence of each sensor noise model from it. Thus the
 same scenario gives the same run, and no two sensors get the same noise.
@@ -647,6 +673,15 @@ Normal (orbit normal) and Binormal. Both move with the spacecraft.
 
 ## S
 
+**SAR (synthetic aperture radar):** a radar that makes an image of the
+ground, also at night and through clouds. It adds the echoes along its path
+to see finer detail than its antenna alone can
+([Payload: imaging radar](models/payload-radar.md)).
+
+**Satellite gallery:** the page with every satellite of the templates. You
+add one of them to your scenario
+([Use the satellite gallery](user-manual/satellite-gallery.md)).
+
 **Scenario:** one mission set-up, saved as a JSON file. It holds the
 spacecraft, the orbits, the ground stations, the environment, the run
 settings and, as an option, a Mission Sequence. A **template** is a
@@ -672,6 +707,9 @@ simulated spacecraft.
 
 **Software Bus:** the part of [cFS](#c) that carries each message to the apps
 that asked for it.
+
+**Solar array drive:** a motor that turns a solar array to the Sun while
+the body of the spacecraft points to something else.
 
 **South Atlantic Anomaly:** the region over South America and the South
 Atlantic where the magnetic field is weak. The inner

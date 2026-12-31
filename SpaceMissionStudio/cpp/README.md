@@ -2,7 +2,7 @@
 
 This folder holds the C++ code of SpaceMissionStudio. It grows step by step, and it replaces the Python code
 that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-12 say how the parts fit
-together (`changes/decisions/` until the next release, then `docs/DECISIONS.md`).
+together (`docs/DECISIONS.md`).
 
 **What the app uses today:** the installers for Linux and Windows hold `sms_core`. The Python app runs its ray tracing and its
 thermal solver there (`spacemissionstudio/native.py`, decision CPP-7). An install from source uses the numpy
@@ -31,6 +31,7 @@ The window is in no installer yet.
 `ground_link/` is an extension of Basilisk: the modules in C++ that make the packets of the ground link in a run
 (`spacemissionstudio/ground_link/extension.py`, decision GL-28). `SMS_GROUND_LINK_LIBRARY` names the folder of your
 own build. There is no version of it in Python (decision NP-1), so an install from source has no ground link.
+
 The modules of `cfs/` are in the same extension: they put a run on the Software Bus of NASA cFS
 (`spacemissionstudio/cfs/session.py`, decision CFS-20). `sil/` is there too: the exchange with a flight software
 program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
@@ -99,7 +100,7 @@ SMS_PAGES_LIBRARY=/tmp/sms-cpp/bin/libsms_pages.so python -m pytest cpp/tests/te
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the two
+five libraries for the installers, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the three
 extensions of Basilisk.
 
 The ground link alone, without Qt. The Python is the one that runs the app:
