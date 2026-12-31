@@ -351,35 +351,51 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
     assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
 
 
+@pytest.mark.parametrize("kept, reference", [("eme2000", "scenario"), ("rtn", "rtn"), ("lvlh", "lvlh")])
+def test_the_attitudes_reference_of_an_earlier_version_is_kept(qtbot, kept, reference):
+    """An orbit frame chosen in an earlier version stays; EME2000 was only
+    the first choice then, so it becomes what suits the scenario (VAL-10)."""
+    from spacemissionstudio.gui.mission_view_widget import MissionViewWidget, _settings
+
+    _settings().setValue("mission_view/attitude_reference", kept)
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    assert view.values_menu.reference() == reference
+
+
 def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch):
     """Show › Values of, Attitude relative to and Copy values work in the
     app's own view with a switch on; V turns both switches off, and on
-    again; the attitude's reference is remembered. The web page has no
-    values: all of it is off there, and says why."""
+    again; the attitude's reference and Every value are remembered. The web
+    page has no values: all of it is off there, and says why."""
     from spacemissionstudio.gui import native_view3d
     from spacemissionstudio.gui.mission_view_values import VALUE_TOGGLES
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
 
     view, _cursor = shown
     menu, switches = view.values_menu, [view.toggle_actions[key] for key in VALUE_TOGGLES]
+    entries = (menu.reference_menu, menu.copy_action, menu.details_action)
     monkeypatch.setattr(native_view3d, "library", lambda: None)
     menu.update_enabled()
-    assert not any(a.isEnabled() for a in (*switches, menu.craft_menu, menu.reference_menu, menu.copy_action))
+    assert not any(a.isEnabled() for a in (*switches, menu.craft_menu, *entries))
     assert "web page" in switches[0].toolTip()
     menu.switch()
     assert all(a.isChecked() for a in switches)  # V does nothing there
     monkeypatch.setattr(native_view3d, "library", object)
     menu.update_enabled()
-    assert all(a.isEnabled() for a in (*switches, menu.reference_menu, menu.copy_action))
+    assert all(a.isEnabled() for a in (*switches, *entries))
     assert not menu.craft_menu.isEnabled()  # one spacecraft: nothing to choose
     menu.switch_action.trigger()
     menu.update_enabled()
     assert not any(a.isChecked() for a in switches) and not menu.copy_action.isEnabled()
     menu.switch_action.trigger()
     assert all(a.isChecked() for a in switches)
-    assert menu.reference() == "eme2000"
-    menu.reference_group.actions()[1].trigger()
-    assert MissionViewWidget().values_menu.reference() == "rtn"
+    assert menu.reference() == "scenario"
+    menu.reference_group.actions()[2].trigger()
+    menu.details_action.trigger()
+    assert menu.details == {"orbitDetails": True, "attitudeDetails": True, "systemsDetails": True}
+    again = MissionViewWidget().values_menu
+    assert again.reference() == "rtn" and again.details_action.isChecked()
 
 
 def test_the_values_are_of_the_followed_spacecraft_or_the_chosen_one(shown):
@@ -391,7 +407,7 @@ def test_the_values_are_of_the_followed_spacecraft_or_the_chosen_one(shown):
     assert menu.craft() == 0
     menu.follow(2)
     menu.follow(None)  # Whole orbit: the last one
-    assert menu.craft() == 2 and json.loads(menu.choice()) == {"craft": 2, "reference": "eme2000"}
+    assert menu.craft() == 2 and json.loads(menu.choice()) == {"craft": 2, "reference": "scenario"}
     menu.craft_group.actions()[1].trigger()
     menu.set_crafts(["b", "c"])
     assert menu.craft() == 0 and menu.craft_group.checkedAction().text() == "b"

@@ -36,11 +36,12 @@ from PySide6.QtWidgets import QWidget
 from . import native_widgets
 
 _REDUCED = ctypes.CFUNCTYPE(None, c_int)
+_DETAILS = ctypes.CFUNCTYPE(None, c_char_p, c_int)
 #: What the user did in a model view, and its value as JSON (``gui.native_model_view``).
 DONE = ctypes.CFUNCTYPE(None, c_int, c_char_p)
 _TAKE = ctypes.CFUNCTYPE(None, c_void_p, c_int64)
 _SIGNATURES = {
-    "sms_mission_view_new": (c_void_p, [c_void_p, c_char_p, _REDUCED]),
+    "sms_mission_view_new": (c_void_p, [c_void_p, c_char_p, _REDUCED, _DETAILS]),
     "sms_mission_view_do": (c_int, [c_void_p, c_char_p, c_char_p]),
     "sms_mission_view_state": (None, [c_void_p, _TAKE]),
     "sms_mission_view_picture": (None, [c_void_p, c_int, _TAKE]),
@@ -53,7 +54,7 @@ _SIGNATURES = {
 
 def library() -> ctypes.CDLL | None:
     """The library, or None where this installation has none that fits."""
-    return native_widgets.library("sms_view3d", "SMS_VIEW3D_LIBRARY", 4, _SIGNATURES)
+    return native_widgets.library("sms_view3d", "SMS_VIEW3D_LIBRARY", 5, _SIGNATURES)
 
 
 def taken(function, *values) -> bytes:
@@ -68,6 +69,8 @@ class NativeMissionView(QObject):
 
     #: It chose reduced quality by itself: True, because the processor draws; False, because frames took too long.
     reduced = Signal(bool)
+    #: A click opened or closed a section of the values: its switch (``setToggle``), and whether it is open.
+    details = Signal(str, bool)
 
     def __init__(self, pictures: Path, parent: QWidget | None = None):
         super().__init__(parent)
@@ -75,8 +78,10 @@ class NativeMissionView(QObject):
 
         self._library = library()
         self._event = _REDUCED(lambda software: self.reduced.emit(bool(software)))  # kept as long as the widget
+        self._details = _DETAILS(lambda name, on: self.details.emit(name.decode(), bool(on)))
         self._view = self._library.sms_mission_view_new(
-            None if parent is None else Shiboken.getCppPointer(parent)[0], str(pictures).encode(), self._event)
+            None if parent is None else Shiboken.getCppPointer(parent)[0], str(pictures).encode(), self._event,
+            self._details)
         self.widget = native_widgets.adopt(self._view, QWidget)
 
     def do(self, what: str, *values: str) -> None:

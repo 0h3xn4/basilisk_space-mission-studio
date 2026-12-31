@@ -77,10 +77,9 @@ what still feels slow (2026-12-27).
   - Control gains that change when two spacecraft join
 
 - **The body rate in the 3D View while a run goes on.** The view shows it
-  once the run has finished (decision VAL-6). To show it live, the probe of
-  the live view must move from Python to C++, as a Basilisk module. That is
-  part of the migration of the time-critical paths (decision NP-2), which
-  the owner has not approved yet.
+  once the run has finished (decision VAL-6). The probe of
+  the live view is a Basilisk module in C++ now (decision CFS-79), so it can
+  read the rate too.
 
 - **Tutorial videos.** The owner asked for them on 2026-12-27. They come
   after the refresh of the repository, so that they do not show an old

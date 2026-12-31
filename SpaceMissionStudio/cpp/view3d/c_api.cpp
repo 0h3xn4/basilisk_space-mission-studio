@@ -120,7 +120,7 @@ givePicture(const QImage& picture, Take take)
 int
 sms_view3d_abi(void)
 {
-    return 4;
+    return 5;
 }
 
 const char*
@@ -130,11 +130,15 @@ sms_view3d_qt(void)
 }
 
 void*
-sms_mission_view_new(void* parent, const char* pictures_utf8, void (*reduced)(int software))
+sms_mission_view_new(void* parent, const char* pictures_utf8, void (*reduced)(int software),
+                     void (*details)(const char* name_utf8, int on))
 {
     auto* view = new sms::MissionView(QString::fromUtf8(pictures_utf8), static_cast<QWidget*>(parent));
     if (reduced != nullptr) {
         view->onReduced = [reduced](bool software) { reduced(software ? 1 : 0); };
+    }
+    if (details != nullptr) {
+        view->onDetails = [details](const QString& name, bool on) { details(name.toUtf8().constData(), on ? 1 : 0); };
     }
     return static_cast<QWidget*>(view);
 }

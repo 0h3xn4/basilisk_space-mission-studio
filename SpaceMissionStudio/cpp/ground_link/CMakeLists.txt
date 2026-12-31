@@ -48,7 +48,7 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp
+set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp ../link/fine_timer.cpp
     ../cfs/adapter.c ../cfs/cfsBus.cpp ../cfs/cfsRecord.cpp ../cfs/cfsModules.cpp ../cfs/modeSwitch.cpp  # the link to NASA cFS
     ../sil/silExchange.cpp ../sil/stream.cpp)  # the exchange with a flight software program
 set(folder "${CMAKE_BINARY_DIR}/ground_link")

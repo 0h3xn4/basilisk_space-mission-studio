@@ -30,6 +30,7 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/engine/facet_shadowing.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/jacchia_roberts.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/landmark_navigation.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/live_view.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/loop_margin.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/mode_manager.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/native_modules.py"
@@ -158,7 +159,9 @@ jobs:
             cpp/tests/test_native_orbit_control.py tests/test_orbit_maintenance*.py tests/test_formation*.py \
             tests/test_roe*.py tests/test_*station_keeping.py tests/test_finite_burn.py \
             tests/test_propellant_bookkeeping.py \
-            tests/test_data_handling.py tests/test_comms_pointing.py tests/test_run_control.py -q -n auto -p no:cacheprovider
+            tests/test_data_handling.py tests/test_comms_pointing.py tests/test_run_control.py tests/test_live_view.py \
+            -q -n auto -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_live_view.py -q -p no:cacheprovider  # alone: it looks at the clock
       # What the user's exported scripts give with the step modules in C++, as the installers have them: template 05
       # runs its whole 90 days here. CI's main job runs the same tests with the steps in Python, template 05 cut short.
       - name: The exported scripts give the app's series with the C++ step modules
@@ -385,7 +388,7 @@ jobs:
           SMS_STEP_MODULES_LIBRARY: C:/sms-native/spacemissionstudio/_native/step_modules
         run: |
           python -m pytest cpp/tests/test_native_step_modules.py cpp/tests/test_native_modules.py cpp/tests/test_native_orbit_control.py `
-            tests/test_planet_rotation.py -q -p no:cacheprovider
+            tests/test_planet_rotation.py cpp/tests/test_native_live_view.py tests/test_live_view.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       - name: No Microsoft runtime file in the user's own controller
         env: *msys

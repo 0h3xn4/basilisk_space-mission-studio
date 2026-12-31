@@ -13,3 +13,5 @@
   19.2 s and 75.2 s. With the C++ step modules, the whole file took
   3 min on 4 workers here, template 05's 90 days 159 s of it.
 - The Linux C++ job may run 65 min (was 50).
+- `tests/shard_durations.json` counts the shortened case as 200 s on both
+  platforms, so that the main job's shards stay even.

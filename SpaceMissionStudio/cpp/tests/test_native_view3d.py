@@ -342,12 +342,16 @@ def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
 
 def test_a_run_without_attitude_has_none_in_its_values(qtbot):
     """The view draws such a spacecraft facing the Earth (template 03);
-    that attitude is not the run's, so the sheet does not show it."""
+    that attitude is not the run's, so the card has no such section, and
+    says why where nothing else is asked for."""
     scenario, result = _run("03_geo_station_keeping")
     del result.series[f"{scenario.spacecraft[0].name}.attitude_sigma_BN"]
     view = _open(qtbot, (scenario, result))
     assert view.scene.crafts[0].nominal_axes is not None and view.scene.crafts[0].dcm_BN is not None
-    assert [row[0] for row in view.native.state()["values"]["sheets"][1]["rows"]] == ["No attitude in this run"]
+    assert "Attitude" not in [sheet["title"] for sheet in view.native.state()["values"]["sheets"]]
+    for key in ("orbitValues", "systemsValues"):
+        view.toggle_actions[key].setChecked(False)
+    assert [row[0] for row in view.native.state()["values"]["sheets"][0]["rows"]] == ["No attitude in this run"]
 
 
 def test_the_values_go_on_with_a_live_run(qtbot):
@@ -381,7 +385,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         shown = _values(view)
         assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
         assert "Body rate: once the run has finished" in shown and "Rate y" not in shown
-    view.values_menu.reference_group.actions()[1].trigger()
+    view.values_menu.reference_group.actions()[2].trigger()
     assert _values(view)["Yaw"] == "0.000" and _values(view)["q4 (scalar)"] == "1.000000"
 
 
@@ -408,13 +412,37 @@ def test_the_values_are_drawn_and_leave_with_their_switches(qtbot):
     assert view.native.state()["values"]["sheets"] == [] and "altitude" in view.native.state()["hud"]
 
 
+def test_a_section_opens_with_a_click_and_stays_open_in_the_next_view(qtbot):
+    """Closed, a section shows its few values with few digits; a click on it
+    shows the rest, the menu follows, and the next view has it open too."""
+    view = _open(qtbot, _run())
+    wait_until_drawn(qtbot, view)
+
+    def drawn(which: int) -> list:
+        return [row[0] for row in view.native.state()["values"]["sheets"][which]["drawn"]]
+
+    assert (drawn(0), drawn(1)) == (["Altitude", "Speed", "Inclination"], ["Yaw", "Pitch", "Roll"])
+    for which, count in ((1, 7), (0, 8)):
+        x, y, wide, high = view.native.state()["values"]["sheets"][which]["box"]
+        assert not view.values_menu.details_action.isChecked()
+        qtbot.mouseClick(view.globe, Qt.MouseButton.LeftButton, pos=QPoint(int(x + wide / 2), int(y + high - 12)))
+        assert len(drawn(which)) >= count
+    assert view.values_menu.details_action.isChecked()
+    again = _open(qtbot, _run())
+    assert all(sheet["open"] for sheet in again.native.state()["values"]["sheets"])
+    again.values_menu.details_action.trigger()
+    assert not any(sheet["open"] for sheet in again.native.state()["values"]["sheets"])
+
+
 def test_the_copied_values_are_those_of_the_frame(qtbot):
-    """Show › Copy values: the frame's numbers, as text for a spreadsheet."""
+    """Show › Copy values: the frame's numbers, as text for a spreadsheet;
+    all of them with all digits, also those that the closed card leaves out."""
     view = _open(qtbot, _run())
     view.slider.setValue(30)
     view.values_menu.copy_action.trigger()
     text = QApplication.clipboard().text()
     assert f"True anomaly\t{_values(view)['True anomaly']}\tdeg" in text and "T+00:05:00" in text
+    assert all(f"\n{name}\t{value}" in text for name, value in _values(view).items() if value)
 
 
 @pytest.mark.parametrize("fov_deg, boresight", [(20.0, (-1.0, 0.0, 0.0)), (60.0, (-0.5, 0.2, 0.8)), (170.0, (-1.0, 0.0, 0.0))])

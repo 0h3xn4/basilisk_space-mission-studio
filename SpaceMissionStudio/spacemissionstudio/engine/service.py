@@ -4136,9 +4136,9 @@ class SimulationService:
         link_seeds(self._seed_links, self._rng_seeds)  # after a Monte Carlo run's dispersed seeds too
         if build_journal.enabled():
             seeds.journal(self.scSim, self._rng_seeds, sim_settings.seed, self._seed_links)
-        if self.live_feed is not None:  # after the seeds: the probe has none, and is not in the provenance
-            from . import live_view
+        from . import live_view
 
+        if self.live_feed is not None:  # after the seeds: the probe has none, and is not in the provenance
             self._live_probe = live_view.attach(self, self.live_feed)
         if self.ground_link is not None:  # after the seeds, as the probe: it has none and changes no result
             self.ground_link.attach(self)
@@ -4157,6 +4157,8 @@ class SimulationService:
             if failure is not None:
                 raise SimulationServiceError(failure) from None
             raise
+        if self._live_probe is not None:
+            live_view.start(self._live_probe)
         for sc_object, thermal_models in self._sensor_thermal_models:
             if not thermal_models:
                 continue

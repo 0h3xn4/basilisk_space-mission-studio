@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -37,7 +39,7 @@ if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(_ROOT / "cpp" / "tests"), str(_ROOT / "tests")]
 
-from cfs_stand_in import StandIn, own_program  # noqa: E402 -- the folders are on the path only now
+from cfs_stand_in import SEND_STATE, StandIn, message_id, own_program  # noqa: E402 -- the folders are on the path only now
 from ground_link_runs import free_port, scenario  # noqa: E402
 
 from spacemissionstudio import api  # noqa: E402
@@ -257,6 +259,69 @@ def test_the_files_get_the_plan_and_a_run_starts_it(window, qtbot, tmp_path, bus
     timeline = window.event_timeline_widget
     assert any(event.kind == events.CFS_EVENT and "ATS A" in event.label for event in timeline.events)
     assert not timeline.kind_boxes[CFS_BOX].isHidden()
+
+
+def test_no_command_goes_out_before_cfs_can_send_it_on(window, qtbot, bus):
+    """The connection takes a while. A command sent in this time was lost, so both buttons are off, with the reason, until the
+    first step. The first command after it acts."""
+    page, live = window.run_page, window.run_page.cfs_live
+    before = window.run_history.next_number
+    connecting = threading.Event()
+
+    def slow(message) -> None:
+        if message_id(message) == SEND_STATE:
+            connecting.wait(_LONG_MS / 1000.0)
+
+    bus.on = slow
+    window.run_action.trigger()
+    try:
+        qtbot.waitUntil(lambda: live.software is not None and live.view.report is not None, timeout=_LONG_MS)
+        assert live.view.report.version == ""
+        for button in (live.send_button, live.plan_button):
+            assert not button.isEnabled() and "when cFS is connected" in button.toolTip()
+        assert live.send_label.text() == live.send_button.toolTip() and live.isVisibleTo(page)
+    finally:
+        connecting.set()
+    qtbot.waitUntil(live.send_button.isEnabled, timeout=_LONG_MS)
+    assert live.plan_button.isEnabled() and live.send_label.text() == "" and "as an app of cFS does" in live.send_button.toolTip()
+    assert live.view.report.version and live.view.report.has_started
+    live.send("SET_WHEEL_AVAILABLE", [1, 0])
+    qtbot.waitUntil(lambda: live.send_label.text() == "SET_WHEEL_AVAILABLE: accepted.", timeout=_LONG_MS)
+    _end(window, qtbot, before)
+    assert window.cfs_results.view.report.accepted == 1
+
+
+def test_the_live_view_says_why_no_command_can_go_out(qtbot, monkeypatch):
+    """A run without its cFS, a run that repeats a record, and a run that ends while the user chooses a command."""
+    from spacemissionstudio.cfs.describe import describe
+    from spacemissionstudio.cfs.report import CfsReport, MessageSeen
+    from spacemissionstudio.cfs.session import CfsLink
+    from spacemissionstudio.gui.cfs_command_dialog import CfsCommandDialog
+    from spacemissionstudio.gui.cfs_view import CfsLive
+
+    live, closed = CfsLive(), []
+    qtbot.addWidget(live)
+    started = CfsReport("sat-1", 1234, 2234, "7.0.255", 14, 0.001, "", True, True, sent=(MessageSeen(0x0A00, "SMS_HK", 1, 40),))
+    live.start(CfsLink())
+    live.show_seen(replace(started, version="", problem="cFS does not answer."), "")
+    assert not live.send_button.isEnabled() and live.send_label.text().startswith("cFS is not connected in this run")
+    live.start(CfsLink(repeat="cfs_messages.txt"))
+    live.show_seen(started, "")
+    assert not live.send_button.isEnabled() and live.send_label.text().startswith("This run repeats")
+
+    live.start(CfsLink())
+    live.set_software(describe(api.load(api.template("56_flight_software_modes_with_cfs"))))
+    live.show_seen(started, "")
+    assert live.send_button.isEnabled()
+
+    def the_run_ends(dialog) -> int:
+        dialog.rejected.connect(lambda: closed.append(True))
+        live.stop()
+        return dialog.result()
+
+    monkeypatch.setattr(CfsCommandDialog, "exec", the_run_ends)
+    live.send_button.click()
+    assert closed == [True] and live._waiting is None
 
 
 def test_a_run_is_repeated_without_cfs(window, qtbot, bus):

@@ -89,6 +89,25 @@ thermal case was solved, one repaint of the window took 0.6 s instead of
 9 ms. :func:`install` shortens the interval to :data:`SWITCH_INTERVAL_S`.
 A worker alone loses nothing (measured); two that calculate in Python at
 once lose about 8 %.
+
+**Qt's classes made on the GUI thread.** PySide6 makes most of its
+classes at their first use (lazy loading, PYSIDE-2404). The first
+``drawPolygon`` call, for example, makes ``QPolygon``. Making a class runs
+Python code, so another thread can take the interpreter meanwhile. Two
+threads that make the same class then both take it off PySide6's list of
+classes to make (6.11, ``incarnateType`` in shiboken's ``sbkmodule.cpp``).
+
+A GUI test process ended with a segmentation fault there (CI on PR 669,
+2026-12-30). The window's thread and the ground map's worker were both
+in their first ``drawPolygon`` call. That is the likely cause, not a
+proven one: a script with eight threads in that call did not crash in
+400 runs.
+
+The ground map and the thermal plots paint in workers. The help pages
+read images there. So :func:`install` makes every class of
+:data:`WORKER_QT_MODULES` at once (:func:`make_qt_classes`, about 30 ms
+once per process). The other Qt modules (widgets, web engine, Quick) are
+used on the GUI thread only.
 """
 
 from __future__ import annotations
@@ -121,10 +140,24 @@ GUI_THREAD_NICE = -8
 #: (``sys.setswitchinterval``; Python's own is 0.005 s). Below 1 ms Windows does not wait for its timer's tick.
 SWITCH_INTERVAL_S = 0.0001  # [s]
 
+#: The Qt modules whose classes the window's workers use: images, painting,
+#: geometry, files, signals, and SVG plots drawn into images (the thermal
+#: plots). :func:`make_qt_classes` makes all of their classes.
+WORKER_QT_MODULES = ("PySide6.QtCore", "PySide6.QtGui", "PySide6.QtSvg")
+
 # Held for a heavy first import made off the GUI thread (the warm-ups, a run's engine, pandas).
 FIRST_IMPORTS = threading.Lock()
 
 _COLLECTOR_NAME = "guiThreadGarbageCollector"
+
+
+def make_qt_classes() -> None:
+    """Make the classes of :data:`WORKER_QT_MODULES` that PySide6 has not
+    made yet. Call it on the GUI thread, before the workers start (see the
+    module's docstring). A star import makes all of a module's classes.
+    Once they are made, a call costs under a millisecond."""
+    for module in WORKER_QT_MODULES:
+        exec(f"from {module} import *", {})  # noqa: S102 -- a constant module name
 
 
 def import_pandas() -> None:
@@ -211,12 +244,14 @@ def install(app: QCoreApplication | None = None) -> None:
     :data:`GUI_THREAD_PRIORITY`, and have the interpreter handed over
     within :data:`SWITCH_INTERVAL_S`. Call it on the GUI thread; a second call
     changes nothing but turns the automatic collection off again if
-    something turned it on."""
+    something turned it on. It also makes the classes the workers use
+    (:func:`make_qt_classes`)."""
     app = app or QCoreApplication.instance()
     if app is None:
         raise RuntimeError("install() needs the application")
     if QThread.currentThread() is not app.thread():
         raise RuntimeError("install() must run on the GUI thread")
+    make_qt_classes()
     if _live_collector() is None:
         if _state["was_enabled"] is None:
             _state["was_enabled"] = gc.isenabled()

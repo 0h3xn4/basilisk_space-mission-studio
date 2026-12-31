@@ -50,7 +50,7 @@ find_package(bsk-sdk CONFIG REQUIRED)
 
 set(sources approach.cpp arrayDrive.cpp attitudeModes.cpp attitudeTimeline.cpp busLoad.cpp
             commsPointing.cpp dockingControl.cpp downlink.cpp facetForces.cpp formationControl.cpp
-            geodeticAccess.cpp jacchiaRoberts.cpp jointLoads.cpp landmarks.cpp messageStages.cpp
+            geodeticAccess.cpp jacchiaRoberts.cpp jointLoads.cpp landmarks.cpp liveView.cpp messageStages.cpp
             missionPlan.cpp movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp
             recorders.cpp sensors.cpp spacecraftCopies.cpp stationKeeping.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
@@ -58,10 +58,12 @@ bsk_add_swig_module(
   TARGET sms_step_modules
   INTERFACE sms_step_modules.i
   SOURCES ${sources} ../cfs/modeSwitch.cpp  # the switch of the pointing modes, as in a run with cFS
-  INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../cfs"
+          ../link/fine_timer.cpp
+  INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../cfs" "${CMAKE_CURRENT_SOURCE_DIR}/../link"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off;-fno-builtin-pow")
 if(WIN32)
+  target_link_libraries(sms_step_modules PRIVATE winmm)  # timers to the millisecond (fine_timer.hpp)
   target_link_options(sms_step_modules PRIVATE -static)  # as sms_core: no DLL of GCC beside it
 else()
   target_sources(sms_step_modules PRIVATE older_libstdcxx.cpp older_glibc.cpp)

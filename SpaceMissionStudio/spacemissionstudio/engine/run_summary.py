@@ -72,9 +72,9 @@ from . import orbit_number
 from .results import ResultSet, TimeSeries
 from .trace import Quantity, Trace, helper
 
-_DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "phasing_keeping",
+DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "phasing_keeping",
                         "constant_thrust", "roe_formation", "finite_burn")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
-_PROPELLANT_SUFFIXES = (".station_keeping.propellant_remaining", ".geo_station_keeping.propellant_remaining",
+PROPELLANT_SUFFIXES = (".station_keeping.propellant_remaining", ".geo_station_keeping.propellant_remaining",
                         ".libration_station_keeping.propellant_remaining",
                         ".constant_thrust.propellant_remaining", ".fuel_mass_remaining")
 _M_PER_KM = 1000.0  # [m/km]
@@ -219,7 +219,7 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
 def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: float, add) -> None:
     """The figures of one spacecraft (:func:`summarize`)."""
     delta_v = []  # (controller, series name, value)
-    for c in _DELTA_V_CONTROLLERS:
+    for c in DELTA_V_CONTROLLERS:
         name = f"{sc}.{c}.delta_v"
         value = _last(result.series[name]) if name in result.series else None
         if value is not None:
@@ -231,7 +231,7 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
                equation_id="run_summary.delta_v"))
 
     tanks = []  # (series name, first, last)
-    for suffix in _PROPELLANT_SUFFIXES:
+    for suffix in PROPELLANT_SUFFIXES:
         name = f"{sc}{suffix}"
         series = result.series.get(name)
         if series is not None and _first(series) is not None:

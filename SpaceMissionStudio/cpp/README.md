@@ -126,7 +126,7 @@ The modules of each step, with the same tools:
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/step_modules -B /tmp/steps -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/steps
 SMS_STEP_MODULES_LIBRARY=/tmp/steps/step_modules python -m pytest cpp/tests/test_native_step_modules.py \
-  cpp/tests/test_native_orbit_control.py cpp/tests/test_native_modules.py
+  cpp/tests/test_native_orbit_control.py cpp/tests/test_native_modules.py cpp/tests/test_native_live_view.py
 ```
 
 The user's own controller is built in the same way, with the same tools:
