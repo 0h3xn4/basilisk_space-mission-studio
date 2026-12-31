@@ -74,14 +74,21 @@ readDrive(const QJsonObject& spec)
     return drive;
 }
 
+/// Numbers of which some can be missing: those are not a number then.
+void
+addRow(Table& to, const QJsonValue& numbers)
+{
+    for (const QJsonValue value : numbers.toArray()) {
+        to.values.push_back(value.toDouble(std::numeric_limits<double>::quiet_NaN()));
+    }
+}
+
 ResultRow
 readResultRow(const QJsonValue& spec)
 {
     ResultRow row{spec[u"section"].toString(), spec[u"name"].toString(), spec[u"unit"].toString(), {},
                   spec[u"digits"].toInt(), spec[u"brief"].toInt(), spec[u"rank"].toDouble(-1.0), {}};
-    for (const QJsonValue value : spec[u"v"].toArray()) {
-        row.values.values.push_back(value.toDouble(std::numeric_limits<double>::quiet_NaN()));
-    }
+    addRow(row.values, spec[u"v"]);
     for (const QJsonValue word : spec[u"words"].toArray()) {
         row.words.push_back(word.toString());
     }
@@ -94,12 +101,14 @@ readHints(const QJsonValue& spec)
     static const QHash<QString, Aim> kAims{{QStringLiteral("orbit"), Aim::Orbit},
                                            {QStringLiteral("velocity"), Aim::Velocity},
                                            {QStringLiteral("inertial"), Aim::Inertial},
-                                           {QStringLiteral("sun"), Aim::Sun}};
+                                           {QStringLiteral("sun"), Aim::Sun},
+                                           {QStringLiteral("centre"), Aim::Centre},
+                                           {QStringLiteral("station"), Aim::Station}};
     ValueHints hints;
     hints.partner = spec[u"partner"].toInt(-1);
     hints.aim = kAims.value(spec[u"aim"].toString(), Aim::Unknown);
     hints.aimName = spec[u"aim_name"].toString();
-    hints.sunAxis = unit(readVector(spec[u"axis"]), {0.0, 0.0, 1.0});
+    hints.axis = unit(readVector(spec[u"axis"]), {0.0, 0.0, 1.0});
     const std::vector<double> asked = readNumbers(spec[u"asked"]);
     if (asked.size() == hints.asked.m.size()) {
         std::copy(asked.begin(), asked.end(), hints.asked.m.begin());
@@ -107,6 +116,7 @@ readHints(const QJsonValue& spec)
     hints.alongOrbit = spec[u"along_orbit"].toBool();
     hints.controlled = spec[u"controlled"].toBool();
     hints.burns = spec[u"burns"].toBool();
+    hints.moreLater = spec[u"more_later"].toBool();
     hints.needsSun = spec[u"needs_sun"].toBool();
     return hints;
 }
@@ -296,6 +306,10 @@ MissionData::append(const QJsonObject& more)
         addTo(craft.rates, spec[u"rate"]);
         add(craft.path, spec[u"path"]);
         addTo(craft.sunlight, spec[u"sunlight"]);
+        const QJsonArray rows = spec[u"rows"].toArray();
+        for (std::size_t k = 0; k < craft.results.size(); ++k) {
+            addRow(craft.results[k].values, rows[static_cast<qsizetype>(k)]);
+        }
         if (!craft.track.empty()) {
             add(craft.track, spec[u"track"]);
             addTo(craft.trackTimes, spec[u"tt"]);

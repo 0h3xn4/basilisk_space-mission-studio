@@ -45,19 +45,24 @@ ATTEMPT_S = 5.0
 
 
 def free_port(count: int = 2) -> int:
-    """The first of ``count`` ports in a row that nobody uses (a run takes one per spacecraft)."""
+    """The first of ``count`` ports in a row that nobody uses (a run takes one per spacecraft), for TCP and for UDP:
+    the UDP tests send to it. On Windows, a port that TCP may use can be one that UDP may not (WinError 10013, the
+    system's excluded port ranges are per protocol; develop C++ run on c1cc77b97, 2026-12-30)."""
     while True:
         with socket.socket() as first:
             first.bind((ADDRESS, 0))
             found = first.getsockname()[1]
             others = [socket.socket() for _ in range(count - 1)]
+            datagrams = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(count)]
             try:
                 for offset, other in enumerate(others, start=1):
                     other.bind((ADDRESS, found + offset))
+                for offset, datagram in enumerate(datagrams):
+                    datagram.bind((ADDRESS, found + offset))
             except (OSError, OverflowError):
                 continue
             finally:
-                for other in others:
+                for other in others + datagrams:
                     other.close()
             return found
 

@@ -78,6 +78,7 @@ from __future__ import annotations
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -145,6 +146,7 @@ class Craft:
     # For the card of values (engine.scene_values): what the scenario says about it, and the rows of the results
     value_hints: dict = field(default_factory=dict)
     value_rows: list = field(default_factory=list)
+    live_rows: Callable[[dict], list] | None = None  # the rows of a live run's readings (scene_values.live_rows)
 
 
 @dataclass
@@ -806,7 +808,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns,
             segments=segments,
             element_dcm_EN=element_dcm, element_frame=element_frame, looks=footprint.ground_looks(sc, scenario),
-            value_hints=scene_values.hints(scenario, sc)))
+            value_hints=scene_values.hints(scenario, sc), live_rows=functools.partial(scene_values.live_rows, sc)))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []

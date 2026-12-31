@@ -16,7 +16,7 @@
 #
 #
 """The live 3D View in C++ and in Python (``engine/live_view.py``, decision NP-1): the same samples of a run, bit for bit,
-and the pace of the C++ one.
+the pace of the C++ one, and the readings that only it has (``engine/live_readings.py``, decision VAL-12).
 
 The workflow "SpaceMissionStudio C++" runs this with the extension built, on
 Linux and on Windows, and names it in SMS_STEP_MODULES_LIBRARY."""
@@ -36,16 +36,20 @@ if not os.environ.get("SMS_STEP_MODULES_LIBRARY"):
 import ground_link_runs  # noqa: E402
 
 from spacemissionstudio import api  # noqa: E402
-from spacemissionstudio.engine import step_modules  # noqa: E402
+from spacemissionstudio.engine import long_run, scene_values, step_modules  # noqa: E402
 from spacemissionstudio.engine.live_view import LiveFeed  # noqa: E402
+from spacemissionstudio.engine.mission_engine import MissionEngine  # noqa: E402
 from spacemissionstudio.engine.service import SimulationService  # noqa: E402
+from spacemissionstudio.schema.scenario import SimSettings  # noqa: E402
 
 _FIELDS = ("times_s", "position_m", "velocity_m_s", "sigma_BN", "drive_rad", "sunlight", "joints")
 
 
-def _fly(template: str, feed: LiveFeed, days: float):
+def _fly(template: str, feed: LiveFeed | None, days: float, record_interval_s: float | None = None):
     scenario = api.load(api.template(template))
     scenario.sim_settings.duration_days = days  # [day]
+    if record_interval_s is not None:
+        scenario.sim_settings.record_interval_s = record_interval_s
     service = SimulationService(scenario)
     service.live_feed = feed
     return service.run()
@@ -68,15 +72,79 @@ def test_the_samples_in_cpp_are_those_in_python(monkeypatch, template, days, int
     for name in ("names", "attitude", "drives", "joints", "extent_m", "interval_used_s", "mu_m3_s2", "count"):
         assert getattr(feeds[0], name) == getattr(feeds[1], name), name
     assert len(ours.times_s) > 10
+    assert not feeds[1].readings and python.readings.shape == (len(python.times_s), 0)
+    assert feeds[1].readings_left_out == bool(feeds[0].readings) and not feeds[0].readings_left_out
     assert results[0].provenance.rng_seeds == results[1].provenance.rng_seeds
 
 
-def test_no_python_runs_in_the_steps_for_the_view():
-    """The view has 145 samples of this run; none of them calls a function of ``live_view.py``."""
+def _check_the_card(scenario, feed: LiveFeed, result, keys: set[str], changed: set[str], jumps: int = 0) -> None:
+    """The rows and the body rate of the first spacecraft during the run are those of its results at the same times,
+    but for ``jumps`` samples: a burn between two steps comes after the sample of its time."""
+    sc, samples = scenario.spacecraft[0], feed.drain()
+    readings = {key: samples.readings[:, column] for column, (name, key) in enumerate(feed.readings) if name == sc.name}
+    assert set(readings) == keys
+    after = {row.name: row.values for row in scene_values.rows(result, sc, samples.times_s)}
+    during = {row.name: row.values for row in scene_values.live_rows(sc, readings)}
+    for name, values in during.items():
+        away = np.abs(values - after[name]) > 1e-9 * np.max(np.abs(after[name]))
+        assert np.count_nonzero(away) <= jumps, name
+    assert {name for name, values in during.items() if np.ptp(values) > 0.0} == changed
+    if "omega_x" in keys:
+        recorded = result.series[f"{sc.name}.body_rate_omega_BN_B"]
+        for column, axis in enumerate("xyz"):
+            np.testing.assert_allclose(readings[f"omega_{axis}"],
+                                       np.interp(samples.times_s, recorded.time_s, recorded.data[:, column]), atol=1e-12)
+
+
+_RATE = {"omega_x", "omega_y", "omega_z"}
+
+
+@pytest.mark.parametrize("template, days, keys, changed", [
+    ("26_earth_observation_data_downlink", 0.1, {*_RATE, "battery", "stored_data"},
+     {"Battery", "Battery energy", "Stored data"}),
+    ("17_fuel_tank_depletion", 0.01, {*_RATE, "propellant"}, {"Propellant left"}),  # Basilisk's tank
+    ("18_leo_station_keeping", 0.1, {"propellant", "delta_v"}, {"Propellant left", "Delta-V used"}),  # a controller
+])
+def test_the_card_has_during_a_run_what_the_results_have(template, days, keys, changed):
+    feed = LiveFeed()
+    result = _fly(template, feed, days, record_interval_s=0.0)  # a result at the time of each sample
+    _check_the_card(api.load(api.template(template)), feed, result, keys, changed)
+
+
+def test_impulsive_burns_count_from_when_they_happen():
+    scenario = api.load(api.template("08_mission_sequence_orbit_raise"))
+    service = SimulationService(scenario)
+    service.live_feed = LiveFeed()
+    result, _summary = MissionEngine(scenario, service=service).run()
+    _check_the_card(scenario, service.live_feed, result, {"delta_v"}, {"Delta-V used"}, jumps=1)
+
+
+def test_the_delta_v_goes_on_in_the_next_segment_of_a_long_run(monkeypatch):
+    """Each segment has controllers of its own, which count from 0."""
+    monkeypatch.setattr(long_run, "SEGMENT_DAYS", 0.05)  # [day]
+    monkeypatch.setattr(SimSettings, "_MAX_SINGLE_RUN_DAYS", 0.05)  # [day]
+    scenario = api.load(api.template("40_continuous_low_thrust"))
+    scenario.sim_settings.duration_days, scenario.sim_settings.record_interval_s = 0.15, 0.0  # [day], [s]
+    service = SimulationService(scenario)
+    service.live_feed = LiveFeed(duration_s=0.15 * 86400.0)  # [s]
+    result = service.run()
+    _check_the_card(scenario, service.live_feed, result, {"propellant", "delta_v"}, {"Propellant left", "Delta-V used"})
+
+
+def test_the_readings_change_no_result():
+    plain, read = (_fly("18_leo_station_keeping", feed, 0.1) for feed in (None, LiveFeed()))
+    assert plain.series.keys() == read.series.keys()
+    for name, series in plain.series.items():
+        np.testing.assert_array_equal(series.data, read.series[name].data, err_msg=name)
+
+
+@pytest.mark.parametrize("template", ["22_starter_first_leo_satellite", "18_leo_station_keeping"])
+def test_no_python_runs_in_the_steps_for_the_view(template):
+    """The view has 145 samples of this run; none of them calls a function of ``live_view.py`` or of its readings."""
     feed = LiveFeed(interval_s=30.0)  # [s]
-    calls = ground_link_runs.python_in_the_steps(lambda: _fly("22_starter_first_leo_satellite", feed, 0.05), 20)
+    calls = ground_link_runs.python_in_the_steps(lambda: _fly(template, feed, 0.05), 20)
     assert feed.pending() == 145
-    assert not [function for function in calls if function[0] == "live_view.py"]
+    assert not [function for function in calls if function[0] in ("live_view.py", "live_readings.py")]
 
 
 class _Paced:

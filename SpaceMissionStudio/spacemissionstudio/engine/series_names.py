@@ -37,7 +37,7 @@ from ..schema import docking as docking_schema
 from ..schema import flight_software
 from ..schema.command import finite_burn_spacecraft, is_finite_burn
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import arms, attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
+from . import arms, attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh, target_pointing
 from .power_modes import follows_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
@@ -129,7 +129,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
 
     if sc.fsw_mode is not None:
         names += [f"{name}.attitude_sigma_BN", f"{name}.body_rate_omega_BN_B", f"{name}.sun_heading_body",
-                  f"{name}.control_torque"]
+                  f"{name}.control_torque", *target_pointing.series_names(sc)]
         if sc.fsw_mode == "sunSafePoint" and sc.fsw_params.get("use_css_estimation"):
             names.append(f"{name}.sun_heading_body_estimated")
         wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
@@ -246,7 +246,7 @@ def expected_series_names(scenario: Scenario) -> list[str]:
                 names.append(f"{prefix}.link_margin_db")
                 if link_budget.needs_link_gate(sc):
                     names += [f"{prefix}.antenna_off_boresight", f"{prefix}.link_closed"]
-    for name in _burning_spacecraft(scenario.mission_sequence):
+    for name in burning_spacecraft(scenario.mission_sequence):
         names += [f"{name}.impulsive_burn.{leaf}" for leaf in ("delta_v_N", "position_at_burn_N",
                                                                "velocity_before_burn_N")]
     for name in finite_burn_spacecraft(scenario.mission_sequence):  # engine.finite_burn_controller
@@ -272,7 +272,7 @@ def _link_series(scenario: Scenario) -> list[str]:
     return names
 
 
-def _burning_spacecraft(commands, propagated: bool = False) -> list[str]:
+def burning_spacecraft(commands, propagated: bool = False) -> list[str]:
     """The spacecraft of the Mission Sequence's enabled ``maneuver`` and
     ``lambert_transfer`` commands that come after a ``propagate``: the run
     records their burns (engine.service.record_impulsive_burn; a burn

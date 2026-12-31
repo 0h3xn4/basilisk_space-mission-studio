@@ -27,8 +27,9 @@
   the run's results use (the error-free navigation attitude, else the
   navigation attitude, else the spacecraft state's ``sigma_BN`` in a
   full-attitude run without control; none in a translation-only run),
-  each solar array drive's angle and tip, and the sunlight that reaches
-  each spacecraft, and appends them to the feed. It only reads messages: no
+  each solar array drive's angle and tip, the sunlight that reaches
+  each spacecraft, and the readings of the values card
+  (``engine.live_readings``), and appends them to the feed. It only reads: no
   number the run computes changes. It is added after the run's random
   seeds are assigned, so it has none and is not in the provenance.
 * Pacing: "as fast as possible" (0), or a factor of real time (1, 10,
@@ -39,7 +40,8 @@
 
 The probe, the samples and the pace are in C++ (``cpp/step_modules/liveView.h``,
 decision NP-1): no step of a run runs Python for the view. An installation
-without the extension has them in Python, with the same samples.
+without the extension has them in Python, with the same samples but no
+readings: its steps do not get more to do (decision VAL-12).
 
 This module is Basilisk-free except :func:`attach` and :func:`start`.
 """
@@ -55,6 +57,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from . import live_readings
 
 _logger = logging.getLogger(__name__)
 
@@ -98,6 +102,7 @@ class LiveSamples:
     drive_rad: np.ndarray  # (n, d, 2) [rad] each solar array drive's angle and tip, in the order of LiveFeed.drives
     sunlight: np.ndarray  # (n, k) [-] 1 in full sunlight, 0 in the umbra; NaN in a run without the Sun
     joints: np.ndarray  # (n, j) [rad] or [m] each joint of an arm or a boom, in the order of LiveFeed.joints
+    readings: np.ndarray  # (n, m) each value of the card, in the order and the units of LiveFeed.readings
 
 
 class LiveFeed:
@@ -126,6 +131,11 @@ class LiveFeed:
         self.attitude: list[bool] = []
         self.drives: list[tuple[str, str]] = []  # (spacecraft, solar array) of each drive
         self.joints: list[tuple[str, str]] = []  # (spacecraft, segment) of each joint of an arm or a boom
+        self.readings: list[tuple[str, str]] = []  # (spacecraft, key) of each reading (engine.live_readings)
+        self.readings_left_out = False  # the probe in Python: the run has readings, and its samples have none
+        self._numbers: list[int] = []  # how many numbers each reading is the sum of
+        self._delta_v: dict[str, list[live_readings.Number]] = {}  # the numbers of each spacecraft's delta-V now
+        self._spent: dict[str, np.ndarray] = {}  # [m/s] the first one of them: see spent()
         self.extent_m = 0.0  # [m] the largest apoapsis (or distance) at the start, for the view's first camera
         self.mu_m3_s2 = 0.0  # [m^3/s^2] the central body's GM the run uses, for the orbit's elements; 0: not known
         self.count = 0  # samples pushed
@@ -141,6 +151,22 @@ class LiveFeed:
                 self.names, self.attitude, self.drives = list(names), list(attitude), list(drives or [])
                 self.joints = list(joints or [])
             self.extent_m = max(self.extent_m, float(extent_m))
+
+    def read(self, numbers: dict[tuple[str, str], list[live_readings.Number]]) -> None:
+        """The numbers of each reading, as (spacecraft, key): a segment of a run has the same as the first one."""
+        with self._lock:
+            self.readings, self._numbers = list(numbers), [len(parts) for parts in numbers.values()]
+            self._delta_v = {name: parts for (name, key), parts in numbers.items() if key == "delta_v"}
+
+    def spent(self, name: str) -> np.ndarray:
+        """[m/s] The delta-V of ``name`` in the segments before, as an array of one number: burns add to it."""
+        self._spent[name] = np.array([live_readings.spent_m_s(self._delta_v.get(name, []))])
+        return self._spent[name]
+
+    def burned(self, name: str, delta_v_m_s: float) -> None:
+        """An impulsive burn, between two steps of the run."""
+        if name in self._spent:
+            self._spent[name][0] += delta_v_m_s
 
     def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=(), sunlight=None,
              joints=()) -> None:
@@ -225,7 +251,8 @@ class LiveFeed:
                            sigma_BN=np.array([s[3] for s in taken], dtype=float).reshape(-1, count, 3),
                            drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2),
                            sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count),
-                           joints=np.array([s[6] for s in taken], dtype=float).reshape(len(taken), -1))
+                           joints=np.array([s[6] for s in taken], dtype=float).reshape(len(taken), -1),
+                           readings=np.zeros((len(taken), 0)))
 
     def _drain_native(self, limit: int | None) -> LiveSamples | None:
         """The same from C++, where a sample is one row of numbers: :func:`_sources` has their order."""
@@ -234,13 +261,14 @@ class LiveFeed:
         if not numbers.size:
             return None
         craft, drives = len(self.names), len(self.drives)
-        rows = numbers.reshape(-1, 1 + 10 * craft + 2 * drives + len(self.joints))
+        rows = numbers.reshape(-1, 1 + 10 * craft + 2 * drives + len(self.joints) + sum(self._numbers))
         count = len(rows)
-        times, position, velocity, sigma, drive, sunlight, joints = np.split(
-            rows, np.cumsum([1, 3 * craft, 3 * craft, 3 * craft, 2 * drives, craft]), axis=1)
+        times, position, velocity, sigma, drive, sunlight, joints, numbers = np.split(
+            rows, np.cumsum([1, 3 * craft, 3 * craft, 3 * craft, 2 * drives, craft, len(self.joints)]), axis=1)
+        parts = np.split(numbers, np.cumsum(self._numbers)[:-1], axis=1) if self._numbers else []
         return LiveSamples(times_s=times[:, 0], position_m=position.reshape(count, craft, 3), velocity_m_s=velocity.reshape(count, craft, 3),
                            sigma_BN=sigma.reshape(count, craft, 3), drive_rad=drive.reshape(count, drives, 2), sunlight=sunlight,
-                           joints=joints)
+                           joints=joints, readings=np.array([part.sum(axis=1) for part in parts]).reshape(-1, count).T)
 
 
 def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float | None, float]:
@@ -338,11 +366,14 @@ def _probe_class():
 class NativeProbe:
     """The probe in C++. ``module`` is the one in the task: Python sets it up, and :meth:`start` tells it when to sample."""
 
-    def __init__(self, extension, feed: LiveFeed, states, attitudes, drives, joints, eclipses, mu, step_s: float, duration_s: float):
+    def __init__(self, extension, readings, feed: LiveFeed, states, attitudes, drives, joints, eclipses, mu, step_s: float,
+                 duration_s: float):
         from Basilisk.architecture import sysModel
 
         self.feed, self.states, self.mu, self.step_s, self.duration_s = feed, states, mu, step_s, duration_s
         self.sources = _sources(states, attitudes, drives, joints, eclipses)  # keeps the messages too
+        self.sources += [(*number, math.nan) for numbers in readings.values() for number in numbers]
+        feed.read(readings)
         self.samples = feed.native(extension)
         self.module = extension.LiveProbe()
         self.module.ModelTag = "liveViewProbe"
@@ -380,6 +411,9 @@ def _address(message, field: str, element: int) -> int:
     """Where a double of a message is. The probe reads it there: a subscription would be a connection of the run."""
     from Basilisk.architecture import messaging
 
+    elsewhere = live_readings.address(message, field)  # in a controller, say
+    if elsewhere is not None:
+        return elsewhere
     fields = getattr(messaging, f"{type(message).__name__.removesuffix('_C')}Payload").__dtype__.fields
     if field == "illuminationFactor" and field not in fields:
         field = "shadowFactor"  # see orbit_maintenance._eclipse_illumination_fraction
@@ -439,7 +473,13 @@ def attach(service, feed: LiveFeed):
                 list(joints.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
                 service.scenario.sim_settings.dynamics_task_rate_s, service.scenario.sim_settings.duration_days * 86400.0)
     extension = step_modules.extension()
-    probe = _probe_class()(*settings) if extension is None else NativeProbe(extension, *settings)
+    readings = {(name, key): numbers for (name, handle), attitude in zip(handles, attitudes, strict=True)
+                for key, numbers in live_readings.of(service, handle, attitude, feed.spent(name)).items()}
+    if extension is None:
+        probe = _probe_class()(*settings)
+        feed.readings_left_out = bool(readings)
+    else:
+        probe = NativeProbe(extension, readings, *settings)
     # default priority: after every other model
     service.scSim.AddModelToTask(service.dyn_task_name, probe if extension is None else probe.module)
     return probe

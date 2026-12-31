@@ -452,6 +452,9 @@ def _comms_and_thermal_display(name: str) -> SeriesDisplay | None:
     if name.endswith(".pointing_modes.pointing_error_deg"):
         return SeriesDisplay("Pointing Error of the Mode in Force", "Pointing error", "deg", 1.0,
                              {"pointing_error": "Pointing error"})
+    if name.endswith(".target_pointing.pointing_error_deg"):
+        return SeriesDisplay("Pointing Error to the Target (true)", "Pointing error", "deg", 1.0,
+                             {"pointing_error": "Pointing error"})
     if name.endswith(".comms_pointing.pointing_error_deg"):
         return SeriesDisplay("Pointing Error", "Pointing error", "deg", 1.0,
                               {"pointing_error_deg": "Pointing error"})
@@ -817,7 +820,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Power" if name.endswith(".power") else "Attitude"
     if name.endswith(_POWER_ENDINGS):
         return "Power"
-    if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name or ".pointing_modes." in name:
+    if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name or ".pointing_modes." in name or ".target_pointing." in name:
         return "Attitude"
     navigation = re.search(r"\.navigation_error\.(\w+)$", name)
     if navigation is not None:

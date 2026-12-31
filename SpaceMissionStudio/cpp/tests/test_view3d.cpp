@@ -552,6 +552,13 @@ class TestView3d : public QObject
                  (QStringList{altitude, speed, QStringLiteral("Inclination 0.00"), QStringLiteral("Pointing error 90.000")}));
         QVERIFY(shown({{"aim", "inertial"}, {"asked", QJsonArray{1, 0, 0, 0, 1, 0, 0, 0, 1}}}).contains(QStringLiteral("Pointing error 0.000")));
         QVERIFY(shown({{"aim", "velocity"}}).contains(QStringLiteral("Pointing error 90.000")));
+        // At a target: the centre is along -y at this frame, and a place over the pole 45 deg from it.
+        QVERIFY(shown({{"aim", "centre"}, {"axis", QJsonArray{0, -1, 0}}}).contains(QStringLiteral("Pointing error 0.000")));
+        run["stations"] = QJsonArray{QJsonObject{{"name", "north"}, {"p", QJsonArray{0, 0, 7000}}, {"min_el", 5}}};
+        QVERIFY(shown({{"aim", "station"}, {"aim_name", "north"}, {"axis", QJsonArray{0, -1, 0}}})
+                  .contains(QStringLiteral("Pointing error 45.000")));
+        QVERIFY(shown({{"aim", "target"}, {"aim_name", "Moon"}}).contains(QStringLiteral("Yaw 0.0"))); // no error to show
+        run.remove("stations");
         // Six at most, the lowest ranks; a row of the results stands for the view's own error.
         const QJsonArray rows{row("systems", "Battery", 88.4, 5.0), row("systems", "Data", 2.0, 6.0), row("systems", "Wheel", 9.0, 10.0),
                               row("systems", "Energy", 7.0, -1.0), row("attitude", "Pointing error", 4.0, 2.0),
@@ -570,6 +577,28 @@ class TestView3d : public QObject
         second["pos"] = QJsonArray{QJsonArray{7003, 0, 0}, QJsonArray{0, 7003, 0}, QJsonArray{0, 7003, 0}};
         const QStringList pair = shown({{"partner", 1}});
         QVERIFY(pair.contains(QStringLiteral("Distance to other 3000.0")) && pair.contains(QStringLiteral("Range rate 0.00")));
+    }
+
+    void aLiveRunsRowsGrowWithItsFrames()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();
+        const QJsonObject battery{{"section", "systems"}, {"name", "Battery"}, {"unit", "%"}, {"v", QJsonArray{90, 80, 70}},
+                                  {"digits", 2}, {"brief", 0}, {"rank", 5.0}};
+        craft["rate"] = QJsonArray{QJsonArray{0, 0, 0}, QJsonArray{0, 0, 0}, QJsonArray{0, 0, 0}};
+        craft["values"] = QJsonObject{{"rows", QJsonArray{battery}}, {"more_later", true}};
+        run["crafts"] = QJsonArray{craft};
+        run["live"] = true;
+        MissionData data = MissionData::read(run);
+        const QJsonArray still{1, 0, 0, 0, 1, 0, 0, 0, 1};
+        data.append({{"times", QJsonArray{4000}},
+                     {"crafts", QJsonArray{QJsonObject{{"pos", QJsonArray{QJsonArray{7000, 0, 0}}}, {"vel", QJsonArray{QJsonArray{0, 7.5, 0}}},
+                                                       {"dcm", QJsonArray{still}}, {"rate", QJsonArray{QJsonArray{kDeg, 0, 0}}},
+                                                       {"rows", QJsonArray{QJsonArray{60}}}}}}});
+        const auto systems = sms::systemsSheet(data, 0, 3).rows;
+        QCOMPARE(systems.size(), std::size_t{2}); // and that there is more once the run has finished
+        QCOMPARE(systems[0].value, QStringLiteral("60.00"));
+        QCOMPARE(sms::systemsSheet(data, 0, 2).rows[0].value, QStringLiteral("70.00"));
+        QCOMPARE(sms::attitudeSheet(data, 0, 3, Reference::Inertial).rows.back().value, QStringLiteral("1.000000"));
     }
 
     void aStationInViewIsNamed()

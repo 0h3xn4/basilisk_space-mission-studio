@@ -175,6 +175,7 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
                "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 9),
                "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s[window].tolist(),
                "path": _rows(craft.path_km[window], 3),
+               "rows": [row.numbers(window) for row in craft.value_rows],
                "sunlight": None if craft.sunlight is None else _rows(craft.sunlight[window], 4),
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
                "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3),
@@ -206,16 +207,29 @@ def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: l
     return turn
 
 
+def _read_on(craft, readings: dict) -> None:
+    """``readings`` of the probe added to the body rate and to the card's rows of ``craft``, as new
+    arrays: the scene before keeps its own. The first ones say which rows there are."""
+    if "omega_x" in readings:
+        rate = np.column_stack([readings[f"omega_{axis}"] for axis in "xyz"])
+        craft.omega_BN_B_rad_s = (rate if craft.omega_BN_B_rad_s is None
+                                  else np.concatenate([craft.omega_BN_B_rad_s, rate]))
+    new = craft.live_rows(readings) if craft.live_rows is not None else []
+    craft.value_rows = [row.after(before) for row, before in zip(new, craft.value_rows or [None] * len(new))]
+
+
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
     each spacecraft's MRP as its DCM where the run records an attitude, each
-    solar array drive's angle, and each segment of an arm or a boom. No body
-    rate: the probe does not read it in the run's step (decision NP-1)."""
+    solar array drive's angle, and each segment of an arm or a boom, and the
+    values of the card that the probe reads (decision VAL-12)."""
     joints = {key: samples.joints[:, column] for column, key in enumerate(feed.joints)}
     for k, craft in enumerate(scene.crafts):
         light = samples.sunlight[:, k]
         if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
             craft.sunlight = light if craft.sunlight is None else np.concatenate([craft.sunlight, light])
+        _read_on(craft, {key: samples.readings[:, column] for column, (name, key) in enumerate(feed.readings)
+                         if name == craft.name})
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
         craft.segments = scene_segments.extend(craft, joints)
     dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k])
@@ -234,4 +248,7 @@ def live_scene(scenario, feed: live_view.LiveFeed, samples: live_view.LiveSample
     scene.extent_km = max(scene.extent_km, 1.1 * feed.extent_m / 1000.0)
     scene.mu_km3_s2 = feed.mu_m3_s2 / 1e9
     scene.live = True
+    if feed.readings_left_out:
+        for craft in scene.crafts:
+            craft.value_hints["more_later"] = True
     return live_frames(scene, feed, samples)

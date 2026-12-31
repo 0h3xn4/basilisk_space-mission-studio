@@ -107,7 +107,7 @@ from .overrides import provenance as overrides_provenance
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
 from .sensor_models import SMS_SENSOR_KINDS
-from . import attitude_modes, blinded_navigation, cmg, power_modes
+from . import attitude_modes, blinded_navigation, cmg, power_modes, target_pointing
 from .sensor_models import series as sensor_series
 from .service_errors import SimulationCancelled, SimulationServiceError  # noqa: F401 -- re-exported
 
@@ -1106,6 +1106,7 @@ class _SpacecraftHandle:
     # navigated position/velocity (see SimulationService._build_truth_nav).
     truth_nav: object | None = None
     truth_nav_recorder: object | None = None
+    target_recorder: object | None = None  # where the target of "locationPointing" is (engine.target_pointing)
     truth_trans_recorder: object | None = None
     nav_trans_recorder: object | None = None
     blinded_nav: object | None = None  # engine.blinded_navigation, with navigation_error.blinded_drift_deg_h
@@ -1497,6 +1498,8 @@ class SimulationService:
         t_s = float(self.scSim.TotalSim.CurrentNanos) * macros.NANO2SEC  # [s]
         self._impulsive_burns.setdefault(spacecraft, []).append(
             (t_s, np.array(r_m, dtype=float), np.array(v_before_m_s, dtype=float), np.array(delta_v_m_s, dtype=float)))
+        if self.live_feed is not None:
+            self.live_feed.burned(spacecraft, float(np.linalg.norm(delta_v_m_s)))
 
     @property
     def spacecraft_handles(self) -> dict[str, _SpacecraftHandle]:
@@ -3165,6 +3168,10 @@ class SimulationService:
         else:
             mrp = self._build_actuators(ctx, craft, guid_msg, veh_config_msg, nav)
 
+        target = target_pointing.recorder_message(sc_config.fsw_mode, sc_config.fsw_params, self._planet_state_out_msgs,
+                                                  self._ground_locations)
+        if target is not None:
+            handle.target_recorder = self._record_on(dyn_task_name, target)
         handle.nav_recorder = self._record(nav.attOutMsg)
         handle.attitude_msg = nav.attOutMsg
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
@@ -4746,6 +4753,15 @@ class SimulationService:
                                    mean_oe["true_anomaly"], units="rad"))
         return t_s
 
+    def _target_pointing_series(self, name: str, handle, attitude, t_s: np.ndarray) -> TimeSeries:
+        """The angle between the pointing axis and the target, from the recorder ``attitude`` of the true
+        attitude with the times ``t_s`` (engine.target_pointing)."""
+        params = next(sc for sc in self.scenario.spacecraft if sc.name == name).fsw_params
+        error = target_pointing.error_deg(attitude.sigma_BN, handle.recorder.r_BN_N,
+                                          target_pointing.target_position_n(handle.target_recorder),
+                                          params.get("pHat_B", [0.0, 0.0, 1.0]))
+        return TimeSeries(f"{name}.{target_pointing.LEAF}", t_s, ("pointing_error",), error, units="deg")
+
     def _add_attitude_results(self, result: ResultSet, name: str, handle, t_s: np.ndarray) -> None:
         """The spacecraft's attitude, control and actuators."""
         if handle.nav_recorder is not None:
@@ -4758,6 +4774,8 @@ class SimulationService:
                                    att.omega_BN_B, units="rad/s"))
             result.add(TimeSeries(f"{name}.sun_heading_body", nav_t_s, ("x", "y", "z"),
                                    att.vehSunPntBdy, units="-"))
+            if handle.target_recorder is not None:
+                result.add(self._target_pointing_series(name, handle, att, nav_t_s))
             if handle.truth_nav_recorder is not None:
                 for series in _navigation_error_series(name, handle):
                     result.add(series)

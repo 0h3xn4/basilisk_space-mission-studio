@@ -457,6 +457,26 @@ The reference modules act on the spacecraft's own mode only. The mode
 manager is a Python module of the app. Thus a spacecraft with further
 modes has no C export, and does not fly in SIL.
 
+## The pointing error of target pointing
+
+With `fsw_mode` `"locationPointing"`, the run records
+`<sc>.target_pointing.pointing_error_deg` (decision VAL-11). It is the angle
+between the body axis p (`pHat_B`) and the direction to the target:
+
+`d = [BN] (r_T - r_S)`, `error = atan2(|d × p|, d · p)`
+
+- r_S is the true position of the spacecraft, and [BN] is its true
+  attitude. The error thus holds the error of the control and the error of
+  the navigation.
+- r_T is the centre of the target body, or the ground station. It comes from
+  the same Basilisk message that the guidance reads.
+- The direction is geometric, without the light time.
+- Basilisk's recorders take the samples during the run. The app calculates
+  the angle after the run, so no step of the run changes.
+- The pointing budget does not measure this series. Its error is the one that
+  the flight software sees
+  ([Pointing errors measured from a run](reading-results.md#pointing-errors-measured-from-a-run)).
+
 ## The attitude timeline's reference
 
 With `fsw_mode` `"attitudeTimeline"`, the tool's own module
