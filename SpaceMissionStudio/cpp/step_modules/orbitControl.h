@@ -100,6 +100,12 @@ class OrbitController : public SysModel {
     void setHub(HubEffector* hub) { hub_ = hub; }
     /// @brief One of the logs, by its name in Python.
     std::vector<double> log(const std::string& name) const;
+    /// @brief Where `propellant` is, for the live view.
+    /// @return the address, as `LiveProbe::addNumber` takes it
+    std::uint64_t propellantAddress() const { return reinterpret_cast<std::uint64_t>(&propellant); }
+    /// @brief Where `cumulativeDeltaV` is, for the live view.
+    /// @return the address, as `LiveProbe::addNumber` takes it
+    std::uint64_t deltaVAddress() const { return reinterpret_cast<std::uint64_t>(&cumulativeDeltaV); }
 
     /// @brief Called when the light changes, and in the first step.
     /// @param t [s] the time

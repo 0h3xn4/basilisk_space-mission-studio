@@ -56,6 +56,11 @@ class LiveSamples {
     std::unique_ptr<Parts> parts_;
 };
 
+/// @brief Where the stored data is in the message of a data storage. Basilisk's Python knows no layout of this payload.
+/// @param payload the address of a `DataStorageStatusMsgPayload`
+/// @return the address of its `storageLevel`, as `LiveProbe::addNumber` takes it
+std::uint64_t storageLevelAddress(std::uint64_t payload);
+
 /// @brief Last in the task of a run: copies numbers of its messages into the samples, then keeps the pace.
 ///
 /// It only reads, so no number of the run changes.
@@ -68,7 +73,7 @@ class LiveProbe : public SysModel {
     /// @param samples it must live longer than this module
     void setSamples(LiveSamples* samples) { samples_ = samples; }
     /// @brief The next number of a sample.
-    /// @param address where it is in the payload of a message, a double; 0: the run has none, and the sample has `instead`
+    /// @param address where it is in the payload of a message or in a module, a double; 0: the run has none, and the sample has `instead`
     /// @param instead the number without a message
     void addNumber(std::uint64_t address, double instead);
     /// @brief When to take a sample.

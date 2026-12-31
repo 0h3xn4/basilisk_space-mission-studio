@@ -90,7 +90,7 @@ SRS_TO_COMPONENTS = {
                  "gui/phasing_formation_dialog", "gui/satellite_gallery_dialog", "gui/app",
                  "gui/webengine_setup", "gui/json_view", "gui/code_editor", "gui/json_positions",
                  "gui/json_assist", "schema/fields", "gui/json_refactor", "gui/breakout"],
-    "SRS-F-16": ["engine/scene3d", "engine/live_view", "gui/mission_view_widget", "gui/breakout", "gui/live_scene",
+    "SRS-F-16": ["engine/scene3d", "engine/live_view", "engine/live_readings", "gui/mission_view_widget", "gui/breakout", "gui/live_scene",
                  "gui/ground_map_widget", "gui/ground_map_cameras", "gui/ground_map_paths", "engine/footprint",
                  "gui/ground_map_targets", "gui/map_targets", "gui/target_watch", "gui/target_panel", "analyses/target_views"],
     "SRS-F-17": ["dependencies", "engine/service", "output_provenance"],

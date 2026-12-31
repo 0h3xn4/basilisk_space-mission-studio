@@ -173,6 +173,9 @@ class FiniteBurn : public OrbitController {
     std::vector<double> velocity() const; //!< [m/s] in the integrator
     /// @brief The whole spacecraft's mass [kg] now.
     double massNow();
+    /// @brief Where the delta-V of all burns is: it has a number of its own here.
+    /// @return the address, as `LiveProbe::addNumber` takes it
+    std::uint64_t deltaVAddress() const { return reinterpret_cast<std::uint64_t>(&delta_v_m_s); }
 
     /// @brief No burn.
     /// @param CurrentSimNanos the time in ns

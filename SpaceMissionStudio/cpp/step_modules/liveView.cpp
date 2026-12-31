@@ -16,6 +16,7 @@
 
 #include "liveView.h"
 
+#include "architecture/msgPayloadDefCpp/DataStorageStatusMsgPayload.h"
 #include "fine_timer.hpp"
 
 #include <algorithm>
@@ -154,6 +155,11 @@ double LiveSamples::waitedS() const
 {
     const std::lock_guard held(parts_->lock);
     return parts_->waited.count();
+}
+
+std::uint64_t storageLevelAddress(std::uint64_t payload)
+{
+    return reinterpret_cast<std::uint64_t>(&reinterpret_cast<const DataStorageStatusMsgPayload*>(payload)->storageLevel);
 }
 
 void LiveProbe::addNumber(std::uint64_t address, double instead)

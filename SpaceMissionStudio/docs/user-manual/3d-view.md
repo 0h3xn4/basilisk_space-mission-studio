@@ -81,7 +81,10 @@ choice.
 5. To take all numbers of the frame along, click **Show › Copy values**.
 6. To hide or show the card, press `V`.
 
-Some values appear only once the run has finished. The card names the
+The card shows most values while the run goes on. The attitude mode, the
+wheels and the navigation errors appear once the run has finished. In an
+installation from the source without the C++ parts, the body rate and the
+system values also wait for the end of the run. The card names the
 frames. The quaternion has its scalar part last, as
 q4. The definitions and the sources are in
 [Orbit and attitude values](../../USER_MANUAL.md#orbit-and-attitude-values).
