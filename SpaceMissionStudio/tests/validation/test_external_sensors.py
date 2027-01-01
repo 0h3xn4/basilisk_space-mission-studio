@@ -22,8 +22,8 @@ import math
 
 import numpy as np
 import pytest
-from external_cases import FACES, GUIDANCE, NOISE
-from external_check import agrees, at, fly, reference, series, worst
+from external_cases import FACES, GUIDANCE
+from external_check import agrees, at, fly, normal, reference, series, worst
 from test_external_attitude import attitude_scenario, from_mrp
 
 pytest.importorskip("Basilisk")
@@ -87,20 +87,6 @@ def test_an_accelerometer_reads_the_forces_of_the_air_and_the_sunlight():
     for name, bias in (("acc", 0.0), ("imu", np.array([1e-6, 0.0, -2e-6]))):
         ours = at(*series(result, f"sat-1.sensor.{name}.accel"), rows[lit, 0]) - bias
         agrees("SEN-04 accelerometer", f"specific force, sensor {name}", worst(ours, wanted), 2e-10, "m/s^2")
-
-
-def normal(case: str, samples, spread: float) -> None:
-    """Each column is a normal noise of zero mean and this spread, by R's limits."""
-    limits = reference("r_noise")["results"]
-    for column in np.asarray(samples)[:NOISE["samples"]].T:
-        assert len(column) == NOISE["samples"]
-        ratio = float(np.std(column, ddof=1)) / spread
-        agrees(case, "spread of the noise over its setting, less 1", abs(ratio - 1.0), limits["spread"][1] - 1.0, "-")
-        agrees(case, "mean of the noise in units of its spread", abs(float(np.mean(column))) / spread,
-               ratio * limits["mean"][0], "-")
-        below = [int(np.sum(column < q * spread)) for q in limits["quantiles"]]
-        outside = [max(low - n, n - high, 0) for n, low, high in zip(below, limits["fewest"], limits["most"], strict=True)]
-        agrees(case, "samples outside the limits at the deciles", max(outside), 0, "samples")
 
 
 def test_the_noise_of_the_sensors_is_normal_with_the_spread_that_was_set():

@@ -107,3 +107,27 @@ def at(times, values, wanted):
     index = np.clip(np.searchsorted(times, np.asarray(wanted) - 1e-6), 0, len(times) - 1)
     assert np.abs(times[index] - wanted).max() < 1e-3, "the run has no sample at a reference time"
     return values[index]
+
+
+def normal(case: str, samples, spread: float) -> None:
+    """Each column is normal with zero mean and this spread, by R's limits for so many samples (see noise in r_refs.py)."""
+    limits = reference("r_noise")["results"]
+    for column in np.asarray(samples)[:_samples()].T:
+        ratio = float(np.std(column, ddof=1)) / spread
+        agrees(case, "spread of the noise over its setting, less 1", abs(ratio - 1.0), limits["spread"][1] - 1.0, "-")
+        agrees(case, "mean of the noise in units of its spread", abs(float(np.mean(column))) / spread,
+               ratio * limits["mean"][0], "-")
+        below(case, column, [q * spread for q in limits["quantiles"]])
+
+
+def below(case: str, column, deciles) -> None:
+    """As many of the samples as R allows lie below each tenth of a distribution."""
+    limits = reference("r_noise")["results"]
+    assert len(column) == _samples()
+    found = [int(np.sum(np.asarray(column) < q)) for q in deciles]
+    outside = [max(low - n, n - high, 0) for n, low, high in zip(found, limits["fewest"], limits["most"], strict=True)]
+    agrees(case, "samples outside the limits at the deciles", max(outside), 0, "samples")
+
+
+def _samples() -> int:
+    return int(reference("r_noise")["inputs"]["samples"])

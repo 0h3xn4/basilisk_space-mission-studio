@@ -18,7 +18,6 @@
 """The planner and the files (cases OPS-01, OPS-02 and FIL-01 to FIL-04):
 the app against CS Group's Orekit, HiGHS, and other readers of the files."""
 
-import numpy as np
 import pytest
 from external_cases import OPERATIONS
 from external_check import agrees, reference, worst

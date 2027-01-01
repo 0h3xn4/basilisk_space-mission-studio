@@ -98,7 +98,7 @@ def test_the_tumble_of_a_spacecraft_with_a_moving_part(name):
 
 
 def controlled(case):
-    """The run of a case of CONTROLLED: the turn to a fixed attitude with wheels or control moment gyros."""
+    """A case of CONTROLLED: the turn to a fixed attitude with wheels or control moment gyros."""
     from spacemissionstudio.schema.scenario import ActuatorConfig
 
     setting = {**CONTROL, **case}
@@ -118,7 +118,7 @@ def controlled(case):
             "gimbal_inertia_kg_m2": c["gimbal_inertia"], "wheel_speed_rpm": c["speed_rpm"]})
         for n, c in enumerate(case.get("cmgs", []))]
     made.validate()
-    return fly(made)
+    return made
 
 
 @pytest.mark.parametrize("name", CONTROLLED)
@@ -127,7 +127,7 @@ def test_a_turn_with_wheels_or_control_moment_gyros(name):
     With gyros the difference falls in proportion to the step (0.34 deg at 0.05 s, 0.07 deg at 0.01 s): Basilisk's
     steering reads the gimbals' angles of the step before."""
     rows = np.array(reference("pinocchio_control")["results"][name])
-    result = controlled(CONTROLLED[name])
+    result = fly(controlled(CONTROLLED[name]))
     agrees(f"ATT {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]),
            0.1 if name == "cmg" else 0.01, "deg")
     if "wheels" in CONTROLLED[name]:

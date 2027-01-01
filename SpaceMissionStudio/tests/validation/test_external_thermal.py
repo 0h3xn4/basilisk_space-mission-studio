@@ -89,7 +89,7 @@ def shell():
         nodes=[schema.ThermalNodeConfig("box", ["box"], mesh=schema.ThermalMeshConfig(
             element_size_m=SHELL["element_m"], thickness_m=wall,
             conductivity_w_m_k=SHELL["conductivity_w_m_k"]),
-            capacitance_j_k=SHELL["density_kg_m3"] * SHELL["specific_heat_j_kg_k"] 
+            capacitance_j_k=SHELL["density_kg_m3"] * SHELL["specific_heat_j_kg_k"]
             * (np.prod(SHELL["edges_m"]) - np.prod(inner)))],
         faces=[schema.ThermalFaceConfig("box", absorptance=SHELL["absorptance"], emissivity=SHELL["emissivity"])])
     sat = craft(thermal, box("box", SHELL["edges_m"]))

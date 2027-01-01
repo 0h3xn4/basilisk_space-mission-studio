@@ -339,3 +339,22 @@ CITIES = (("rotterdam", 51.92, 4.48, 1), ("munich", 48.14, 11.58, 2), ("lyon", 4
 OPERATIONS = {"epoch_utc": "2030-01-01T08:30:00", "days": 1.5, "cities": CITIES, "off_nadir_deg": 45.0,
               "sun_elevation_deg": 10.0, "picture_s": 20.0, "apart_s": 10.0,
               "elements": {"axis_km": 6928.0, "inclination_deg": 97.59, "node_deg": 251.0}}
+#: SHP-01: parts of each shape, solid or hollow: mass [kg], size [m], place [m] and turn [deg, roll, pitch, yaw].
+PARTS = {"bus": ("box", False, 40.0, {"x": 0.6, "y": 0.5, "z": 0.8}, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+         "tank": ("sphere", True, 4.0, {"diameter": 0.4}, (0.1, -0.05, 0.7), (0.0, 0.0, 0.0)),
+         "ball": ("sphere", False, 2.0, {"diameter": 0.15}, (0.5, 0.3, 0.2), (0.0, 0.0, 0.0)),
+         "drum": ("cylinder", False, 6.0, {"diameter": 0.3, "height": 0.5}, (-0.6, 0.1, 0.1), (20.0, 70.0, -30.0)),
+         "tube": ("cylinder", True, 3.0, {"diameter": 0.1, "height": 0.9}, (0.0, 0.7, 0.1), (80.0, 10.0, 40.0)),
+         "cone": ("cone", False, 1.5, {"base_diameter": 0.4, "height": 0.3}, (0.2, -0.6, 0.0), (90.0, 0.0, 15.0)),
+         "mast": ("prism", False, 2.5, {"width_across_flats": 0.12, "height": 0.7}, (0.0, 0.0, -0.9), (5.0, -12.0, 33.0)),
+         "wing": ("panel", False, 5.0, {"width": 0.5, "length": 1.6, "thickness": 0.02}, (0.0, 1.9, 0.0), (0.0, 25.0, 3.0))}
+#: SHP-02: rays from a place beside the parts, the part of a cone of view that they hide, and the shadow of the Sun on
+#: the top of the bus.
+VIEW = {"place_m": (0.0, 0.2, 1.6), "toward": (0.0, 0.3, -1.0), "half_angle_deg": 50.0, "rays": 400, "seed": 7,
+        "sun": (0.3, 0.2, 0.8)}
+#: FIL-01 and FIL-02: states [km, km/s] and attitudes (MRP) each 60 s for the files; FIL-03: the run whose packets are read.
+FILES = {"epoch_utc": "2026-03-01T01:02:03.456789", "step_s": 60.0, "name": "SAT-1", "id": "2026-001A",
+         "r_km": ((7000.123456789, -12.5, 0.001), (6985.1, 440.25, 30.5), (6940.7, 890.875, 61.25), (6867.3, 1337.0, 91.5)),
+         "v_km_s": ((0.001234567, 7.5, 0.5), (-0.49, 7.48, 0.499), (-0.98, 7.43, 0.495), (-1.46, 7.34, 0.489)),
+         "sigma": ((0.1, -0.2, 0.3), (0.12, -0.2, 0.28), (0.15, -0.21, 0.25), (0.9, 0.05, -0.02)),
+         "mass_kg": 123.5, "drag": (2.5, 2.2), "srp": (3.5, 1.3), "tle": TLES["low"][:2]}

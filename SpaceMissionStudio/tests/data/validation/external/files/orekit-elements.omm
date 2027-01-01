@@ -1,0 +1,26 @@
+CCSDS_OMM_VERS            = 3.0
+CREATION_DATE             = 2026-01-01T00:00:00.0
+ORIGINATOR                = SPACEMISSIONSTUDIO
+
+OBJECT_NAME               = SAT-1
+OBJECT_ID                 = 2026-001A
+CENTER_NAME               = EARTH
+REF_FRAME                 = TEME
+TIME_SYSTEM               = UTC
+MEAN_ELEMENT_THEORY       = SGP4
+EPOCH                     = 2026-03-01T12:00:00.0
+MEAN_MOTION               = 1.505E1
+ECCENTRICITY              = 1.2E-3
+INCLINATION               = 9.76E1
+RA_OF_ASC_NODE            = 7.01E1
+ARG_OF_PERICENTER         = 1.203E2
+MEAN_ANOMALY              = 2.399E2
+GM                        = 3.986007999999999E5
+EPHEMERIS_TYPE            = 0
+CLASSIFICATION_TYPE       = U
+NORAD_CAT_ID              = 99001
+ELEMENT_SET_NO            = 999
+REV_AT_EPOCH              = 1
+BSTAR                     = 4.0E-5
+MEAN_MOTION_DOT           = 1.091E-5
+MEAN_MOTION_DDOT          = 0.0E0

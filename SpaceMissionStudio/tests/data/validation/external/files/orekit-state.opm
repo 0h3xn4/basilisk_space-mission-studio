@@ -1,0 +1,29 @@
+CCSDS_OPM_VERS            = 3.0
+CREATION_DATE             = 2026-01-01T00:00:00.0
+ORIGINATOR                = SPACEMISSIONSTUDIO
+
+OBJECT_NAME               = SAT-1
+OBJECT_ID                 = 2026-001A
+CENTER_NAME               = EARTH
+REF_FRAME                 = EME2000
+TIME_SYSTEM               = UTC
+EPOCH                     = 2026-03-01T01:02:03.456789
+X                         = 7.000123456789E3
+Y                         = -1.25E1
+Z                         = 1.0E-3
+X_DOT                     = 1.234567E-3
+Y_DOT                     = 7.5E0
+Z_DOT                     = 5.0E-1
+COMMENT                     Osculating Keplerian elements
+SEMI_MAJOR_AXIS           = 6.946237390429116E3
+ECCENTRICITY              = 7.925982575018009E-3
+INCLINATION               = 3.814079792656226E0
+RA_OF_ASC_NODE            = 3.598975652470551E2
+ARG_OF_PERICENTER         = 1.683176155550807E2
+TRUE_ANOMALY              = 1.916825074915982E2
+GM                        = 3.98600436E5
+MASS                      = 1.235E2
+SOLAR_RAD_AREA            = 3.5E0
+SOLAR_RAD_COEFF           = 1.3E0
+DRAG_AREA                 = 2.5E0
+DRAG_COEFF                = 2.2E0

@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SpaceSystem xmlns="http://www.omg.org/spec/XTCE/20180204" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.omg.org/spec/XTCE/20180204 https://www.omg.org/spec/XTCE/20180204/SpaceSystem.xsd" name="sat-1" shortDescription="Flight software interfaces of sat-1, configuration 2e8f10f80bc9">
+  <TelemetryMetaData>
+    <ParameterTypeSet>
+      <IntegerParameterType name="uint3" sizeInBits="3" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="3" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint1" sizeInBits="1" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="1" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint11" sizeInBits="11" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="11" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint2" sizeInBits="2" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="2" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint14" sizeInBits="14" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="14" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint16" sizeInBits="16" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint64_unit6" sizeInBits="64" signed="false">
+        <UnitSet>
+          <Unit>ns</Unit>
+        </UnitSet>
+        <IntegerDataEncoding sizeInBits="64" encoding="unsigned" />
+      </IntegerParameterType>
+      <IntegerParameterType name="uint8" sizeInBits="8" signed="false">
+        <UnitSet />
+        <IntegerDataEncoding sizeInBits="8" encoding="unsigned" />
+      </IntegerParameterType>
+      <FloatParameterType name="float64_unit8" sizeInBits="64">
+        <UnitSet>
+          <Unit>s</Unit>
+        </UnitSet>
+        <FloatDataEncoding sizeInBits="64" encoding="IEEE754_1985" />
+      </FloatParameterType>
+      <FloatParameterType name="float64" sizeInBits="64">
+        <UnitSet />
+        <FloatDataEncoding sizeInBits="64" encoding="IEEE754_1985" />
+      </FloatParameterType>
+      <FloatParameterType name="float64_unit10" sizeInBits="64">
+        <UnitSet>
+          <Unit>r/s</Unit>
+        </UnitSet>
+        <FloatDataEncoding sizeInBits="64" encoding="IEEE754_1985" />
+      </FloatParameterType>
+      <FloatParameterType name="float64_unit11" sizeInBits="64">
+        <UnitSet>
+          <Unit>Nm</Unit>
+        </UnitSet>
+        <FloatDataEncoding sizeInBits="64" encoding="IEEE754_1985" />
+      </FloatParameterType>
+      <FloatParameterType name="float64_unit12" sizeInBits="64">
+        <UnitSet>
+          <Unit>r/s2</Unit>
+        </UnitSet>
+        <FloatDataEncoding sizeInBits="64" encoding="IEEE754_1985" />
+      </FloatParameterType>
+    </ParameterTypeSet>
+    <ParameterSet>
+      <Parameter name="CCSDS_VERSION" parameterTypeRef="uint3" />
+      <Parameter name="CCSDS_TYPE" parameterTypeRef="uint1" />
+      <Parameter name="CCSDS_SECONDARY_HEADER_FLAG" parameterTypeRef="uint1" />
+      <Parameter name="CCSDS_APID" parameterTypeRef="uint11" />
+      <Parameter name="CCSDS_SEQUENCE_FLAGS" parameterTypeRef="uint2" />
+      <Parameter name="CCSDS_SEQUENCE_COUNT" parameterTypeRef="uint14" />
+      <Parameter name="CCSDS_DATA_LENGTH" parameterTypeRef="uint16" />
+      <Parameter name="SIMULATION_TIME" parameterTypeRef="uint64_unit6" shortDescription="Simulation time since the scenario's start" />
+      <Parameter name="simpleNav_attOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once simpleNav_attOutMsg has been written" />
+      <Parameter name="simpleNav_attOutMsg__timeTag" parameterTypeRef="float64_unit8" shortDescription="Current vehicle time-tag associated with measurements" />
+      <Parameter name="simpleNav_attOutMsg__sigma_BN_0" parameterTypeRef="float64" shortDescription="Current spacecraft attitude (MRPs) of body relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__sigma_BN_1" parameterTypeRef="float64" shortDescription="Current spacecraft attitude (MRPs) of body relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__sigma_BN_2" parameterTypeRef="float64" shortDescription="Current spacecraft attitude (MRPs) of body relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__omega_BN_B_0" parameterTypeRef="float64_unit10" shortDescription="Current spacecraft angular velocity vector of body frame B relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__omega_BN_B_1" parameterTypeRef="float64_unit10" shortDescription="Current spacecraft angular velocity vector of body frame B relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__omega_BN_B_2" parameterTypeRef="float64_unit10" shortDescription="Current spacecraft angular velocity vector of body frame B relative to inertial" />
+      <Parameter name="simpleNav_attOutMsg__vehSunPntBdy_0" parameterTypeRef="float64" shortDescription="Current sun pointing vector in body frame" />
+      <Parameter name="simpleNav_attOutMsg__vehSunPntBdy_1" parameterTypeRef="float64" shortDescription="Current sun pointing vector in body frame" />
+      <Parameter name="simpleNav_attOutMsg__vehSunPntBdy_2" parameterTypeRef="float64" shortDescription="Current sun pointing vector in body frame" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once reactionWheels_rwSpeedOutMsg has been written" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_0" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_1" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_2" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_3" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_4" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_5" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_6" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_7" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_8" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_9" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_10" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_11" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_12" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_13" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_14" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_15" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_16" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_17" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_18" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_19" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_20" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_21" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_22" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_23" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_24" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_25" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_26" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_27" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_28" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_29" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_30" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_31" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_32" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_33" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_34" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelSpeeds_35" parameterTypeRef="float64" shortDescription="r/s The current angular velocities of the RW wheel" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_0" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_1" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_2" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_3" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_4" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_5" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_6" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_7" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_8" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_9" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_10" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_11" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_12" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_13" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_14" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_15" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_16" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_17" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_18" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_19" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_20" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_21" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_22" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_23" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_24" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_25" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_26" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_27" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_28" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_29" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_30" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_31" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_32" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_33" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_34" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="reactionWheels_rwSpeedOutMsg__wheelThetas_35" parameterTypeRef="float64" shortDescription="rad The current angle of the RW if jitter is enabled" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once rwMotorTorque_rwMotorTorqueOutMsg has been written" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_0" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_1" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_2" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_3" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_4" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_5" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_6" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_7" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_8" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_9" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_10" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_11" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_12" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_13" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_14" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_15" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_16" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_17" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_18" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_19" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_20" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_21" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_22" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_23" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_24" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_25" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_26" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_27" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_28" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_29" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_30" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_31" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_32" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_33" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_34" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_35" parameterTypeRef="float64_unit11" shortDescription="motor torque array" />
+      <Parameter name="inertial3D_attRefOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once inertial3D_attRefOutMsg has been written" />
+      <Parameter name="inertial3D_attRefOutMsg__sigma_RN_0" parameterTypeRef="float64" shortDescription="MRP Reference attitude of R relative to N" />
+      <Parameter name="inertial3D_attRefOutMsg__sigma_RN_1" parameterTypeRef="float64" shortDescription="MRP Reference attitude of R relative to N" />
+      <Parameter name="inertial3D_attRefOutMsg__sigma_RN_2" parameterTypeRef="float64" shortDescription="MRP Reference attitude of R relative to N" />
+      <Parameter name="inertial3D_attRefOutMsg__omega_RN_N_0" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in N frame components" />
+      <Parameter name="inertial3D_attRefOutMsg__omega_RN_N_1" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in N frame components" />
+      <Parameter name="inertial3D_attRefOutMsg__omega_RN_N_2" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in N frame components" />
+      <Parameter name="inertial3D_attRefOutMsg__domega_RN_N_0" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial acceleration of R relative to N in N frame components" />
+      <Parameter name="inertial3D_attRefOutMsg__domega_RN_N_1" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial acceleration of R relative to N in N frame components" />
+      <Parameter name="inertial3D_attRefOutMsg__domega_RN_N_2" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial acceleration of R relative to N in N frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once attTrackingError_attGuidOutMsg has been written" />
+      <Parameter name="attTrackingError_attGuidOutMsg__sigma_BR_0" parameterTypeRef="float64" shortDescription="Current attitude error estimate (MRPs) of B relative to R" />
+      <Parameter name="attTrackingError_attGuidOutMsg__sigma_BR_1" parameterTypeRef="float64" shortDescription="Current attitude error estimate (MRPs) of B relative to R" />
+      <Parameter name="attTrackingError_attGuidOutMsg__sigma_BR_2" parameterTypeRef="float64" shortDescription="Current attitude error estimate (MRPs) of B relative to R" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_BR_B_0" parameterTypeRef="float64_unit10" shortDescription="Current body error estimate of B relateive to R in B frame compoonents" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_BR_B_1" parameterTypeRef="float64_unit10" shortDescription="Current body error estimate of B relateive to R in B frame compoonents" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_BR_B_2" parameterTypeRef="float64_unit10" shortDescription="Current body error estimate of B relateive to R in B frame compoonents" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_RN_B_0" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in B frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_RN_B_1" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in B frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__omega_RN_B_2" parameterTypeRef="float64_unit10" shortDescription="Reference frame rate vector of the of R relative to N in B frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__domega_RN_B_0" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial body acceleration of R relative to N in B frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__domega_RN_B_1" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial body acceleration of R relative to N in B frame components" />
+      <Parameter name="attTrackingError_attGuidOutMsg__domega_RN_B_2" parameterTypeRef="float64_unit12" shortDescription="Reference frame inertial body acceleration of R relative to N in B frame components" />
+      <Parameter name="mrpFeedback_cmdTorqueOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once mrpFeedback_cmdTorqueOutMsg has been written" />
+      <Parameter name="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_0" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+      <Parameter name="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_1" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+      <Parameter name="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_2" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+      <Parameter name="mrpFeedback_intFeedbackTorqueOutMsg__written" parameterTypeRef="uint8" shortDescription="1 once mrpFeedback_intFeedbackTorqueOutMsg has been written" />
+      <Parameter name="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_0" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+      <Parameter name="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_1" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+      <Parameter name="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_2" parameterTypeRef="float64_unit11" shortDescription="Control torque requested" />
+    </ParameterSet>
+    <ContainerSet>
+      <SequenceContainer name="CCSDSPacket" abstract="true" shortDescription="CCSDS primary header, and the simulation time as the secondary header">
+        <EntryList>
+          <ParameterRefEntry parameterRef="CCSDS_VERSION" />
+          <ParameterRefEntry parameterRef="CCSDS_TYPE" />
+          <ParameterRefEntry parameterRef="CCSDS_SECONDARY_HEADER_FLAG" />
+          <ParameterRefEntry parameterRef="CCSDS_APID" />
+          <ParameterRefEntry parameterRef="CCSDS_SEQUENCE_FLAGS" />
+          <ParameterRefEntry parameterRef="CCSDS_SEQUENCE_COUNT" />
+          <ParameterRefEntry parameterRef="CCSDS_DATA_LENGTH" />
+          <ParameterRefEntry parameterRef="SIMULATION_TIME" />
+        </EntryList>
+      </SequenceContainer>
+      <SequenceContainer name="simpleNav_attOutMsg" shortDescription="inputs: NavAtt, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__written" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__timeTag" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__sigma_BN_0" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__sigma_BN_1" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__sigma_BN_2" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__omega_BN_B_0" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__omega_BN_B_1" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__omega_BN_B_2" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__vehSunPntBdy_0" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__vehSunPntBdy_1" />
+          <ParameterRefEntry parameterRef="simpleNav_attOutMsg__vehSunPntBdy_2" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="256" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="reactionWheels_rwSpeedOutMsg" shortDescription="inputs: RWSpeed, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__written" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_0" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_1" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_2" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_3" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_4" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_5" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_6" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_7" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_8" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_9" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_10" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_11" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_12" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_13" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_14" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_15" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_16" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_17" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_18" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_19" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_20" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_21" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_22" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_23" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_24" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_25" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_26" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_27" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_28" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_29" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_30" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_31" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_32" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_33" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_34" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelSpeeds_35" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_0" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_1" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_2" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_3" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_4" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_5" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_6" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_7" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_8" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_9" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_10" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_11" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_12" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_13" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_14" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_15" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_16" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_17" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_18" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_19" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_20" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_21" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_22" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_23" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_24" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_25" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_26" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_27" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_28" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_29" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_30" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_31" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_32" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_33" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_34" />
+          <ParameterRefEntry parameterRef="reactionWheels_rwSpeedOutMsg__wheelThetas_35" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="257" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="rwMotorTorque_rwMotorTorqueOutMsg" shortDescription="outputs: ArrayMotorTorque, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__written" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_0" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_1" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_2" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_3" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_4" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_5" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_6" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_7" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_8" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_9" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_10" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_11" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_12" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_13" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_14" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_15" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_16" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_17" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_18" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_19" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_20" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_21" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_22" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_23" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_24" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_25" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_26" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_27" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_28" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_29" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_30" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_31" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_32" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_33" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_34" />
+          <ParameterRefEntry parameterRef="rwMotorTorque_rwMotorTorqueOutMsg__motorTorque_35" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="258" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="inertial3D_attRefOutMsg" shortDescription="telemetry: AttRef, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__written" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__sigma_RN_0" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__sigma_RN_1" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__sigma_RN_2" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__omega_RN_N_0" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__omega_RN_N_1" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__omega_RN_N_2" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__domega_RN_N_0" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__domega_RN_N_1" />
+          <ParameterRefEntry parameterRef="inertial3D_attRefOutMsg__domega_RN_N_2" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="259" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="attTrackingError_attGuidOutMsg" shortDescription="telemetry: AttGuid, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__written" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__sigma_BR_0" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__sigma_BR_1" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__sigma_BR_2" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_BR_B_0" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_BR_B_1" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_BR_B_2" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_RN_B_0" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_RN_B_1" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__omega_RN_B_2" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__domega_RN_B_0" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__domega_RN_B_1" />
+          <ParameterRefEntry parameterRef="attTrackingError_attGuidOutMsg__domega_RN_B_2" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="260" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="mrpFeedback_cmdTorqueOutMsg" shortDescription="telemetry: CmdTorqueBody, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="mrpFeedback_cmdTorqueOutMsg__written" />
+          <ParameterRefEntry parameterRef="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_0" />
+          <ParameterRefEntry parameterRef="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_1" />
+          <ParameterRefEntry parameterRef="mrpFeedback_cmdTorqueOutMsg__torqueRequestBody_2" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="261" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="mrpFeedback_intFeedbackTorqueOutMsg" shortDescription="telemetry: CmdTorqueBody, every 0.1 s">
+        <EntryList>
+          <ParameterRefEntry parameterRef="mrpFeedback_intFeedbackTorqueOutMsg__written" />
+          <ParameterRefEntry parameterRef="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_0" />
+          <ParameterRefEntry parameterRef="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_1" />
+          <ParameterRefEntry parameterRef="mrpFeedback_intFeedbackTorqueOutMsg__torqueRequestBody_2" />
+        </EntryList>
+        <BaseContainer containerRef="CCSDSPacket">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="262" />
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+    </ContainerSet>
+  </TelemetryMetaData>
+</SpaceSystem>

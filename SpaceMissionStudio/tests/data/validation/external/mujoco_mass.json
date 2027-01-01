@@ -1,0 +1,22 @@
+{
+ "reference": "mujoco_mass",
+ "program": "MuJoCo 4.2.0",
+ "made_with": "compliance/validation/external/shape_refs.py",
+ "made_on": "2027-01-01",
+ "note": "mass, center of mass, and inertia about it in the body's axes",
+ "inputs": {
+  "bus": ["box", false, 40.0, {"x": 0.6, "y": 0.5, "z": 0.8}, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+  "tank": ["sphere", true, 4.0, {"diameter": 0.4}, [0.1, -0.05, 0.7], [0.0, 0.0, 0.0]],
+  "ball": ["sphere", false, 2.0, {"diameter": 0.15}, [0.5, 0.3, 0.2], [0.0, 0.0, 0.0]],
+  "drum": ["cylinder", false, 6.0, {"diameter": 0.3, "height": 0.5}, [-0.6, 0.1, 0.1], [20.0, 70.0, -30.0]],
+  "tube": ["cylinder", true, 3.0, {"diameter": 0.1, "height": 0.9}, [0.0, 0.7, 0.1], [80.0, 10.0, 40.0]],
+  "cone": ["cone", false, 1.5, {"base_diameter": 0.4, "height": 0.3}, [0.2, -0.6, 0.0], [90.0, 0.0, 15.0]],
+  "mast": ["prism", false, 2.5, {"width_across_flats": 0.12, "height": 0.7}, [0.0, 0.0, -0.9], [5.0, -12.0, 33.0]],
+  "wing": ["panel", false, 5.0, {"width": 0.5, "length": 1.6, "thickness": 0.02}, [0.0, 1.9, 0.0], [0.0, 25.0, 3.0]]
+ },
+ "results": {
+  "mass_kg": 64.0,
+  "center_m": [-0.0301424553708, 0.184510416559, 0.02890625],
+  "inertia_kg_m2": [[26.647200055, 0.0610582480326, -0.16583427579], [0.0610582480326, 10.6801776708, 0.160799034474], [-0.16583427579, 0.160799034474, 24.3903858859]]
+ }
+}

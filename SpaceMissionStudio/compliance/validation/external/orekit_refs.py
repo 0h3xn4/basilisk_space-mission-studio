@@ -650,7 +650,49 @@ def windows() -> None:
           "start and end [s] of each window")
 
 
-JOBS = {"windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def files() -> None:
+    """FIL-01: read the app's OPM, OMM, OEM and AEM, and write each again the way Orekit does, for the app to read."""
+    from java.lang import StringBuilder
+    from org.orekit.data import DataSource
+    from org.orekit.files.ccsds.ndm import ParserBuilder, WriterBuilder
+    from org.orekit.files.ccsds.utils.generation import KvnGenerator
+    from org.orekit.utils import TruncatedCcsdsFormatter  # no more digits than the standard allows
+
+    folder, results = reference_file.DATA / "files", {}
+    parsers, writers = ParserBuilder().withMu(GM_EARTH), WriterBuilder()
+
+    def read(name: str, kind: str):
+        message = getattr(parsers, f"build{kind}Parser")().parseMessage(DataSource(File(str(folder / name))))
+        text = StringBuilder()
+        getattr(writers, f"build{kind}Writer")().writeMessage(KvnGenerator(text, 25, name, 86400.0, 0, TruncatedCcsdsFormatter()), message)
+        (folder / f"orekit-{name}").write_text(str(text.toString()), encoding="utf-8")
+        return message
+
+    utc = TimeScalesFactory.getUTC()
+
+    def path(points) -> list:
+        return [[str(p.getDate().toString(utc)), *numbers(p.getPosition()), *numbers(p.getVelocity())] for p in points]
+
+    opm = read("state.opm", "Opm")
+    drag, sun = opm.getData().getSpacecraftParametersBlock(), opm.getMetadata()
+    results["opm"] = {"state": path([opm.getPVCoordinates()])[0], "mass_kg": drag.getMass(),
+                      "drag": [drag.getDragArea(), drag.getDragCoeff()],
+                      "srp": [drag.getSolarRadArea(), drag.getSolarRadCoeff()],
+                      "name": str(sun.getObjectName()), "id": str(sun.getObjectID()), "frame": str(sun.getFrame().getName())}
+    line = read("elements.omm", "Omm").generateTLE()
+    results["omm"] = [str(line.getLine1()), str(line.getLine2())]
+    results["oem"] = path(read("path.oem", "Oem").getSatellites().values().iterator().next().getSegments().get(0).getCoordinates())
+    rows = []
+    for state in read("attitude.aem", "Aem").getSatellites().values().iterator().next().getSegments().get(0).getAngularCoordinates():
+        turn = state.getRotation()  # of vectors' components, from the reference frame to the body
+        rows.append([str(state.getDate().toString(utc)),
+                     *[x for axis in (Vector3D.PLUS_I, Vector3D.PLUS_J, Vector3D.PLUS_K) for x in numbers(turn.applyTo(axis))]])
+    results["aem"] = rows
+    write("orekit_files", cases.FILES, results,
+          "what Orekit read: times, positions [m], velocities [m/s]; for the attitude, the columns of [BN]")
+
+
+JOBS = {"files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

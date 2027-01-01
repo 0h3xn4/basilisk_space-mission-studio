@@ -1,0 +1,31 @@
+{
+ "reference": "sgp4_omm",
+ "program": "python-sgp4 2.27",
+ "made_with": "compliance/validation/external/reader_refs.py",
+ "made_on": "2027-01-01",
+ "note": "the fields of an OMM [the units of the standard]",
+ "inputs": ["1 99001U 26001A   26060.50000000  .00002182  00000-0  40000-4 0  9998", "2 99001  97.6000  70.1000 0012000 120.3000 239.9000 15.05000000    15"],
+ "results": {
+  "OBJECT_NAME": "SAT-1",
+  "OBJECT_ID": "2026-001A",
+  "CENTER_NAME": "EARTH",
+  "REF_FRAME": "TEME",
+  "TIME_SYSTEM": "UTC",
+  "MEAN_ELEMENT_THEORY": "SGP4",
+  "EPOCH": "2026-03-01T12:00:00.000000",
+  "MEAN_MOTION": 15.05,
+  "ECCENTRICITY": 0.0012,
+  "INCLINATION": 97.6,
+  "RA_OF_ASC_NODE": 70.1,
+  "ARG_OF_PERICENTER": 120.3,
+  "MEAN_ANOMALY": 239.9,
+  "EPHEMERIS_TYPE": 0.0,
+  "CLASSIFICATION_TYPE": "U",
+  "NORAD_CAT_ID": 99001.0,
+  "ELEMENT_SET_NO": 999.0,
+  "REV_AT_EPOCH": 1.0,
+  "BSTAR": 4e-05,
+  "MEAN_MOTION_DOT": 2.182e-05,
+  "MEAN_MOTION_DDOT": 0.0
+ }
+}
