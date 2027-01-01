@@ -394,6 +394,15 @@ def test_a_port_in_use_is_said_before_the_run(port):
         fly(scenario("49", 5), session)
 
 
+@pytest.mark.skipif(sys.platform != "linux" or os.geteuid() == 0, reason="needs Linux and a user who is no administrator")
+def test_a_port_that_the_system_refuses_is_not_called_used():
+    """Linux keeps the ports below 1024 for an administrator (end-to-end test 2027-01, E2E-30)."""
+    if int(Path("/proc/sys/net/ipv4/ip_unprivileged_port_start").read_text(encoding="ascii")) <= 1:
+        pytest.skip("this system gives every port to every user")
+    with pytest.raises(GroundLinkError, match="the system refuses the TCP port 1:"), GroundLinkSession(LinkSettings(1)) as session:
+        fly(scenario("07", 5), session)
+
+
 def test_the_port_answers_on_this_computer_only(port):
     """TLM-2: the address is no input. Another address of this computer refuses."""
     host = _HOST

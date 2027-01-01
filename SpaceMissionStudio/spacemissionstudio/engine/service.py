@@ -336,7 +336,18 @@ def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
 _PROPELLANT_BLOCKS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "constant_thrust")
 
 
-def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N, v_N) -> None:
+def _run_center_of_mass_m(scenario, sc_config) -> list[float]:
+    """The hub's center of mass from the body's origin [m] in the run. An
+    orbit-only run has no attitude, so its spacecraft is a point: the
+    origin is the center of mass. With the offset, drag, sunlight and each
+    burn push beside the center of mass, and nothing stops the turn that
+    they start (decision E2E-D9)."""
+    if scenario.simulation_mode == "orbit_only":
+        return [0.0, 0.0, 0.0]
+    return [float(v) for v in sc_config.center_of_mass_b_m]
+
+
+def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, center_m: list[float], r_N, v_N) -> None:
     """Record in the build journal the hub attributes that the build set on
     ``sc_object``, the ``index``-th spacecraft (engine.build_journal).
     Vectors are flat lists; the build sets them as columns."""
@@ -353,8 +364,11 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     mass_note = f" (dry mass {mass_note})" if mass_note else ""
     build_journal.record(sc_object, "hub.mHub", mass_kg, field_kind, ", ".join(mass_fields) + mass_note, unit="kg")
     build_journal.record(sc_object, "hub.IHubPntBc_B", inertia, field_kind, f"{at}.inertia_kg_m2", unit="kg*m^2")
-    build_journal.record(sc_object, "hub.r_BcB_B", [float(v) for v in sc_config.center_of_mass_b_m], field_kind,
-                         f"{at}.center_of_mass_b_m", unit="m")
+    if center_m == [float(v) for v in sc_config.center_of_mass_b_m]:
+        build_journal.record(sc_object, "hub.r_BcB_B", center_m, field_kind, f"{at}.center_of_mass_b_m", unit="m")
+    else:
+        build_journal.record(sc_object, "hub.r_BcB_B", center_m, build_journal.ENGINE_DEFAULT,
+                             "an orbit-only run has no attitude: the body's origin is the center of mass", unit="m")
     build_journal.record(sc_object, "hub.sigma_BNInit", list(sc_config.sigma_bn_init), field_kind,
                          f"{at}.sigma_bn_init")
     build_journal.record(sc_object, "hub.omega_BN_BInit", list(sc_config.omega_bn_b_init_rad_s), field_kind,
@@ -2365,8 +2379,9 @@ class SimulationService:
         sc_object.hub.IHubPntBc_B = hub_inertia
         # The center of mass from B (a 3D model's, or typed in); facet,
         # thruster and sensor positions are from B, so their torques act
-        # about this point.
-        sc_object.hub.r_BcB_B = [[float(v)] for v in sc_config.center_of_mass_b_m]
+        # about this point. Not in an orbit-only run.
+        center_m = _run_center_of_mass_m(scenario, sc_config)
+        sc_object.hub.r_BcB_B = [[v] for v in center_m]
         sc_object.hub.sigma_BNInit = [[v] for v in sc_config.sigma_bn_init]
         sc_object.hub.omega_BN_BInit = [[v] for v in sc_config.omega_bn_b_init_rad_s]
 
@@ -2379,7 +2394,7 @@ class SimulationService:
         sc_object.hub.r_CN_NInit = r_N
         sc_object.hub.v_CN_NInit = v_N
         if build_journal.enabled():
-            _journal_hub(sc_object, sc_index, sc_config, hub_mass_kg, hub_inertia, r_N, v_N)
+            _journal_hub(sc_object, sc_index, sc_config, hub_mass_kg, hub_inertia, center_m, r_N, v_N)
 
         sc_object.setIntegrator(_integrator(integrator_cls, sc_object, scenario))
         grav_factory.addBodiesTo(sc_object)

@@ -2228,6 +2228,8 @@ class SpacecraftConfig:
     # hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations,
     # thruster and sensor positions stay measured from B, so an offset
     # here gives drag, SRP and thrust their torque about the center of mass.
+    # An orbit-only run has no attitude and does not use it: B is the center
+    # of mass there.
     center_of_mass_b_m: list = field(default_factory=lambda: [0.0, 0.0, 0.0])
     sigma_bn_init: list = field(default_factory=lambda: [0.0, 0.0, 0.0])
     omega_bn_b_init_rad_s: list = field(default_factory=lambda: [0.0, 0.0, 0.0])

@@ -460,7 +460,8 @@ def _environment_section(scenario) -> ExplanationSection | None:
     for sc in scenario.spacecraft:
         offset = math.sqrt(sum(float(v) ** 2 for v in sc.center_of_mass_b_m))
         if offset > 0.0:
-            notes.append(f"{sc.name}: center of mass {100.0 * offset:.1f} cm from B")
+            without = " (not used in an orbit-only run)" if scenario.simulation_mode == "orbit_only" else ""
+            notes.append(f"{sc.name}: center of mass {100.0 * offset:.1f} cm from B{without}")
     if getattr(scenario.gravity, "central_body", "") == "earth":
         notes += _earth_frame_notes(scenario)
     if not badges:

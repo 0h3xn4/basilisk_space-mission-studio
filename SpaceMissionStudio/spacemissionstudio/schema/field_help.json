@@ -1214,7 +1214,7 @@
   "actuators": "list[ActuatorConfig]",
   "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 13, decision AT-1). Written only when set.",
   "budgets": "equipment list, system modes, power budget (schema/budgets.py, SRS-F-31)",
-  "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass.",
+  "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass. An orbit-only run has no attitude and does not use it: B is the center of mass there.",
   "cfs": "Its message IDs, intervals and time on the Software Bus of NASA cFS (schema.cfs.CfsConfig, schema 47). Written only when set.",
   "control_design": "The bandwidth and damping that K and P above were worked out from (ControlDesignConfig; schema 15, decision GD-1). Written only when set.",
   "control_params": "{\"K\": ..., \"P\": ...} MRP feedback control gains; see engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.",

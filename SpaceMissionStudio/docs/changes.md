@@ -17,6 +17,23 @@ case; and how it was checked.
 
 Newest first.
 
+## 2027-01-01: an orbit-only run does not use the centre of mass (decision E2E-D9)
+
+**No template changes.** Only an orbit-only scenario whose spacecraft has
+its centre of mass beside the body's origin gives other numbers.
+
+| What changes | Before | Now |
+|---|---|---|
+| Template 50 with station keeping, 150 days, the centre of mass 0.24 m off | The run stopped after 12 days | The same orbit as with the centre of mass at the origin |
+| Template 03 with the same offset | 10.8 m from the orbit with the centre of mass at the origin | 0 m |
+| Template 01 with the same offset | 0.24 m: the position was that of the body's origin | 0 m: the position is that of the centre of mass |
+
+- **Why:** the run has no attitude. The drag, the sunlight and the burns
+  act at the body's origin, so the offset turned the spacecraft faster and
+  faster.
+- **Checked:** `tests/test_center_of_mass.py` compares whole runs, bit by
+  bit.
+
 ## 2027-01-01: Basilisk 2.13.0 turns the planet and finds the geodetic altitude itself (decisions B213-12 to B213-14)
 
 **Every example changes, nearly all by far less than its own accuracy.**

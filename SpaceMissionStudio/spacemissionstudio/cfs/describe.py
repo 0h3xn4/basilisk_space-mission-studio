@@ -118,7 +118,7 @@ def _sending(link):
     from .session import CfsLink, open_bus
 
     link = link or CfsLink()
-    if not control.port_is_used(link.command_port):
+    if control.port_state(link.command_port) == "free":
         raise CfsError(f"cFS does not answer at {control.ADDRESS}, port {link.command_port}. Start core-cpu1, then try again.")
     bus = open_bus(replace(link, copy_port=None), listen=False)
     try:

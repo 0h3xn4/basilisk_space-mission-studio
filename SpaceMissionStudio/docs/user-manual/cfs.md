@@ -345,6 +345,7 @@ From the command line, type
 | "cFS does not answer" | Start `core-cpu1` first. Compare the ports with those of CI_LAB and TO_LAB in your mission |
 | The connection is slow | The schedule table does not have the change of step 2, or cFS was not built after it |
 | The port is in use | Another program has the port of TO_LAB, for example a second run or a ground tool. Close it |
+| The system refuses the port | No program has to be there. Windows keeps some ports for itself: `netsh int ipv4 show excludedportrange protocol=udp` lists them. Give cFS and the app another port |
 | "No answer" during a run | cFS stopped, or it is busy. The run goes on without it. Start cFS again before the next run |
 | The time of cFS is 10 ms or more from that of the run | The computer had too much to do, and cFS lost a tick of its clock. Close other programs |
 | "cFS cannot load the stored commands of the plan" | Its build does not have the tables of the plan. Copy them and build it again |
