@@ -158,7 +158,44 @@ def density() -> None:
                          "total density [kg/m^3]")
 
 
-JOBS = {"magnetic": magnetic, "shells": shells, "belts": belts, "dose": dose, "density": density}
+def asteroid() -> None:
+    """ORB-35: an orbit of Eros. The attraction of the shape (the app's file, of the NEAR mission) is polyhedral-gravity's,
+    the turn of Eros is SPICE's (pck00010.tpc), the integrator is SciPy's DOP853."""
+    import polyhedral_gravity
+    import spiceypy
+    from scipy.integrate import solve_ivp
+
+    support = Path.home() / ".cache" / "bsk_support_data" / "supportData"
+    case, points, faces = cases.EROS, [], []
+    for line in (support / "LocalGravData" / "eros007790.tab").read_text(encoding="ascii").splitlines():
+        kind, *numbers = line.split()
+        (points if kind == "v" else faces).append([float(x) * 1e3 if kind == "v" else int(x) for x in numbers])
+    points, faces = np.array(points), np.array(faces)
+    a, b, c = (points[faces[:, k]] for k in range(3))
+    volume = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0
+    shape = polyhedral_gravity.Polyhedron((points, faces), case["gm_m3_s2"] / 6.67430e-11 / volume,
+                                          integrity_check=polyhedral_gravity.PolyhedronIntegrity.DISABLE)
+    field = polyhedral_gravity.GravityEvaluable(shape)
+    for name in ("naif0012.tls", "pck00010.tpc"):
+        spiceypy.furnsh(str(support / "EphemerisData" / name))
+    start = spiceypy.utc2et(case["epoch_utc"])
+
+    def rate(t: float, state: np.ndarray) -> np.ndarray:
+        turn = np.array(spiceypy.pxform("J2000", "IAU_EROS", start + t))
+        pull = np.array(field(turn @ state[:3], False)[1])
+        return np.concatenate([state[3:], turn.T @ pull * sign])
+
+    sign = 1.0
+    if rate(0.0, np.array([5e4, 0.0, 0.0, 0.0, 0.0, 0.0]))[3] > 0:  # the sign of the potential differs between fields
+        sign = -1.0
+    first = np.concatenate([np.array(case["r_km"]), np.array(case["v_km_s"])]) * 1e3
+    path = solve_ivp(rate, (0.0, case["seconds"]), first, method="DOP853", rtol=1e-10, atol=1e-6,
+                     t_eval=np.arange(0.0, case["seconds"] + 1.0, case["step_s"]))
+    reference_file.write("polyhedral_eros", program("polyhedral-gravity") + " with " + program("spiceypy"), MADE_WITH, case,
+                         path.y[:3].T, "positions in J2000 [m], a step apart")
+
+
+JOBS = {"asteroid": asteroid, "magnetic": magnetic, "shells": shells, "belts": belts, "dose": dose, "density": density}
 
 
 def main() -> None:

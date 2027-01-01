@@ -1,0 +1,19 @@
+{
+ "reference": "orekit_lyapunovs",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "as in orekit_halos.json",
+ "inputs": {
+  "sun_earth L1": [0.001],
+  "sun_earth L2": [0.001],
+  "earth_moon L1": [0.02],
+  "earth_moon L2": [0.02]
+ },
+ "results": {
+  "sun_earth L1 0.001": {"mu": 3.04042340993e-06, "period": 3.0139966834, "state": [0.989676111736, 0.0, 0.0, 0.0, 0.00214906887376, 0.0]},
+  "sun_earth L2 0.001": {"mu": 3.04042340993e-06, "period": 3.05657992142, "state": [1.00976146208, 0.0, 0.0, 0.0, 0.00200625452112, 0.0]},
+  "earth_moon L1 0.02": {"mu": 0.0121505841149, "period": 2.69876617778, "state": [0.831338692661, 0.0, 0.0, 0.0, 0.048743585686, 0.0]},
+  "earth_moon L2 0.02": {"mu": 0.0121505841149, "period": 3.37509316654, "state": [1.14881562472, 0.0, 0.0, 0.0, 0.0364079719872, 0.0]}
+ }
+}

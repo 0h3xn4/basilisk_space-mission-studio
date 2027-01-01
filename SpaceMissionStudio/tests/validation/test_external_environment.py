@@ -23,7 +23,7 @@ from datetime import datetime
 
 import numpy as np
 import pytest
-from external_cases import BELT_ENERGIES, BELT_POINTS, DENSITY_POINTS, DOSE, MAGNETOMETER
+from external_cases import BELT_ENERGIES, BELT_POINTS, DENSITY_POINTS, DOSE, FALLS, MAGNETOMETER, STANDARD_KM
 from external_check import agrees, at, cartesian, fly, reference, scenario, series, worst
 
 pytestmark = [pytest.mark.requires_basilisk, pytest.mark.requirement("E-ST-40C 5.6.3.1", "E-ST-40C 5.6.4.1")]
@@ -130,3 +130,35 @@ def test_the_magnetometer_agrees_with_orekit(real_earth_orientation):
     theirs = np.array(reference("orekit_magnetometer")["results"]["field_nt"])[1:]
     agrees("ENV-06", "magnetic field along an orbit", worst(at(times, field, theirs[:, 0]) * 1e9, theirs[:, 1:]), 50.0,
            "nT")
+
+
+#: The table's heights are geopotential, and the app takes them as geometric.
+VAL_10 = pytest.mark.xfail(strict=True, reason="known fault VAL-10: the heights of the US Standard Atmosphere 1976")
+
+
+@VAL_10
+def test_the_standard_atmosphere_agrees_with_tudat():
+    """ENV-07: the table of the US Standard Atmosphere 1976."""
+    from spacemissionstudio.engine.lifetime import TabularDensity
+
+    air = TabularDensity("us_standard_1976")
+    ours = air(0.0, np.array([[6378137.0 + height * 1e3, 0.0, 0.0] for height in STANDARD_KM]))
+    agrees("ENV-07", "density of the US Standard Atmosphere 1976, 0 to 800 km (relative)",
+           np.abs(ours / np.array(reference("tudat_us76")["results"]) - 1.0).max(), 0.01, "-")
+
+
+@VAL_10
+def test_a_part_that_falls_heats_and_lands_as_in_tudat():
+    """REE-01: the descent of the re-entry estimate, with a part that does not melt."""
+    from spacemissionstudio.analyses import reentry
+
+    never = {"melting_temperature_k": 1e6, "heat_of_fusion_j_kg": 1e6, "specific_heat_j_kg_k": 900.0}
+    speeds, heats = [], []
+    for name, (mass, surface) in FALLS.items():
+        theirs = reference("tudat_falls")["results"][name]
+        _, left, speed, heat = reentry.descent(mass, surface, never, 0.0, 78e3, reentry._Atmosphere())
+        assert left == mass
+        speeds.append(speed / theirs["impact_m_s"] - 1.0)
+        heats.append(heat / theirs["heat_j"] - 1.0)
+    agrees("REE-01 re-entry descent", "speed at the ground (relative)", np.abs(speeds).max(), 0.001, "-")
+    agrees("REE-01 re-entry descent", "heat that a part absorbs (relative)", np.abs(heats).max(), 0.005, "-")

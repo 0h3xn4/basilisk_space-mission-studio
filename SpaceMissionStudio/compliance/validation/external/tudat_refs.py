@@ -89,7 +89,63 @@ def lambert() -> None:
                           for k, both in results.items()}, "departure and arrival velocity [m/s]")
 
 
-JOBS = {"gradient": gradient, "lambert": lambert}
+def standard() -> None:
+    """ENV-07: the US Standard Atmosphere 1976 as Tudat computes it."""
+    from tudatpy.dynamics.environment_setup import atmosphere
+
+    bodies = environment_setup.BodyListSettings("SSB", "J2000")
+    bodies.add_empty_settings("Earth")
+    bodies.get("Earth").atmosphere_settings = atmosphere.us76()
+    air = environment_setup.create_system_of_bodies(bodies).get("Earth").atmosphere_model
+    reference_file.write("tudat_us76", PROGRAM, MADE_WITH, cases.STANDARD_KM,
+                         [float(air.get_density(height * 1e3, 0.0, 0.0, 0.0)) for height in cases.STANDARD_KM],
+                         "density [kg/m3]")
+
+
+def falls() -> None:
+    """REE-01: a part that falls from a circular orbit at 78 km through the US Standard Atmosphere 1976, its drag
+    coefficient 1 on a quarter of its surface; the heat is the formula of Sutton and Graves along Tudat's path."""
+    radius, results = 6378136.6, {}
+    for name, (mass, surface) in cases.FALLS.items():
+        listed = environment_setup.BodyListSettings("SSB", "J2000")
+        listed.add_empty_settings("Earth")
+        earth = listed.get("Earth")
+        earth.atmosphere_settings = environment_setup.atmosphere.us76()
+        earth.shape_settings = environment_setup.shape.spherical(radius)
+        earth.gravity_field_settings = environment_setup.gravity_field.central(GM_EARTH)
+        earth.ephemeris_settings = environment_setup.ephemeris.constant(np.zeros(6), "SSB", "J2000")
+        earth.rotation_model_settings = environment_setup.rotation_model.simple("J2000", "fixed", np.eye(3), 0.0, 0.0)
+        listed.add_empty_settings("Part")
+        listed.get("Part").constant_mass = mass
+        listed.get("Part").aerodynamic_coefficient_settings = environment_setup.aerodynamic_coefficients.constant(
+            surface / 4.0, [1.0, 0.0, 0.0])
+        bodies = environment_setup.create_system_of_bodies(listed)
+        pulls = propagation_setup.create_acceleration_models(bodies, {"Part": {"Earth": [
+            propagation_setup.acceleration.point_mass_gravity(), propagation_setup.acceleration.aerodynamic()]}},
+            ["Part"], ["Earth"])
+        saved = propagation_setup.dependent_variable
+        height = radius + 78e3
+        path = simulator.create_dynamics_simulator(bodies, propagation_setup.propagator.translational(
+            ["Earth"], pulls, ["Part"], np.array([height, 0.0, 0.0, 0.0, np.sqrt(GM_EARTH / height), 0.0]), 0.0,
+            propagation_setup.integrator.runge_kutta_fixed_step(0.05, propagation_setup.integrator.CoefficientSets.rk_4),
+            propagation_setup.propagator.hybrid_termination([
+                propagation_setup.propagator.dependent_variable_termination(saved.altitude("Part", "Earth"), 0.0, True),
+                propagation_setup.propagator.time_termination(5000.0)], True),
+            output_variables=[saved.altitude("Part", "Earth"), saved.airspeed("Part", "Earth"),
+                              saved.density("Part", "Earth")]))
+        history = path.dependent_variable_history
+        times = np.array(sorted(history))
+        rows = np.array([history[t] for t in times])
+        nose = np.sqrt(surface / 4.0 / np.pi)
+        heat = 0.1113 / (2.0 * np.sqrt(101325.0)) * np.sqrt(rows[:, 2] / nose) * rows[:, 1] ** 3 * surface / 4.0
+        half = int(np.argmax(rows[:, 1] < rows[0, 1] / 2.0))
+        results[name] = {"seconds": float(times[-1]), "impact_m_s": float(rows[-1, 1]), "half_speed_m": float(rows[half, 0]),
+                         "heat_j": float(np.trapezoid(heat, times))}
+    reference_file.write("tudat_falls", PROGRAM, MADE_WITH, cases.FALLS, results, "time to the ground [s], speed there, "
+                         "height at which half of the speed is left, heat that the part absorbs [J]")
+
+
+JOBS = {"falls": falls, "standard": standard, "gradient": gradient, "lambert": lambert}
 
 
 def main() -> None:

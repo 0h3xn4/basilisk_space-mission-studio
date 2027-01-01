@@ -692,6 +692,36 @@ def files() -> None:
           "what Orekit read: times, positions [m], velocities [m/s]; for the attitude, the columns of [BN]")
 
 
+def kepler() -> None:
+    """ORB-34: a Keplerian orbit."""
+    case = cases.KEPLER
+    path, start = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])), date(case["epoch_utc"])
+    rows = [numbers(path.propagate(start.shiftedBy(k * case["step_s"])).getPVCoordinates().getPosition())
+            for k in range(round(case["seconds"] / case["step_s"]) + 1)]
+    write("orekit_kepler", case, rows, "positions [m], a step apart")
+
+
+def lyapunovs() -> None:
+    """ORB-22: planar periodic orbits; Orekit corrects the solution of the linear equations."""
+    from org.orekit.bodies import CR3BPFactory
+    from org.orekit.orbits import (CR3BPDifferentialCorrection, LibrationOrbitType, LyapunovOrbit, RichardsonExpansion)
+    from org.orekit.utils import LagrangianPoints
+
+    systems = {"sun_earth": CR3BPFactory.getSunEarthCR3BP(date("2026-03-01T00:00:00"), TimeScalesFactory.getUTC()),
+               "earth_moon": CR3BPFactory.getEarthMoonCR3BP()}
+    results = {}
+    for where, sizes in cases.LYAPUNOVS.items():
+        name, point = where.split()
+        for size in sizes:
+            system = systems[name]
+            guess = LyapunovOrbit(RichardsonExpansion(system, LagrangianPoints.valueOf(point)), size * system.getDdim())
+            correction = CR3BPDifferentialCorrection(guess.getInitialPV(), system, guess.getOrbitalPeriod())
+            pv = correction.compute(LibrationOrbitType.LYAPUNOV)
+            results[f"{where} {size:g}"] = {"mu": system.getMassRatio(), "period": correction.getOrbitalPeriod(),
+                                            "state": numbers(pv.getPosition()) + numbers(pv.getVelocity())}
+    write("orekit_lyapunovs", cases.LYAPUNOVS, results, "as in orekit_halos.json")
+
+
 def zonals(degree: int):
     """EGM96's terms of order zero (GMAT's file EGM96.cof, put beside Orekit's data)."""
     from jpype import JArray, JDouble
@@ -877,7 +907,7 @@ def refound() -> None:
     write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
 
 
-JOBS = {"design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+JOBS = {"kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 
