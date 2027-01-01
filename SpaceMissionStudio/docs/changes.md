@@ -27,7 +27,7 @@ Basilisk 2.13.0 has both right. No file format changes.
 |---|---|---|---|
 | Position, in the first 6 hours | at most 0.16 m (04), 0.10 m (39), 0.05 m (22, 38, 49), 0.04 m (42), 0.03 m (05, 18, 24, 25, 29, 37, 40), 0.02 m (45). Less than 1 cm in all others | Basilisk turns the planet at each stage of a step. The app gave it the orientation for the middle of the step | All |
 | Position, over a whole run | 7 mm after 3 days (02), 2.1 m after 14 days (18), 12 m after 110 days (45), 2.5 km of 967,600 km after 120 days (50) | The same. The small difference of each step adds up | 02, 18, 45, 50 |
-| Cases of a Monte Carlo batch | Some dispersed values are other random numbers for the same seed, with the same statistics. Template 09 draws a dry mass of 463.8 kg instead of 452.7 kg for its first case. In template 44 the spread of two cases is 1.03 m instead of 0.78 m | Basilisk draws the seeds of all modules first, and then some dispersions from the same stream. A run now has fewer modules, so later draws move | 09, 25, 37, 44 |
+| Cases of a Monte Carlo batch | Some dispersed values are other random numbers for the same seed, with the same statistics. Template 09 draws a dry mass of 463.8 kg instead of 452.7 kg for its first case. In template 37, 2 of 30 cases lose more than 19 m of semi-major axis, instead of 1. In template 44 the spread of two cases is 1.03 m instead of 0.78 m | Basilisk draws the seeds of all modules first, and then some dispersions from the same stream. A run now has fewer modules, so later draws move | 09, 25, 37, 44 |
 | Wheel speeds, torques, pointing | at most 0.0064 rad/s in a wheel speed (35, 36); pointing by less than 0.0001° | Follows from the orbit | With attitude control |
 | Estimated position error of a navigation filter | 0.5 mm (31) | The same | 30, 31 |
 | An angle of the orbit at a full turn | 0° instead of 360°, which is the same direction | Rounding | 16 |
@@ -35,7 +35,7 @@ Basilisk 2.13.0 has both right. No file format changes.
 
 **Long time steps are more exact.** The app's correction was exact for the
 middle of a step only. The table gives the distance from Kepler's solution
-after one day in a 400 km orbit, with the default integrator rkf78.
+after one day in an orbit of 7000 km radius, with the default integrator rkf78.
 
 | Time step | Before | Now |
 |---|---|---|
@@ -59,7 +59,8 @@ after one day in a 400 km orbit, with the default integrator rkf78.
   limits (V-01, V-02, V-04 to V-06). The day with the 20 x 20 gravity field
   is 0.136 m from GMAT (0.126 m before), or 0.162 m at the same UTC
   (0.176 m before). The day with drag is 780 m from GMAT, as before.
-- The golden files of all templates are written again.
+- The golden files of all templates are written again. The texts of templates
+  37 and 44 give the numbers of their new cases.
 - Source of both corrections: Basilisk 2.13.0 (AVS Laboratory, University of
   Colorado Boulder, and the Basilisk contributors; ISC licence).
 

@@ -12,3 +12,5 @@
 | `cpp/tests/test_native_step_modules.py` | The C++ and the Python version of the mid-step orientation and the stand-in position agree | Those of the module for the axes of a gravity field agree | B213-12, B213-13 |
 | `cpp/tests/test_native_modules.py` | Places for the Jacchia-Roberts model on a sphere; 142 densities above 0 | Places at geodetic heights; every density below 2000 km is above 0 | The model calculates the geodetic altitude itself. Near 2500 km its density can round to 0 |
 | `test_golden_outputs.py` | – | The golden files are written again | `docs/changes.md`, 2027-01-01 |
+| `test_template_claims.py`, template 37 | 1 of 30 cases loses more than 19 m, with a bound of 0.12 | 2 of 30 cases, with a bound of 0.17, as the text of the template says now | The same seed draws other drag coefficients and masses, because a run has fewer modules |
+| `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_cfs_run.py` | Without the C++ modules, a step had more than 100 calls of Python | More than 50 | Two Python modules are gone, so a step has 57 calls. The check only shows that the count works |

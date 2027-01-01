@@ -640,7 +640,7 @@ def test_the_link_runs_no_python_in_a_step(pace):
         flown.sim_settings.duration_days = 10.0 / 86400.0  # [day]
     without = python_in_the_steps(lambda: fly(flown), 100)
     if step_modules.extension() is None:  # else there is no Python to count
-        assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
+        assert sum(without.values()) > 50 * 200  # the count sees Basilisk's thread
     with StandIn() as bus:
         linked = python_in_the_steps(lambda: fly_with(flown, bus, None if pace else NAVIGATION, pace=pace), 100,
                                      leave_out=("cfs_stand_in", "threading"))

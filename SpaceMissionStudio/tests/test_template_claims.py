@@ -849,10 +849,10 @@ def test_37_the_batch_meets_its_altitude_requirement_and_the_drag_coefficient_dr
     """Template 37 (Monte Carlo plan B9, decision MC-34): its 30 runs as
     shipped (seed 37, one process; 53 s measured here). R-ALT-01 is met:
     no run below 389 km, the bound 1 - 0.1^(1/30) = 0.074 under the allowed
-    0.1. R-DECAY-01 has no allowed probability: 1 of 30 runs loses more than
-    19 m, estimate 0.033, bound about 0.12. The drag coefficient drives the
+    0.1. R-DECAY-01 has no allowed probability: 2 of 30 runs lose more than
+    19 m, estimate 0.067, bound about 0.17. The drag coefficient drives the
     semi-major axis change (rank correlation about -0.9), the dry mass much
-    less (about +0.3). The batch seed gives the draws the golden file
+    less (about +0.2). The batch seed gives the draws the golden file
     recorded for its first two runs. The report says the same."""
     import json
 
@@ -869,8 +869,8 @@ def test_37_the_batch_meets_its_altitude_requirement_and_the_drag_coefficient_dr
     assert (altitude.name, altitude.evaluated, altitude.not_met, altitude.verdict) == ("R-ALT-01", 30, 0, mcreq.MET)
     assert altitude.upper_bound == pytest.approx(1.0 - 0.1 ** (1.0 / 30.0), rel=1e-9)
     assert altitude.upper_bound == pytest.approx(0.074, abs=5e-4)
-    assert (decay.name, decay.not_met, decay.verdict) == ("R-DECAY-01", 1, "")
-    assert decay.estimate == pytest.approx(1.0 / 30.0) and decay.upper_bound == pytest.approx(0.12, abs=0.005)
+    assert (decay.name, decay.not_met, decay.verdict) == ("R-DECAY-01", 2, "")
+    assert decay.estimate == pytest.approx(2.0 / 30.0) and decay.upper_bound == pytest.approx(0.168, abs=0.005)
     insight = mcs.insight(batch)
     pairs = {(p.input_label, p.outcome_label): p.value for p in insight.sensitivity}
     change = "sat-1 mean semi-major axis change [km]"
