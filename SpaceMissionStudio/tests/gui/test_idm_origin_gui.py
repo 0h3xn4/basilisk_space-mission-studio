@@ -86,7 +86,7 @@ def _editor(scenario, shift):
     sat = scenario.spacecraft[0]
     return SimpleNamespace(spacecraft_name=sat.name, model=lambda: sat.model, devices=lambda: None,
                            import_record=lambda: None, device_import=lambda: None, power_import=lambda: None,
-                           origin_shift=lambda: list(shift))
+                           origin_shift=lambda: list(shift), renamed_parts=lambda: {})
 
 
 def _with_hand_values(scenario):

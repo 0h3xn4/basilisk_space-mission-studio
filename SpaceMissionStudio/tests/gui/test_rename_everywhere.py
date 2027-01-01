@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -98,7 +99,7 @@ def test_an_edit_that_waits_in_another_page_survives_a_rename(editor):
 def _rename_part(editor, model_editor, old: str, new: str) -> None:
     model_editor.parts_list.setCurrentRow([part.name for part in model_editor._model.parts].index(old))
     model_editor.part_widgets["name"].setText(new)
-    model_editor._on_name_edited()
+    model_editor.part_widgets["name"].editingFinished.emit()
 
 
 def test_a_part_renamed_in_the_3d_model_editor_is_renamed_in_the_thermal_model(editor):
@@ -114,7 +115,7 @@ def test_a_part_renamed_in_the_3d_model_editor_is_renamed_in_the_thermal_model(e
     _rename_part(editor, model_editor, second, first)
     _rename_part(editor, model_editor, "between", second)
     assert model_editor.renamed_parts() == {first: second, second: first}
-    model_editor._on_ok()
+    press_ok(model_editor)
     renamed = editor.to_scenario()
     renamed.validate()
     swap = {first: second, second: first}
@@ -149,7 +150,7 @@ def test_contact_studies_follow_a_renamed_part(editor):
     row = [sc.name for sc in scenario.spacecraft].index(owner)
     model_editor = editor.spacecraft_list.open_model_editor(row)
     _rename_part(editor, model_editor, study.parts_1[0], "new-part")
-    model_editor._on_ok()
+    press_ok(model_editor)
     after = next(item for item in editor.to_scenario().contact_studies if item.name == study.name)
     assert after.parts_1 == ["new-part", *study.parts_1[1:]]
 
