@@ -67,4 +67,3 @@ def test_the_plan_is_near_the_best_that_highs_finds(planned):
     ours = [sum(1 for c in OPERATIONS["cities"] if c[3] == p and c[0] in done) for p in (1, 2, 3)]
     agrees("OPS-02", "pictures of the first priority below the best possible plan", best[0] - ours[0], 0, "pictures")
     agrees("OPS-02", "all pictures below the best possible plan", sum(best) - sum(ours), 0, "pictures")
-
