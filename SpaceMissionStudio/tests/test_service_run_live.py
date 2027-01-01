@@ -180,12 +180,12 @@ def test_run_live_logs_its_progress_at_debug_only(caplog):
     assert {record.levelno for record in progress} == {logging.DEBUG}
 
 
-@pytest.mark.parametrize("partials", ["every", "paced", "none"])
+@pytest.mark.parametrize("partials", ["every", "chosen", "none"])
 def test_the_partial_results_change_nothing_about_the_run(partials, monkeypatch):
     """Whatever ``on_progress`` gets with each part of a run, the results are
     those of a plain run. "none" gives no results on the way and reads them
-    once, at the end; "paced" gives some, and none with the last part, which
-    the full results follow (decision FAST-1)."""
+    once, at the end. A function chooses the parts, and is not asked for the
+    last one, which the full results follow (decision FAST-1)."""
     from spacemissionstudio.engine import service as module
 
     reads = []
@@ -193,7 +193,9 @@ def test_the_partial_results_change_nothing_about_the_run(partials, monkeypatch)
     monkeypatch.setattr(module.SimulationService, "_extract_results", lambda self: reads.append(1) or read(self))
     calls = []
     service = module.SimulationService(load_scenario(SCENARIO_PATH))
-    service.partials = partials
+    asked = []
+    service.partials = partials if partials != "chosen" else (
+        lambda read: asked.append(1) or (read() if len(asked) in (1, 5) else None))
     result = service.run_live(lambda partial, fraction: calls.append((partial, fraction)))
     assert [fraction for _, fraction in calls] == sorted(fraction for _, fraction in calls) and calls[-1][1] == 1.0
     given = [partial for partial, _ in calls if partial is not None]
@@ -203,7 +205,8 @@ def test_the_partial_results_change_nothing_about_the_run(partials, monkeypatch)
     elif partials == "none":
         assert not given
     else:
-        assert calls[0][0] is not None and calls[-1][0] is None
+        assert [k for k, (partial, _) in enumerate(calls) if partial is not None] == [0, 4]
+        assert len(asked) == len(calls) - 1
     plain = module.SimulationService(load_scenario(SCENARIO_PATH)).run()
     assert list(result.series) == list(plain.series)
     for name, series in plain.series.items():

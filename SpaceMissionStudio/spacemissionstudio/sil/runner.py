@@ -54,7 +54,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import output_provenance
-from ..engine.long_run import PARTIALS_EVERY, PARTIALS_NONE
+from ..engine.long_run import PARTIALS_EVERY, PARTIALS_NONE, Partials
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from . import native
 from .bridge import make_classes, port_specs
@@ -445,7 +445,7 @@ class SilLoop:
 
     def fly(self, service, on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
             on_started: Callable[[int, str], None] | None = None,
-            on_live: Callable[[LiveState], None] | None = None, partials: str = PARTIALS_EVERY):
+            on_live: Callable[[LiveState], None] | None = None, partials: Partials = PARTIALS_EVERY):
         """The programs started and the run flown to its end, as
         :func:`run_sil` says. No program is left running."""
         from ..engine.service import SimulationCancelled
@@ -515,7 +515,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
             on_started: Callable[[int, str], None] | None = None, on_live: Callable[[LiveState], None] | None = None,
             wheel_loop: WheelLoop | None = None, case: tuple[str | Path, int] | None = None,
-            partials: str = PARTIALS_EVERY):
+            partials: Partials = PARTIALS_EVERY):
     """Runs ``scenario`` with ``spacecraft_name``'s flight software in
     ``options.binary`` (``model_base_dir`` as for ``SimulationService``). Returns ``(ResultSet, SilReport)``; raises
     :class:`SilRunError` (with the report so far and a :class:`SilFailure`) when the run fails, and

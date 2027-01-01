@@ -79,21 +79,22 @@ small, fixed number of extra ``ExecuteSimulation()`` calls regardless
 of run length -- negligible next to the actual simulated work, so this
 applies with no live plot watching just as safely as with one. What is
 not negligible is to read the results so far with each chunk: with Live
-plot off the worker asks for none, and with it on ``run_live`` keeps
-that reading to a fifth of the run's time (decision FAST-1).
+plot off the worker asks for none, and with it on :class:`PacedPartials`
+keeps that reading to a fifth of the run's time (decision FAST-1).
 """
 
 from __future__ import annotations
 
 import logging
 import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from ..cfs.errors import CfsError
-from ..engine.long_run import PARTIALS_NONE, PARTIALS_PACED
+from ..engine.long_run import PARTIALS_NONE
 from ..ground_link.model import GroundLinkError
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
@@ -150,6 +151,27 @@ def _so_far(fraction: float, total_days: float) -> str:
     seconds = total_days * 86400.0  # [s]
     size, unit = (60.0, "min") if seconds >= 120.0 else (1.0, "s")
     return f"{fraction * seconds / size:.1f} of {seconds / size:.4g} {unit}"
+
+
+class PacedPartials:
+    """Reads a run's results so far for the Live plot
+    (``engine.long_run.Partials``), but only when the last reading took at
+    most a fifth of the time since (decision FAST-1). This sets how often
+    the plot is drawn, nothing in the run."""
+
+    SHARE = 0.2  # [-] of the run's time, at most
+
+    def __init__(self):
+        self._next = 0.0  # [s] the earliest time of the next reading, on the monotonic clock
+
+    def __call__(self, read):
+        started = time.monotonic()  # [s]
+        if started < self._next:
+            return None
+        partial = read()
+        ended = time.monotonic()  # [s]
+        self._next = ended + (ended - started) * (1.0 - self.SHARE) / self.SHARE
+        return partial
 
 
 class RunWorker(QThread):
@@ -371,7 +393,7 @@ class RunWorker(QThread):
                         self.progress.emit(partial, fraction)
 
                 try:
-                    service.partials = PARTIALS_PACED if self.live else PARTIALS_NONE
+                    service.partials = PacedPartials() if self.live else PARTIALS_NONE
                     result = service.run_live(on_progress, should_cancel=self._should_cancel)
                 except SimulationCancelled as exc:
                     self._end_link(exc.partial_result)
@@ -451,7 +473,7 @@ class RunWorker(QThread):
             result, report = run_sil(self.scenario, name, options, model_base_dir=self.model_base_dir,
                                      on_progress=on_progress, should_cancel=self._should_cancel,
                                      on_started=on_started, on_live=self.sil_live.emit, case=self.case,
-                                     partials=PARTIALS_PACED if self.live else PARTIALS_NONE)
+                                     partials=PacedPartials() if self.live else PARTIALS_NONE)
         except MonteCarloCaseRefused as exc:
             self.refused.emit(str(exc))
             return

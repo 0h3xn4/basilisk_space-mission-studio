@@ -69,7 +69,6 @@ import dataclasses
 import logging
 import math
 import os
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
@@ -218,8 +217,6 @@ def integrator_tolerances(integrator: str, scenario=None) -> tuple[float | None,
 # update, while keeping that multiplier small relative to a single
 # non-live run() call.
 _LIVE_DEFAULT_FRAMES = 60
-# [-] The most that reading partial results takes of a run's time when they are paced (long_run.PARTIALS_PACED).
-_PARTIALS_SHARE = 0.2
 
 _logger = logging.getLogger(__name__)
 
@@ -1364,8 +1361,8 @@ class SimulationService:
         # A live_view.LiveFeed: the 3D View shows the run as it goes. Its
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
-        #: What :meth:`run_live` gives ``on_progress`` with each chunk: one of ``long_run.PARTIALS_*``.
-        self.partials = long_run.PARTIALS_EVERY
+        #: What :meth:`run_live` gives ``on_progress`` with each chunk (``long_run.Partials``).
+        self.partials: long_run.Partials = long_run.PARTIALS_EVERY
         self._live_probe = None
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
@@ -4319,7 +4316,6 @@ class SimulationService:
         step_ns = max(1, macros.sec2nano(live_step_s))
 
         next_stop_ns = min(step_ns, stop_time_ns)
-        next_read = time.monotonic()  # [s] the earliest time of the next partial results, when they are paced
         while True:
             try:
                 finished = self._execute_until(next_stop_ns)
@@ -4346,13 +4342,10 @@ class SimulationService:
             )
             ended = next_stop_ns >= stop_time_ns or not finished
             partial_result = None
-            # The end of a paced run comes at once, with the full results.
-            if self.partials == long_run.PARTIALS_EVERY or (self.partials == long_run.PARTIALS_PACED and not ended
-                                                   and time.monotonic() >= next_read):
-                started = time.monotonic()  # [s]
+            if self.partials == long_run.PARTIALS_EVERY:
                 partial_result = self._extract_results()
-                now = time.monotonic()  # [s]
-                next_read = now + (now - started) * (1.0 - _PARTIALS_SHARE) / _PARTIALS_SHARE
+            elif callable(self.partials) and not ended:  # at the end the full results come at once
+                partial_result = self.partials(self._extract_results)
             on_progress(partial_result, fraction_complete)
             if should_cancel is not None and should_cancel():
                 raise SimulationCancelled(self._extract_results() if partial_result is None else partial_result)

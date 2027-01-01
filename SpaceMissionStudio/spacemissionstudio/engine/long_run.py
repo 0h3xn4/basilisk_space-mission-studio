@@ -76,8 +76,9 @@ from .value_consequences import value_mark_records
 # What run_live gives on_progress with each part of a run (decision FAST-1). Reading the results so far costs the
 # more the longer the run is, and with every part it was up to 95 % of a run's time.
 PARTIALS_EVERY = "every"  # the results so far, with every part
-PARTIALS_PACED = "paced"  # the same, or None while reading them takes more than a fifth of the run's time
 PARTIALS_NONE = "none"  # always None: only the fraction is of use
+#: One of the two above, or a function that gets a function which reads the results, and returns them or None.
+Partials = str | Callable[[Callable[[], ResultSet]], ResultSet | None]
 
 SEGMENT_DAYS = 90.0  # [day] safely under Basilisk's ~104.25-day nanoToSec() limit
 _RAD_S_TO_RPM = 30.0 / math.pi
@@ -283,7 +284,7 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
 
 def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet | None, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None, debug=None, *, ground_link=None, partials: str = PARTIALS_EVERY, service_class) -> ResultSet:
+                  live_feed=None, debug=None, *, ground_link=None, partials: Partials = PARTIALS_EVERY, service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
     docstring). ``on_progress(partial, fraction)``, ``should_cancel`` and ``partials``
     behave as for :meth:`SimulationService.run_live`, over the whole run;

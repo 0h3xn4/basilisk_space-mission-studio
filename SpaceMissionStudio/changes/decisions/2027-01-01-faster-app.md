@@ -8,11 +8,13 @@ drawn screen. Basilisk stays as it is, and the results stay the same.
   `SimulationService.run_live` flies a run in 60 parts, so that Cancel acts
   soon. It read all results after each part and once more at the end: 61
   times. `SimulationService.partials` now says what the caller needs: the
-  results with every part (as before, and the default), never, or "paced".
+  results with every part (as before, and the default), never, or a function
+  that chooses. A cancelled run still gives what it has computed.
 
-  A paced run reads them again only when the last reading was at most a
-  fifth of the time since. The window uses "paced" with the Live plot on and
-  "never" with it off. A cancelled run still gives what it has computed.
+  The window never asks for them with the Live plot off. With it on, its
+  `PacedPartials` reads them again only when the last reading was at most a
+  fifth of the time since. The clock is in the window, because it sets how
+  often a plot is drawn. The engine has none (decision NP-1).
 - **FAST-2. The orbital elements of a run's samples are calculated in
   C++** (`cpp/core/orbit_elements.cpp`): Basilisk's `rv2elem` and
   `clMeanOscMap`, term by term. The first source is the Python module

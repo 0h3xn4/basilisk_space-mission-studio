@@ -805,12 +805,33 @@ def test_a_cancelled_batch_leaves_no_process_that_its_pool_started_late(tmp_path
             os.kill(replacement, signal.SIGTERM)
 
 
-@pytest.mark.parametrize("live, partials", [(True, "paced"), (False, "none")])
-def test_the_worker_asks_for_the_results_on_the_way_only_for_the_live_plot(qtbot, monkeypatch, live, partials):
+def test_the_results_for_the_live_plot_are_read_for_a_fifth_of_the_time(monkeypatch):
+    """A reading of 1 s is followed by 4 s without one (decision FAST-1)."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.gui import run_worker
+
+    now = [100.0]  # [s]
+    monkeypatch.setattr(run_worker, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    paced = run_worker.PacedPartials()
+
+    def read():
+        now[0] += 1.0  # [s]
+        return now[0]
+
+    given = []
+    for _ in range(20):
+        given.append(paced(read))
+        now[0] += 0.5  # [s] a part of the run
+    assert [k for k, partial in enumerate(given) if partial is not None] == [0, 8, 16]
+
+
+@pytest.mark.parametrize("live", [True, False])
+def test_the_worker_asks_for_the_results_on_the_way_only_for_the_live_plot(qtbot, monkeypatch, live):
     """With the Live plot on, the run reads its results as often as is cheap;
     with it off, only at the end (decision FAST-1). A part without results
     signals no progress."""
-    from spacemissionstudio.gui.run_worker import RunWorker
+    from spacemissionstudio.gui.run_worker import PacedPartials, RunWorker
 
     asked = []
 
@@ -827,5 +848,5 @@ def test_the_worker_asks_for_the_results_on_the_way_only_for_the_live_plot(qtbot
     with qtbot.waitSignal(worker.finished_ok, timeout=5000):
         worker.start()
     qtbot.waitUntil(lambda: not worker.isRunning(), timeout=5000)
-    assert asked == [partials]
+    assert isinstance(asked[0], PacedPartials) if live else asked == ["none"]
     assert len(progress_calls) == int(live)
