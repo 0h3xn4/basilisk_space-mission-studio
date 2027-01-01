@@ -74,7 +74,7 @@ from .service_errors import SimulationCancelled
 from .value_consequences import value_mark_records
 
 # What run_live gives on_progress with each part of a run (decision FAST-1). Reading the results so far costs the
-# more the longer the run is, and with every part it was up to 85 % of a run's time.
+# more the longer the run is, and with every part it was up to 95 % of a run's time.
 PARTIALS_EVERY = "every"  # the results so far, with every part
 PARTIALS_PACED = "paced"  # the same, or None while reading them takes more than a fifth of the run's time
 PARTIALS_NONE = "none"  # always None: only the fraction is of use

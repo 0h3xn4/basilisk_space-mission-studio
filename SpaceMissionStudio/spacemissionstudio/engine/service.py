@@ -935,7 +935,7 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
     error message when only new samples are passed (see
     ``SimulationService._orbit_elements``).
 
-    The C++ calculation gives the same numbers about a thousand times
+    The C++ calculation gives the same numbers about 250 times
     faster (``native.orbit_elements``, decision FAST-2). This code takes the
     samples that it leaves out, and all of them without the library.
     """

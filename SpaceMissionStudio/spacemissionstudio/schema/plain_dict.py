@@ -16,7 +16,7 @@
 #
 """A record as plain dicts and lists, quickly (decision FAST-4).
 
-:func:`plain_dict` gives what ``dataclasses.asdict`` gives, in about a third of
+:func:`plain_dict` gives what ``dataclasses.asdict`` gives, in about half of
 the time: the field names of each class are looked up once, and a list of
 numbers or texts is copied as a whole. A scenario with a detailed 3D model
 has more than 10 000 values, and each edit, save, undo step and hash makes
