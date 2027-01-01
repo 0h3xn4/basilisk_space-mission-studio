@@ -167,7 +167,7 @@ states or modes beyond those in 5.5.
 | SRS-F-01 | Scenarios shall be stored as versioned JSON (`schema_version`). Older versions shall be migrated on load. Validation errors shall name the field at fault. | Tool |
 | SRS-F-02 | Orbit initial conditions shall be accepted in three forms: classical elements (true or mean anomaly); Cartesian EME2000 state; TLE. A TLE shall be propagated by SGP4 to the scenario epoch and rotated TEME → EME2000 (IAU 1976/1980). The run shall warn when the TLE is more than 3 days from the epoch. | E-ST-10-09C 5.3.1b/c; CCSDS 4.2.4.9 |
 | SRS-F-03 | Orbits shall be propagated with Basilisk using: central-body point mass or spherical harmonics (Earth GGM03S up to degree 180, Mars GGM2B up to degree 80, Moon GRGM900C 180, Venus MGNP180U 70, Mercury HgM008 100, Jupiter JUP365 10, at the field's own reference radius); DE430 third bodies; NRLMSISE-00 (default) or exponential drag; cannonball or faceted SRP; a chosen integrator (Euler, RK2, RKF45, RKF78). | E-ST-10-04C 4.2.1a, 4.2.2c, 7.2.1.1a |
-| SRS-F-04 | The gravity model shall use the planet orientation at the middle of each integration step (F-01). The atmosphere model shall use the WGS-84 geodetic altitude and latitude (F-07). | Q-ST-80C 7.1.7a; E-ST-10-04C 7.2.1.1a |
+| SRS-F-04 | The gravity model shall turn the planet as a rotation inside each integration step (F-01). The atmosphere model shall use the WGS-84 geodetic altitude and latitude (F-07). | Q-ST-80C 7.1.7a; E-ST-10-04C 7.2.1.1a |
 | SRS-F-05 | Solar and geomagnetic activity shall come only from real data: CelesTrak observations and forecast; beyond them, NASA MSFC's prediction at the chosen percentile (5, 50 or 95). The run shall report the source it used. | UD-4 (D1), deviation D-01; user rule |
 | SRS-F-06 | The Earth-fixed frame shall be ITRF93 from installed IERS-based NAIF files. Without them it shall be IAU_EARTH, with a warning stating the accuracy cost. | E-ST-10-09C 5.4.9f; E-ST-10-04C 4.2.1c |
 | SRS-F-07 | Time shall be converted UTC → TAI → TT → TDB with ERFA. The simulation time variable shall be TDB seconds since the scenario epoch. Results shall be convertible to UTC. | E-ST-10-09C 5.4.4 |
@@ -366,7 +366,7 @@ The security assurance level is low (UD-4, D8).
 | ID | Requirement |
 |---|---|
 | SRS-M-01 | Every change shall run the CI workflow (lint, tests, metrics, traceability). |
-| SRS-M-02 | Workarounds for Basilisk defects shall be isolated in their own modules (`engine/planet_rotation.py`, `engine/geodetic_atmosphere.py`) and removable when Basilisk is fixed (H10). |
+| SRS-M-02 | Workarounds for Basilisk defects shall be isolated in their own modules and removable when Basilisk is fixed (H10). Since 2027-01-01 there is none for F-01, F-07 and F-16 (Basilisk 2.13.0). |
 
 ### 5.13 Software safety requirements (D.2.1<5.13>)
 
@@ -567,8 +567,8 @@ and the diagram of 4.3.
    - `engine/scenario_explainer.py` (what is modelled).
 3. **Run:** `engine/service.py` builds a Basilisk simulation. It contains:
    - SPICE;
-   - gravity with mid-step orientation;
-   - atmosphere with geodetic proxy;
+   - gravity;
+   - atmosphere with the WGS-84 radii;
    - spacecraft, FSW, sensors, actuators;
    - ground stations;
    - recorders.

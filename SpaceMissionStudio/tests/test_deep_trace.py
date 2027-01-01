@@ -123,8 +123,7 @@ def test_the_two_body_template_reproduces_its_sample():
     assert found.recorded == tuple(series.data[found.index])
     assert found.module == "sat-1"
     names = {message.name: message for message in found.upstream}
-    assert "midStepOrientation_earth.planetOutMsg" in names
-    assert names["midStepOrientation_earth.planetOutMsg"].readers == (
+    assert names["SpiceInterfaceData.planetStateOutMsgs[0]"].readers == (
         "sat-1.gravField.gravBodies[0].planetBodyInMsg",)
     assert fractions and fractions[-1] == pytest.approx(1.0)
     assert found.to_dict()["agrees"] is True
@@ -246,7 +245,7 @@ def test_the_drag_template_returns_the_atmospheres_payload():
     assert 1e-16 < fields["neutralDensity"] < 1e-9  # [kg/m^3]
     assert fields["localTemp"] > 0.0  # [K]
     assert "zeroWind.envOutMsgs[0]" in messages
-    sun = {f.name: f.value for f in messages["midStepOrientation_sun.planetOutMsg"].fields}
+    sun = {f.name: f.value for f in messages["SpiceInterfaceData.planetStateOutMsgs[1]"].fields}
     assert sun["PlanetName"] == "sun"
     assert np.linalg.norm(sun["PositionVector"]) > 1.4e11  # [m]
     record = found.to_dict()["upstream"]

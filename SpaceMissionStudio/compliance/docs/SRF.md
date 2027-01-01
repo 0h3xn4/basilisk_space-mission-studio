@@ -138,7 +138,7 @@ These data files are reused through Basilisk or by the tool:
 
 **Requirements implemented through reuse:**
 - Orbit and attitude dynamics, integration and gravity (SRS-F-03), with
-  the planet orientation corrected by the tool (SRS-F-04).
+  the planet turned by Basilisk inside a step (SRS-F-04).
 - Atmosphere, SRP and magnetic field (SRS-F-03).
 - Sensors, actuators and FSW (SRS-F-09).
 - Ground-station access geometry (SRS-F-08).
@@ -166,12 +166,13 @@ These data files are reused through Basilisk or by the tool:
 - The models the tool's results depend on were validated by the tool
   itself (RD2). The results meet the SRS performance requirements
   SRS-P-01 to SRS-P-08 for the configurations tested.
-- Validation found two accuracy defects of Basilisk 2.12.0. The tool
-  corrects both from outside (section 8). Basilisk 2.13.0 fixes F-01 and
-  offers the geodetic values for F-07 (decision B213-6):
-  - **F-01:** Basilisk extrapolates the Earth's orientation linearly
-    across an integration step.
-  - **F-07:** the atmosphere models use spherical altitude and latitude.
+- Validation found two accuracy defects of Basilisk 2.12.0. Basilisk
+  2.13.0 has both right. So the tool's two workarounds are gone
+  (decisions B213-12 and B213-13):
+  - **F-01:** Basilisk extrapolated the Earth's orientation linearly
+    across an integration step. It now turns it.
+  - **F-07:** the atmosphere models used spherical altitude and latitude.
+    The tool now gives them the two radii of WGS-84.
 - Validation also found these behaviours, which are documented and
   accepted:
   - **F-03:** the field's GM is the body's, not the file's (its radius
@@ -200,7 +201,7 @@ These data files are reused through Basilisk or by the tool:
 
 | Item | Decision | Estimated level of reuse | Basis |
 |---|---|---|---|
-| Basilisk 2.13.0 | Reuse, unmodified, pinned and checked at start-up (decision D5) | The whole simulation core: dynamics, environment, sensors, actuators, FSW. The tool adds configuration, two workarounds, analyses, data handling and the user interface. | Rebuilding an equivalent framework is not feasible for the tool; validation shows the results meet the SRS once F-01 and F-07 are corrected |
+| Basilisk 2.13.0 | Reuse, unmodified, pinned and checked at start-up (decision D5) | The whole simulation core: dynamics, environment, sensors, actuators, FSW. The tool adds configuration, analyses, data handling and the user interface. | Rebuilding an equivalent framework is not feasible for the tool; validation shows the results meet the SRS once F-01 and F-07 are corrected |
 | numpy, sgp4, pyerfa | Reuse, unmodified | Complete libraries, called through their public APIs | Reference implementations (SGP4, SOFA); checked against published values |
 | PySide6, plotly | Reuse, unmodified | User interface only; no effect on numerical results | Standard GUI toolkit; results are produced by the engine without them (CLI) |
 
@@ -230,7 +231,7 @@ validation in RD2:
 |---|---|---|
 | V-01 time scales | pyerfa (ERFA); Basilisk SPICE interface | TAI 0.15 µs, TT 0.11 µs, TDB 34 µs against GMAT |
 | V-02 Earth orientation | SPICE ITRF93 PCK | 0.425 m at the surface against IERS 20 C04 |
-| V-04 propagation | `spacecraft`, `svIntegrators`, gravity, SPICE, `msisAtmosphere`, `radiationPressure` | Two-body 0.004 m/day; 20 × 20 field 0.126 m/day (after F-01 and the F-03 radius fix); third body 0.009 m in 7 days; SRP 1.135 m in 7 days; drag 0.78 km of 32 km (after F-07) |
+| V-04 propagation | `spacecraft`, `svIntegrators`, gravity, SPICE, `msisAtmosphere`, `radiationPressure` | Two-body 0.004 m/day; 20 × 20 field 0.136 m/day (on 2.13.0 alone, after the F-03 radius fix); third body 0.009 m in 7 days; SRP 1.135 m in 7 days; drag 0.78 km of 32 km (after F-07) |
 | V-05 passes | `groundLocation` geometry (tool's geodetic elevation) | 0.081 s against GMAT |
 | V-06 CCSDS OEM | – (the tool's own code) | 8.4 mm GMAT reading the tool's OEM |
 | V-07 | `msisAtmosphere`, `magneticFieldWMM`: Basilisk's own unit tests, run unchanged against the pinned release | 347 passed (2.13.0); 294 passed (2.12.0) |
@@ -242,12 +243,11 @@ The findings F-01 to F-08 and their analyses are in RD2.
 
 | Action | For | Implementation | Result |
 |---|---|---|---|
-| Mid-step planet orientation | F-01 | `engine/planet_rotation.py`: a SysModel (priority 450) giving the gravity model the orientation at the middle of each step, from a copy of the SPICE message. Basilisk is not modified. | 20 × 20 field error against GMAT reduced to 0.116 m/day (V-04; 0.126 m/day after the F-03 radius fix) |
-| Geodetic proxy position for the atmosphere | F-07 | `engine/geodetic_atmosphere.py`: a SysModel (priority 395) giving the atmosphere a position whose spherical altitude and latitude equal the true geodetic ones | Drag displacement difference against GMAT 0.78 km of 32 km (V-04); the remaining 1.6 % is unexplained (`phase3_log.md`) |
+| The geodetic altitude of the atmosphere | F-07 | `engine/geodesy.use_wgs84`: the equatorial and polar radius of WGS-84 on Basilisk's atmosphere models (`setPlanetPolarRadius`) | Drag displacement difference against GMAT 0.78 km of 32 km (V-04); the remaining 1.6 % is unexplained (`phase3_log.md`) |
 | Version pin and start-up check | Configuration of the reused baseline | `dependencies.py`: `QUALIFIED_BASILISK_VERSION = "2.13.0"`; warning on any other version; `basilisk_qualified` in every provenance | `tests/test_dependencies.py` |
 | Warning without EOP files | F-06 | `engine/service.py` warns: ~160 m/day at degree 20 | `tests/test_frames.py::test_a_gravity_field_without_iers_data_warns_of_its_accuracy` |
 | OEM version 1.0 and Lagrange for GMAT | F-08 | `--oem-interpolation lagrange`; GMAT reads only v1.0 OEMs | V-06 |
-| Report upstream | F-01, F-07 | **No longer needed:** Basilisk 2.13.0 has both (decision B213-6). The workarounds are removed in a change of its own after the requalification (SRS-M-02, SMP 8). | – |
+| Report upstream | F-01, F-07 | **No longer needed:** Basilisk 2.13.0 has both. The workarounds were removed on 2027-01-01 (decisions B213-12 and B213-13; SRS-M-02, SMP 8). | – |
 
 ## 9 Configuration status (N.2.1<9>)
 

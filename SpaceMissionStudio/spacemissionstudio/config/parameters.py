@@ -569,31 +569,32 @@ register(
               "first day) lasts no more than this many recording intervals.", "SpaceMissionStudio's own choice",
               "No derivation recorded.", minimum=1.0, maximum=100.0),
     Parameter("checks.long_step_s", 60.0, "[s]",
-              "A dynamics step longer than this is flagged: the orbit loses accuracy whatever the integrator's "
-              "tolerance.", "SpaceMissionStudio's measurement (audit E3, 2026-10-27)",
-              "In a one-day two-body run at 7000 km against Kepler, the position error was under 2 cm at 60 s, "
-              "0.9 m at 120 s, 11 m at 300 s and 8.6 km at 1800 s.", minimum=1.0, maximum=3600.0),
+              "A dynamics step longer than this is flagged: the orbit loses accuracy.",
+              "SpaceMissionStudio's measurement (audit E3, 2026-10-27; measured again 2027-01-01, B213-12)",
+              "In a one-day two-body run at 7000 km with rkf78 against Kepler, the position error was under 1 cm at "
+              "60 s, 0.7 m at 120 s, 4.8 m at 300 s and 7.5 m at 1800 s. In a 700 km orbit with drag, SRP and the Sun "
+              "it was 15 m at 1800 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_libration_s", 600.0, "[s]",
               "When every spacecraft flies a Sun-Earth libration-point orbit, a dynamics step longer than this "
               "is flagged in place of checks.long_step_s.",
-              "SpaceMissionStudio's measurement (decision LP-11, 2026-12-18)",
+              "SpaceMissionStudio's measurement (decision LP-11, 2026-12-18; measured again 2027-01-01, B213-12)",
               "Over ten days on a 300,000 km Sun-Earth L2 halo orbit with the Sun and the Moon, against a 10 s "
-              "step, the position was 0.1 m off at 60 s, 14 m at 600 s, 479 m at 1800 s and 7.0 km at 3600 s. "
+              "step, the position was 0.1 m off at 60 s, 11 m at 600 s, 101 m at 1800 s and 404 m at 3600 s. "
               "Earth-Moon orbits keep checks.long_step_s: a 15,000 km Earth-Moon L2 halo was 125 m off at 60 s "
               "and 13 km at 600 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_prince_dormand_s", 600.0, "[s]",
               "With the Prince-Dormand 8(7) integrator (dp87), a dynamics step longer than this is flagged in "
               "place of checks.long_step_s.",
-              "SpaceMissionStudio's measurement (decision LRI-5, 2026-12-19; measured again 2026-12-20, MSE-1)",
+              "SpaceMissionStudio's measurement (decision LRI-5, 2026-12-19; measured again 2027-01-01, B213-12)",
               "Thirty days in a 700 km Sun-synchronous orbit (degree 8, drag, SRP, Sun and Moon) against dp87 at "
-              "10 s: dp87 was 53 m off at 120 s, 380 m at 300 s, 1.4 km at 600 s and 14.5 km at 900 s; rkf78, "
-              "with the mid-step environment, was 8.6 m off at 60 s.", minimum=1.0, maximum=3600.0),
+              "10 s: dp87 was 11 m off at 120 s, 29 m at 300 s, 289 m at 600 s and 304 m at 900 s; rkf78, "
+              "with the mid-step environment, was 6.5 m off at 60 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_rk2_s", 0.03, "[s]",
               "With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order "
               "method loses far more per step than rkf45 or rkf78.",
               "SpaceMissionStudio's measurement (audit SIM-01, 2026-12-12)",
               "In a one-day two-body run at 7000 km against Kepler, as for checks.long_step_s, rk2 was 130 km off "
-              "at 10 s, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s (rkf45 was 3.8 m off at 60 s).",
+              "at 10 s, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s (rkf45 was 5 cm off at 60 s).",
               minimum=0.001, maximum=3600.0),
     Parameter("checks.late_first_pass_fraction", 0.5, "[-]",
               "A station whose first pass comes later than this fraction of the run is flagged.",

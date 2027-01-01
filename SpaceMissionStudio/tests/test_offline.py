@@ -27,7 +27,6 @@ the in-process block cannot see.
 """
 
 import json
-import os
 import socket
 import subprocess
 import sys
@@ -40,9 +39,8 @@ from spacemissionstudio import cli
 @pytest.fixture
 def no_network(monkeypatch):
     """Make every connection and name lookup fail, and record each attempt
-    to reach another computer. Attempts to this computer (the closed local
-    port Basilisk's import-time request is sent to, F-16) are blocked too
-    but not counted: nothing leaves the machine."""
+    to reach another computer. Attempts to this computer are blocked too but
+    not counted: nothing leaves the machine."""
     attempts = []
 
     def refuse(what):
@@ -142,32 +140,16 @@ print(json.dumps(attempts))
 
 
 @pytest.mark.requires_basilisk
-def test_importing_basilisk_through_the_tool_contacts_no_other_computer():
-    """F-16: Basilisk's data fetcher sends a HEAD request to github.com
-    when imported. Through the tool, that request may go only to this
-    computer (a closed local port), with the user's own proxy settings
-    ignored for it and restored afterwards. Fresh interpreter: the import
-    happens once per process."""
-    env = dict(os.environ, HTTPS_PROXY="http://proxy.example:8080", NO_PROXY="github.com")
-    out = subprocess.run([sys.executable, "-c", _SPY], capture_output=True, text=True, env=env,  # noqa: S603
+def test_importing_basilisk_through_the_tool_contacts_nothing():
+    """F-16: up to Basilisk 2.12 its data fetcher sent a HEAD request to
+    github.com when imported, and the app kept that request on this
+    computer. Basilisk 2.13 sends none, so the app no longer needs to:
+    the import tries no connection and no name lookup at all. A release
+    that asks again fails here. Fresh interpreter: the import happens
+    once per process."""
+    out = subprocess.run([sys.executable, "-c", _SPY], capture_output=True, text=True,  # noqa: S603
                          timeout=300, check=True).stdout
-    hosts = json.loads(out.strip().splitlines()[-1])
-    assert all(host in ("127.0.0.1", "::1", "localhost") for host in hosts), hosts
-
-
-def test_requests_stay_local_restores_the_proxy_settings(monkeypatch):
-    """The proxy override lasts only for the import; the user's settings come back."""
-    from spacemissionstudio import _offline
-
-    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:8080")
-    monkeypatch.setenv("no_proxy", "intranet")
-    monkeypatch.delenv("HTTP_PROXY", raising=False)
-    with _offline.requests_stay_local() as proxy:
-        assert proxy.startswith("http://127.0.0.1:")
-        assert os.environ["HTTPS_PROXY"] == proxy and "no_proxy" not in os.environ
-    assert os.environ["HTTPS_PROXY"] == "http://proxy.example:8080"
-    assert os.environ["no_proxy"] == "intranet"
-    assert "HTTP_PROXY" not in os.environ
+    assert json.loads(out.strip().splitlines()[-1]) == []
 
 
 def _templates():
@@ -247,25 +229,3 @@ def test_a_support_file_is_hashed_once_while_it_is_unchanged(monkeypatch, tmp_pa
     os.utime(copy, ns=(copy.stat().st_atime_ns, copy.stat().st_mtime_ns + 1_000_000_000))  # [ns]
     kernels.cached_path(kernels.DataFile.LocalGravData.GGM03S)
     assert len(hashed) == 2
-
-
-def test_two_copies_of_the_import_finder_do_not_recurse(monkeypatch):
-    """Audit L24: imported twice (seen under a narrowed --cov), the module
-    installed two finders that asked each other without end
-    (RecursionError). Every copy now skips every other copy, and install()
-    adds none when one is there."""
-    import importlib.util
-    import sys
-
-    from spacemissionstudio import _offline
-
-    spec = importlib.util.spec_from_file_location("_offline_second_copy", _offline.__file__)
-    second = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(second)
-    monkeypatch.setattr(sys, "meta_path", [_offline._ContainingFinder(), second._ContainingFinder(), *sys.meta_path])
-    monkeypatch.delitem(sys.modules, _offline.DATA_FETCHER, raising=False)
-    found = sys.meta_path[0].find_spec(_offline.DATA_FETCHER, None)
-    assert found is None or isinstance(found.loader, _offline._ContainedLoader)
-    count = sum(1 for finder in sys.meta_path if getattr(finder, "_spacemissionstudio_containing", False))
-    second.install()
-    assert sum(1 for finder in sys.meta_path if getattr(finder, "_spacemissionstudio_containing", False)) == count

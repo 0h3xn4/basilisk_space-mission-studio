@@ -88,42 +88,41 @@ Basilisk's:
 **Long steps with dp87, rkf78 and rkf45 (decisions LRI-2, MSE-1, MSE-4).** The dynamics task runs at
 `t`, and Basilisk then integrates from `t - h` to `t`. The models
 before the spacecraft on the task hold their output for the step. With
-a long step, three of them move the orbit:
+a long step, two of them move the orbit:
 
-- *The planet orientation.* The gravity model reads the orientation at
-  mid-step (`engine/planet_rotation.py`). For rkf45 and rkf78 it is a
-  linear extrapolation, made orthonormal by one Newton step. This
-  leaves a small stretch, about `(omega h / 2)^4`. At an 1800 s step
-  it made a two-body day 8.6 km wrong.
-
-  For dp87 the orientation turns
-  exactly about the spin axis (`planet_rotation.rotated`). A two-body
-  day is then within 0.5 m at 600 s and at 1800 s.
 - *The eclipse and the air density.* They come from the state of
   `t - h`, so they lag the orbit by half a step. The lag is a bias: the
   eclipse arc moves along the orbit, and the work of SRP and drag
   changes in one direction. For dp87, rkf78 and rkf45, three models read the
   state moved half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
-  the eclipse model, the atmosphere's geodetic proxy and the wind model.
+  the eclipse model, the atmosphere and the wind model.
   The held value then belongs to the middle of the step.
+
+**The turning planet (decision B213-12).** Basilisk turns the planet
+under its gravity field to the time of each stage inside a step. So a
+two-body day with dp87 is within 1 cm of Kepler's solution at 600 s and at
+1800 s. Up to Basilisk 2.12 it did not turn the planet right. The app then
+gave it the orientation of the middle of the step, up to release 2.39.0.
+The Moon's and Mercury's gravity fields have axes of their own:
+`engine/planet_rotation.py` turns SPICE's orientation into them.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit. It had
 degree-8 gravity, drag at the 95th percentile, SRP, the Sun and the
 Moon. The table gives the largest position difference from dp87 at a
-10 s step. It was measured again after rkf78 took the mid-step
-environment (decision MSE-1); before, rkf78 was 585 m off at 10 s and
-3.5 km at 60 s.
+10 s step. It was measured again on 2027-01-01, with the planet turned
+by Basilisk. Before, dp87 was 380 m off at 300 s and 14.5 km at 900 s.
 
 | Integrator | Step | Off after 30 days | Run time per simulated day |
 |---|---|---|---|
-| rkf78 | 10 s | under 0.1 m | 3.4 s |
-| rkf78 | 60 s | 8.6 m | 0.63 s |
-| dp87 | 120 s | 53 m | 0.36 s |
-| dp87 | 300 s | 380 m | 0.22 s |
-| dp87 | 600 s | 1.4 km | 0.12 s |
-| dp87 | 900 s | 14.5 km | 0.10 s |
+| rkf78 | 10 s | under 0.1 m | 0.66 s |
+| rkf78 | 60 s | 6.5 m | 0.13 s |
+| dp87 | 120 s | 11 m | 0.08 s |
+| dp87 | 300 s | 29 m | 0.08 s |
+| dp87 | 600 s | 289 m | 0.06 s |
+| dp87 | 900 s | 304 m | 0.06 s |
 
-Ten years of the same orbit ran four at once on a 4-CPU container.
+Ten years of the same orbit ran on 2026-12-19, four at once on a 4-CPU
+container, with the app's older orientation.
 dp87 took 13.5 min at 300 s and 9.0 min at 600 s; rkf78 at 60 s took
 29 min. The reference was dp87 at 60 s; its semi-major axis decays
 33.5 km in the ten years. dp87 at 300 s was 4.4 km off along the orbit
@@ -138,7 +137,7 @@ The pre-run checks flag dp87 above `checks.long_step_prince_dormand_s`
 (600 s). rkf78 took the mid-step environment on 2026-12-20, when Burki
 agreed that its results may move (decision MSE-1). Ten days of a 700 km
 orbit at a 60 s step were then 0.5 m from dp87 at 10 s, against 338 m
-before. rkf78 keeps the one-step orientation. RK2 and Euler keep the
+before. RK2 and Euler keep the
 start-of-step environment, so their results do not change.
 
 rkf45 took the mid-step environment the same day (decision MSE-4). Ten
@@ -162,11 +161,11 @@ would skip them.
 
 - Basilisk's own default relative tolerance, 1e-4, lets a long step pass
   unsplit. With it, a one-day two-body run at a 300 s step was 384 m off
-  Kepler's solution. At 1e-10 it is 11 m off (audit E3).
-- Above a 60 s step, the remaining error comes from what the run refreshes
-  only once per step. Thus Explain and `validate` give a warning there
+  Kepler's solution. At 1e-10 it is 4.8 m off (audit E3).
+- Above a 60 s step, the remaining error comes from the tolerance and from
+  what the run refreshes only once per step. Thus Explain and `validate` give a warning there
   (for RKF45 and RKF78). RKF45 was 3.8 m off at 60 s at 1e-10; at its
-  own 1e-12 it is 6 cm off at 60 s and 2 cm at 10 s.
+  own 1e-12 it is 5 cm off at 60 s and 2 cm at 10 s.
 - Steps of 30 s or less, which every template uses, met the Basilisk
   default in one step already. Thus 28 of the 31 templates of 2.0.0 gave
   the same results to the last digit with the new tolerance.

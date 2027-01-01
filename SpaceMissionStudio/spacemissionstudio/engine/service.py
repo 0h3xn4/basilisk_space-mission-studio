@@ -32,8 +32,8 @@ What :meth:`SimulationService.build` assembles
   bodies
   (``gravity.third_body_perturbers``), all attached through
   ``gravBodyFactory.addBodiesTo``. SPICE ephemerides are zero-based on the
-  central body; :mod:`engine.planet_rotation` supplies the mid-step planet
-  orientation.
+  central body; :mod:`engine.planet_rotation` turns the Moon's and
+  Mercury's orientation into the axes of their gravity fields.
 * One or more spacecraft from classical elements, Cartesian state, or a
   TLE (:class:`~spacemissionstudio.schema.OrbitIC`), with mass, inertia and
   the chosen integrator (``SUPPORTED_INTEGRATORS``).
@@ -88,12 +88,12 @@ from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
-from .. import constants, dependencies, output_provenance, plugins
+from .. import dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
 from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, joint_loads, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, gravity_field, integrators, joint_loads, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager, native_modules,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -146,9 +146,9 @@ MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78", "rkf45")
 # defaults (relative 1e-4, absolute 1e-8) let a long dynamics step pass in
 # one step: a one-day two-body run was 384 m off Kepler's solution at a
 # 300 s step and 173 km at 1800 s (audit E3, 2026-10-27). A relative
-# tolerance of 1e-10 brings those to 11 m and 8.6 km; the rest comes from
-# what is refreshed only once per step, which is why the checks warn
-# above 60 s (engine.scenario_checks). At 30 s or less, the steps every
+# tolerance of 1e-10 brings those to 4.8 m and 7.5 m with Basilisk 2.13; in a
+# perturbed orbit what is refreshed only once per step adds to it, which is
+# why the checks warn above 60 s (engine.scenario_checks). At 30 s or less, the steps every
 # template uses, the default was met in one step already and results are
 # unchanged. The values are the parameters dynamics.integrator_relative_tolerance
 # (1e-10) and dynamics.integrator_absolute_tolerance (1e-8, Basilisk's
@@ -550,9 +550,6 @@ def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_s
         record(atmo_module, "swDataInMsgs", [f"{sw_module.ModelTag}.swDataOutMsgs[{k}]" for k in range(23)],
                build_journal.ENGINE_DEFAULT, "engine.service: the 23 space-weather messages that msisAtmosphere reads")
     if table is not None and table[1] is None:  # the constant atmosphere (decision AT-2)
-        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
-               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (altitudes above the equator, as MSIS)",
-               unit="m")
         record(atmo_module, "altList", list(atmo_module.altList), build_journal.ENGINE_DEFAULT,
                "engine.atmosphere_tables.CONSTANT_SPAN_KM (below any orbit to beyond the Moon)", unit="m")
         record(atmo_module, "rhoList", list(atmo_module.rhoList), build_journal.FIELD,
@@ -561,17 +558,11 @@ def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_s
                "engine.atmosphere_tables.constant: 0, drag does not use it", unit="K")
     elif table is not None:
         name, path, rows = table
-        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
-               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (altitudes above the equator, as MSIS)",
-               unit="m")
         for attribute, unit in (("altList", "m"), ("rhoList", "kg/m^3"), ("tempList", "K")):
             # The rows are not copied (as the gravity coefficients): the entry gives the file.
             record(atmo_module, attribute, Path(path).name, build_journal.FIELD,
                    f"space_weather.atmosphere_table ({name}: {rows} rows, engine.atmosphere_tables.load)", unit=unit)
     elif weather.atmosphere_model == "jacchia_roberts":
-        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
-               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (the sphere of the geodetic proxies)",
-               unit="m")
         if resolved_sw is not None:
             record(atmo_module, "weather", str(resolved_sw.path), build_journal.FIELD,
                    "space_weather.source, space_weather.forecast_percentile (the CSV that "
@@ -581,13 +572,14 @@ def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_s
                "engine.service: the Sun's SPICE state (engine.jacchia_roberts.sun_direction_eci without it)")
     elif sw_module is None:
         detail = "simSetPlanetEnvironment.exponentialAtmosphere: earth"
-        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.BASILISK_DEFAULT, detail, unit="m")
         record(atmo_module, "baseDensity", atmo_module.baseDensity, build_journal.BASILISK_DEFAULT, detail,
                unit="kg/m^3")
         record(atmo_module, "scaleHeight", atmo_module.scaleHeight, build_journal.BASILISK_DEFAULT, detail, unit="m")
-    else:
-        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.BASILISK_DEFAULT,
-               "msisAtmosphere", unit="m")
+    if weather.atmosphere_model != "jacchia_roberts":  # its module is on that ellipsoid already
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
+               "engine.geodesy.use_wgs84: the equatorial radius of WGS-84 (geodetic altitudes)", unit="m")
+        record(atmo_module, "planetPolarRadius", atmo_module.getPlanetPolarRadius(), build_journal.ENGINE_DEFAULT,
+               "engine.geodesy.use_wgs84: the polar radius of WGS-84 (setPlanetPolarRadius)", unit="m")
     record(atmo_module, "planetPosInMsg", central_link, build_journal.ENGINE_DEFAULT,
            "engine.service: the central body's SPICE state")
     for attribute in ("envMinReach", "envMaxReach"):
@@ -622,7 +614,7 @@ def _journal_drag(drag_effector, index: int, sc_config, density_link: str, wind_
         record(drag_effector, "coreParams.comOffset", [float(v) for v in np.ravel(drag_effector.coreParams.comOffset)],
                build_journal.BASILISK_DEFAULT, "dragDynamicEffector: the force acts at the centre of mass", unit="m")
     record(drag_effector, "atmoDensInMsg", density_link, build_journal.FIELD,
-           "space_weather.atmosphere_model (at the geodetic altitude, engine.geodetic_atmosphere)")
+           "space_weather.atmosphere_model (at the WGS-84 geodetic altitude)")
     record(drag_effector, "windVelInMsg", wind_link, build_journal.ENGINE_DEFAULT,
            "engine.service: zeroWind, the air turns with the planet")
 
@@ -721,18 +713,12 @@ def _journal_earth_radiation(model, module, index: int, sc_config, body_names) -
     record(module, "scStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.ENGINE_DEFAULT, "engine.service")
 
 
-def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, drag_index: int) -> None:
+def _journal_drag_inputs(atmo_module, wind_model, sc_object, index: int, drag_index: int) -> None:
     """Record in the build journal the spacecraft that the build added to
     the shared atmosphere and wind models, as their ``drag_index``-th."""
-    detail = f"spacecraft[{index}].enable_drag"
-    build_journal.record(atmo_module, f"scStateInMsgs[{drag_index}]", f"{proxy.ModelTag}.scStateOutMsg",
-                         build_journal.FIELD, f"{detail} (the state at the WGS-84 geodetic altitude and latitude, "
-                         "engine.geodetic_atmosphere)")
-    build_journal.record(wind_model, f"scStateInMsgs[{drag_index}]", f"{sc_object.ModelTag}.scStateOutMsg",
-                         build_journal.FIELD, detail)
-    build_journal.record(proxy, "sphere_radius_m", proxy.sphere_radius_m, build_journal.ENGINE_DEFAULT,
-                         f"engine.service: the planetRadius of {atmo_module.ModelTag} (the sphere of its altitude)",
-                         unit="m")
+    for module in (atmo_module, wind_model):
+        build_journal.record(module, f"scStateInMsgs[{drag_index}]", f"{sc_object.ModelTag}.scStateOutMsg",
+                             build_journal.FIELD, f"spacecraft[{index}].enable_drag")
 
 
 def _journal_disturbance_recorder(recorder, index: int, sc_config) -> None:
@@ -1402,9 +1388,7 @@ class SimulationService:
         self._data_files: dict[str, dict[str, object]] = {}  # reference data used, for RunProvenance
         self._rng_seeds: dict[str, int] = {}  # each model's derived RNGSeed, for RunProvenance
         self._earth_orientation_notes: list[str] = []
-        self._geodetic_proxies: list = []
         self._mid_step_states: dict = {}  # {spacecraft name: engine.mid_step.MidStepState}, dp87 only
-        self._env_planet_orientation: Any = None  # the proxy's planet orientation in an environment task of its own
         self.earth_frame = "IAU_EARTH"
         self._run_started_utc: str | None = None  # set by build() -- see RunProvenance
         # Set below, during gravity setup, only when a real J2 term is
@@ -1655,17 +1639,10 @@ class SimulationService:
         """Create the simulation, its dynamics process and the dynamics task."""
         sim_settings = ctx.sim_settings
         # sim_settings.dynamics_task_rate_s is also how often the SPICE
-        # planet states the gravity model uses are refreshed (the SPICE
-        # interface runs on this task). Inside a step Basilisk extrapolates
-        # the planet orientation linearly (GravBodyData::computeGravityInertial),
-        # which is not a rotation and stretched every gravity evaluation by
-        # about (omega dt)^2 / 2: in two-body runs the error grew with the
-        # square of this rate (Phase 3: 148 m after one day at 10 s, 1.2 km
-        # at 30 s, in a 400 km orbit) whatever the integrator tolerance.
-        # engine.planet_rotation now gives the gravity model the mid-step
-        # orientation instead (two-body at 10 s: < 1 mm per day against
-        # Kepler); the planet positions need no correction because zeroBase
-        # puts the central body at the origin.
+        # planet states are refreshed (the SPICE interface runs on this task).
+        # Basilisk turns a planet from them to the time of each stage of a
+        # step; its position needs no correction for the central body, which
+        # zeroBase puts at the origin.
         self.scSim = (self._simulation_class or SimulationBaseClass.SimBaseClass)()
         dyn_process = self.scSim.CreateNewProcess("dynProcess", priority=100)
         dyn_task_name = "dynTask"
@@ -1865,10 +1842,9 @@ class SimulationService:
                     "earth_orientation.not_covered" if installed_eop else "earth_orientation.none"))
 
     def _build_planet_rotation(self, ctx: _BuildContext) -> None:
-        """Put the SPICE states relative to the central body and give the gravity model the planet orientation
-        at mid-step."""
+        """Put the SPICE states relative to the central body and give the Moon's and Mercury's gravity fields
+        the orientation of their own axes."""
         gravity = ctx.gravity
-        sim_settings = ctx.sim_settings
         dyn_task_name = ctx.dyn_task_name
         body_names = ctx.body_names
         grav_factory = ctx.grav_factory
@@ -1907,27 +1883,31 @@ class SimulationService:
         build_journal.record(self.spice_object, "zeroBase", gravity.central_body, build_journal.FIELD,
                              "gravity.central_body (each SPICE state relative to the central body)")
         self.scSim.AddModelToTask(dyn_task_name, self.spice_object, 500)
-        # The gravity model reads the planet orientation at mid-step, not
-        # Basilisk's linear extrapolation of it (engine.planet_rotation).
-        self._planet_orientation_modules = planet_rotation.attach(
+        # Basilisk's createSpiceInterface gave each gravity body SPICE's own message. Basilisk turns the
+        # planet from it at each stage of a step. The Moon's and Mercury's fields have axes of their own.
+        self._field_axes_modules = planet_rotation.attach(
             self.scSim, dyn_task_name, self.spice_object, grav_factory.gravBodies, body_names,
-            sim_settings.dynamics_task_rate_s, exact=sim_settings.integrator == integrators.NAME,
-            turns=gravity_field.frame_turns(gravity.central_body, gravity.central_body_degree))
+            gravity_field.frame_turns(gravity.central_body, gravity.central_body_degree))
         if build_journal.enabled():
-            for orientation in self._planet_orientation_modules:
-                name = orientation.ModelTag.removeprefix("midStepOrientation_")
-                build_journal.record(gravity_field.body_tag(name), "planetBodyInMsg",
-                                     f"{orientation.ModelTag}.planetOutMsg", build_journal.ENGINE_DEFAULT,
-                                     f"engine.planet_rotation: the SPICE state of {name!r} at mid-step")
-                build_journal.record(orientation, "planetInMsg", _spice_link(body_names, name),
-                                     build_journal.ENGINE_DEFAULT, f"engine.planet_rotation: the SPICE state of {name!r}")
-                build_journal.record(orientation, "shift_s", orientation.shift_s, build_journal.FIELD,
-                                     "sim_settings.dynamics_task_rate_s (minus half the step: the orientation at "
-                                     "mid-step)", unit="s")
-                if orientation.frame_turn is not None:
-                    build_journal.record(orientation, "frame_turn", orientation.frame_turn,
-                                         build_journal.ENGINE_DEFAULT, "engine.gravity_field.frame_turns: the axes "
-                                         "of SPICE's IAU frame to those of the body's gravity field")
+            turned = {module.ModelTag.removeprefix(planet_rotation.FIELD_AXES_PREFIX): module
+                      for module in self._field_axes_modules}
+            for name in body_names:
+                if name not in grav_factory.gravBodies:
+                    continue
+                spice, body = _spice_link(body_names, name), gravity_field.body_tag(name)
+                module = turned.get(name)
+                if module is None:
+                    build_journal.record(body, "planetBodyInMsg", spice, build_journal.BASILISK_DEFAULT,
+                                         f"gravBodyFactory.createSpiceInterface: the SPICE state of {name!r}")
+                    continue
+                build_journal.record(body, "planetBodyInMsg", f"{module.ModelTag}.planetOutMsg",
+                                     build_journal.ENGINE_DEFAULT,
+                                     f"engine.planet_rotation: the SPICE state of {name!r} in its field's axes")
+                build_journal.record(module, "planetInMsg", spice, build_journal.ENGINE_DEFAULT,
+                                     f"engine.planet_rotation: the SPICE state of {name!r}")
+                build_journal.record(module, "frame_turn", module.frame_turn, build_journal.ENGINE_DEFAULT,
+                                     "engine.gravity_field.frame_turns: the axes of SPICE's IAU frame to those of "
+                                     "the body's gravity field")
 
     def _build_ground_stations(self, ctx: _BuildContext) -> None:
         """Keep the SPICE messages of the tracked bodies and build every ground station."""
@@ -2216,13 +2196,7 @@ class SimulationService:
                 atmo_module = exponentialAtmosphere.ExponentialAtmosphere()
                 atmo_module.ModelTag = "exponentialAtmosphere"
                 simSetPlanetEnvironment.exponentialAtmosphere(atmo_module, "earth")
-                # Optional per AtmosphereBase's own read logic (an
-                # unlinked planetPosInMsg defaults to planet-at-origin,
-                # confirmed directly against atmosphereBase.cpp) -- wired
-                # explicitly anyway, matching msisAtmosphere's own
-                # already-verified wiring below rather than relying on
-                # this project's central body always sitting exactly at
-                # the inertial origin.
+                geodesy.use_wgs84(atmo_module)  # the geodetic altitude needs the planet's orientation too
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 self.scSim.AddModelToTask(ctx.env_task_name, atmo_module, 390)
             elif scenario.space_weather.atmosphere_model == "jacchia_roberts":
@@ -2234,8 +2208,7 @@ class SimulationService:
                 start_utc = parse_epoch_utc(scenario.epoch_utc)
                 naive_start = start_utc.astimezone(UTC).replace(tzinfo=None) if start_utc.tzinfo else start_utc
                 atmo_module = jacchia_roberts.make_module(naive_start,
-                                                          jacchia_roberts.SpaceWeather.load(resolved_sw.path),
-                                                          constants.EARTH_EQUATORIAL_RADIUS_M)
+                                                          jacchia_roberts.SpaceWeather.load(resolved_sw.path))
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 if self._sun_state_out_msg is not None:
                     atmo_module.sunPosInMsg.subscribeTo(self._sun_state_out_msg)
@@ -2252,6 +2225,7 @@ class SimulationService:
 
                 atmo_module = msisAtmosphere.MsisAtmosphere()
                 atmo_module.ModelTag = "msisAtmosphere"
+                geodesy.use_wgs84(atmo_module)
                 atmo_module.epochInMsg.subscribeTo(grav_factory.epochMsg)
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 for msg_index in range(23):  # fixed count of space-weather sub-messages msisAtmosphere reads
@@ -2267,8 +2241,7 @@ class SimulationService:
                 atmo_module = tabularAtmosphere.TabularAtmosphere()
                 atmo_module.ModelTag = ("constantAtmosphere" if scenario.space_weather.atmosphere_model == "constant"
                                         else "tabularAtmosphere")
-                # Altitudes above the equatorial radius, as MSIS's (AtmosphereBase's own default is 0)
-                atmo_module.planetRadius = constants.EARTH_EQUATORIAL_RADIUS_M  # [m]
+                geodesy.use_wgs84(atmo_module)
                 atmo_module.altList = tabularAtmosphere.DoubleVector(altitudes_m)
                 atmo_module.rhoList = tabularAtmosphere.DoubleVector(densities)
                 atmo_module.tempList = tabularAtmosphere.DoubleVector(temperatures)
@@ -2496,36 +2469,6 @@ class SimulationService:
                                      "the central body's gravity parameter (the Kepler orbit of the half-step shift)",
                                      unit="m^3/s^2")
         return module.scStateOutMsg
-
-    def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
-        """The central body's SPICE message for the geodetic proxy: as
-        SPICE writes it, or with dp87, rkf78 and rkf45 the mid-step copy the
-        gravity model reads (engine.planet_rotation), to match the mid-step
-        state."""
-        if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:
-            return central_body_state_out_msg
-        if ctx.env_task_name != ctx.dyn_task_name:
-            # The environment's own task runs after the dynamics at t, where
-            # SPICE has just written the orientation of t; its values hold
-            # until t + its step, so the proxy takes the orientation half its
-            # step on (decision TRATE-2). One copy for every spacecraft.
-            if self._env_planet_orientation is None:
-                module = planet_rotation.MidStepPlanetOrientation(
-                    f"envOrientation_{ctx.gravity.central_body}", ctx.sim_settings.environment_rate_s(), exact=True)
-                module.shift_s = 0.5 * ctx.sim_settings.environment_rate_s()  # [s] forward to the hold's middle
-                module.planetInMsg.subscribeTo(central_body_state_out_msg)
-                simulation: Any = self.scSim
-                simulation.AddModelToTask(ctx.env_task_name, module, planet_rotation.PRIORITY)
-                self._env_planet_orientation = module
-                if build_journal.enabled():
-                    build_journal.record(module, "shift_s", module.shift_s, build_journal.FIELD,
-                                         "sim_settings.environment_task_rate_s (half the environment's step)",
-                                         unit="s")
-            return self._env_planet_orientation.planetOutMsg
-        for module in self._planet_orientation_modules:
-            if module.ModelTag == f"midStepOrientation_{ctx.gravity.central_body}":
-                return module.planetOutMsg
-        return central_body_state_out_msg
 
     def _build_spacecraft_eclipse(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Add the spacecraft to the eclipse model."""
@@ -2844,7 +2787,6 @@ class SimulationService:
         scenario = ctx.scenario
         dyn_task_name = ctx.dyn_task_name
         mu = ctx.mu
-        central_body_state_out_msg = ctx.central_body_state_out_msg
         atmo_module = ctx.atmo_module
         wind_model = ctx.wind_model
         drag_index = ctx.drag_index
@@ -2896,15 +2838,10 @@ class SimulationService:
                 drag_effector.ModelTag = f"{sc_config.name}Drag"
                 sc_object.addDynamicEffector(drag_effector)
             handle.drag_effector = drag_effector  # engine.monte_carlo disperses its coefficient
-            # Density at the WGS-84 geodetic altitude and latitude (engine.geodetic_atmosphere);
-            # the wind and the drag force use the real state.
-            # With dp87 both read the state and the planet orientation at mid-step (engine.mid_step).
+            # With dp87, rkf78 and rkf45 the density and the wind are those of the state at mid-step
+            # (engine.mid_step); the drag force uses the real state.
             environment_state_msg = self._environment_state_msg(ctx, sc_config, sc_object)
-            proxy = geodetic_atmosphere.attach(self.scSim, ctx.env_task_name, sc_config.name, environment_state_msg,
-                                               self._mid_step_planet_msg(ctx, central_body_state_out_msg),
-                                               atmo_module.planetRadius)
-            self._geodetic_proxies.append(proxy)
-            atmo_module.addSpacecraftToModel(proxy.scStateOutMsg)
+            atmo_module.addSpacecraftToModel(environment_state_msg)
             wind_model.addSpacecraftToModel(environment_state_msg)
             density_msg = atmo_module.envOutMsgs[drag_index]
             if self.density_scale is not None:  # the density drag reads, scaled (decision MC-37)
@@ -2923,7 +2860,7 @@ class SimulationService:
                                                                            "windVelInMsg": wind_link})
                 else:
                     _journal_drag(drag_effector, sc_index, sc_config, density_link, wind_link)
-                _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, sc_index, drag_index)
+                _journal_drag_inputs(atmo_module, wind_model, sc_object, sc_index, drag_index)
             drag_index += 1
             if not sc_config.facet_shadowing:
                 self._sim().AddModelToTask(dyn_task_name, drag_effector, 100)

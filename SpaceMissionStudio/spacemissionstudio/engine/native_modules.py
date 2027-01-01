@@ -279,7 +279,7 @@ class EarthRadiationForce(_BodyForce, _module("EarthRadiationPush")):  # type: i
 
 class JacchiaRobertsAtmosphere(_Twin, _module("JacchiaRoberts")):  # type: ignore[misc]
     def _set_up(self, python) -> None:
-        self.planetRadius, self.gravity = python.planetRadius, python.gravity
+        self.gravity = python.gravity
         self.setStart((python.start_utc - datetime.min) // timedelta(microseconds=1))
         for day, (ap, f107, mean) in python.weather.days.items():
             self.addDay(day.toordinal() - 1, list(ap), f107, mean)

@@ -60,7 +60,7 @@ def _found(agrees=True):
     """A deep trace as engine.deep_trace gives it."""
     from spacemissionstudio.engine.deep_trace import DeepTrace, PayloadField, UpstreamMessage
 
-    earth = UpstreamMessage("midStepOrientation_earth", "planetOutMsg", "SpicePlanetStateMsgPayload",
+    earth = UpstreamMessage("SpiceInterfaceData", "planetStateOutMsgs[0]", "SpicePlanetStateMsgPayload",
                             ("sat-1.gravField.gravBodies[0].planetBodyInMsg",),
                             (PayloadField("PlanetName", "earth"), PayloadField("PositionVector", [0.0, 0.0, 0.0]),
                              PayloadField("handle", "<object>", "an uncommon type (object): shown as its repr")))
@@ -127,7 +127,7 @@ def test_a_deep_trace_is_shown_as_value_sheets(panel):
     assert panel.deep_summary_sheet.value("x, recorded") == "6900000"
     assert panel.deep_warnings.isHidden()
     (sheet,) = panel.deep_sheets
-    assert sheet.title_label.text() == "midStepOrientation_earth.planetOutMsg"
+    assert sheet.title_label.text() == "SpiceInterfaceData.planetStateOutMsgs[0]"
     assert sheet.value("PlanetName") == "earth" and sheet.value("PositionVector") == "0\n0\n0"
     assert sheet.source("Payload") == "read by sat-1.gravField.gravBodies[0].planetBodyInMsg"
     assert sheet.source("handle").startswith("an uncommon type")
@@ -159,7 +159,7 @@ def test_trace_inputs_runs_in_a_worker_and_shows_the_payloads(panel, qtbot):
     assert panel.deep_button.isEnabled() and panel.deep_progress.isHidden()
     assert panel.deep_summary_sheet.value("Agreement").startswith("agrees")
     sheets = {sheet.title_label.text(): sheet for sheet in panel.deep_sheets}
-    assert sheets["midStepOrientation_earth.planetOutMsg"].value("PlanetName") == "earth"
+    assert sheets["SpiceInterfaceData.planetStateOutMsgs[0]"].value("PlanetName") == "earth"
 
 
 @pytest.mark.requires_basilisk

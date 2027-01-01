@@ -239,6 +239,7 @@ class MsisDensity:
         self._weather.loadSpaceWeatherFile(str(space_weather_path))
         self._weather.epochInMsg.subscribeTo(self._epoch_msg)
         self._atmosphere = msisAtmosphere.MsisAtmosphere()
+        geodesy.use_wgs84(self._atmosphere)  # as the simulation's atmosphere
         self._atmosphere.epochInMsg.subscribeTo(self._epoch_msg)
         self._planet_msg = messaging.SpicePlanetStateMsg()
         self._atmosphere.planetPosInMsg.subscribeTo(self._planet_msg)
@@ -259,9 +260,7 @@ class MsisDensity:
         self._planet_msg.write(planet)
         for msg, position in zip(self._state_msgs, r_m):
             state = self._messaging.SCStatesMsgPayload()
-            # geodetic altitude and latitude, as the simulation's atmosphere sees them (engine.geodetic_atmosphere)
-            proxy = geodesy.atmosphere_proxy_position(position, planet.J20002Pfix, self._atmosphere.planetRadius)
-            state.r_BN_N = [float(v) for v in proxy]
+            state.r_BN_N = [float(v) for v in position]
             msg.write(state)
 
     def __call__(self, t_s: float, r_m: np.ndarray) -> np.ndarray:

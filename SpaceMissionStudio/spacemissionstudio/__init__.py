@@ -26,11 +26,6 @@ for the phased roadmap and what is/isn't implemented yet.
 
 __version__ = "2.39.0"
 
-# Before anything imports Basilisk: keep its import-time GitHub request local (F-16).
-from . import _offline  # noqa: E402
-
-_offline.install()
-
 # A process started by the command line or the GUI is guarded as they are
 # (network.GUARD_VARIABLE): its Python code reaches no other computer
 # unless a download the user started permits it.

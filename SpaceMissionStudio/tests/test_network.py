@@ -43,7 +43,6 @@ _PACKAGE = Path(network.__file__).resolve().parent
 # why it may. A new one fails the test below until it is reviewed and added.
 REVIEWED = {
     "network.py": {"urllib.request"},  # open_url: the purposes' https URLs, under a permit
-    "_offline.py": {"socket"},  # a closed port on 127.0.0.1 for Basilisk's import-time request
     "engine/kernels.py": {"pooch"},  # pooch.file_hash only; Basilisk's fetch runs under permit("support_data")
     "cfs/control.py": {"socket"},  # whether a port of this computer is in use; the link itself is C++, to 127.0.0.1 only
     "sil/native.py": {"socket"},  # names of socket options: it takes over the channel of sil/transport.py

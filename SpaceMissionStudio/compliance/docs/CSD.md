@@ -194,7 +194,6 @@ every scenario field is in `ICD_scenario_fields.md`.
 | Geodetic latitude, longitude, altitude | P (Earth) | WGS-84: a = 6378137.0 m, 1/f = 298.257223563 (RD2). For other bodies, a sphere of the body's equatorial radius. |
 | Azimuth, elevation | L | Elevation above the geodetic horizon; azimuth from North towards East |
 | Along-track, radial, cross-track offsets | H | Relative position of a follower in the chief's Hill frame (formation design) |
-| Geodetic proxy position | P | The position at the same geodetic latitude and altitude on the sphere the atmosphere model uses (finding F-07, `engine/geodesy.atmosphere_proxy_position`) |
 
 **Within a transformation:**
 
@@ -235,18 +234,16 @@ every scenario field is in `ICD_scenario_fields.md`.
 **Lower-level chains:**
 
 1. **Gravity in one step.**
-   - N → P at the middle of the integration step, from the SPICE
-     orientation shifted by −h/2 and re-orthonormalised
-     (`engine/planet_rotation.py`, F-01).
+   - N → P at the time of each stage of the step: Basilisk turns the
+     SPICE orientation by its rate (F-01). For the Moon's and Mercury's
+     fields, `engine/planet_rotation.py` turns P into the field's axes.
    - The field is evaluated in P, and the acceleration is rotated back to
      N.
 2. **Atmosphere.**
    - The position r_BN_N is rotated by N → P (SPICE) to give the geodetic
      latitude and altitude (WGS-84).
-   - These give the proxy position on Basilisk's sphere, P → N
-     (`engine/geodetic_atmosphere.py`, F-07).
-   - The density at the proxy position is the density at the true
-     geodetic point.
+   - Basilisk's models calculate them from the two radii of
+     `geodesy.use_wgs84` (F-07). The density is the one at that point.
 3. **Ground access.**
    - The site's geodetic coordinates give the site position in P, and
      `dcm_LP` gives the L axes.

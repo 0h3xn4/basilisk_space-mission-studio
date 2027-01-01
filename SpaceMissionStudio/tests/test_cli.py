@@ -1658,16 +1658,15 @@ def test_pipeline_prints_the_modules_in_execution_order_as_text(capsys):
     the connections and the inputs without a source module."""
     out = _pipeline(capsys, "01_", "text")
     lines = out.splitlines()
-    assert lines[0].startswith("Pipeline of '01 - ") and "3 modules in 1 task(s), 1 spacecraft" in lines[0]
+    assert lines[0].startswith("Pipeline of '01 - ") and "2 modules in 1 task(s), 1 spacecraft" in lines[0]
     header = next(index for index, line in enumerate(lines) if line.split()[:2] == ["#", "Spacecraft"])
-    rows = [line.split() for line in lines[header + 1:header + 4]]
+    rows = [line.split() for line in lines[header + 1:header + 3]]
     assert [(row[0], row[1], row[3], row[4], row[5]) for row in rows] == [
         ("0", "shared", "SpiceInterfaceData", "SpiceInterface", "dynTask"),
-        ("1", "shared", "midStepOrientation_earth", "MidStepPlanetOrientation", "dynTask"),
-        ("2", "sat-1", "sat-1", "Spacecraft", "dynTask")]
-    assert rows[2][2] == "hub"
-    assert "Connections (2):" in out
-    assert "  midStepOrientation_earth.planetOutMsg -> sat-1.gravField.gravBodies[0].planetBodyInMsg" in out
+        ("1", "sat-1", "sat-1", "Spacecraft", "dynTask")]
+    assert rows[1][2] == "hub"
+    assert "Connections (1):" in out
+    assert "  SpiceInterfaceData.planetStateOutMsgs[0] -> sat-1.gravField.gravBodies[0].planetBodyInMsg" in out
     assert "Inputs without a source module (1):\n  SpiceInterfaceData.epochInMsg" in out
 
 

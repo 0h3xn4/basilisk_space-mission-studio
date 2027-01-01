@@ -465,20 +465,20 @@ def density_at(r_pcpf_m, sun_pcpf, when_utc: datetime, weather: SpaceWeather) ->
 MODEL_TAG = "jacchiaRobertsAtmosphere"
 
 
-def make_module(start_utc: datetime, weather: SpaceWeather, planet_radius_m: float):
+def make_module(start_utc: datetime, weather: SpaceWeather):
     """The atmosphere module for a run starting at ``start_utc``: a
     Basilisk ``SysModel`` with the interface of Basilisk's atmosphere
-    models (``addSpacecraftToModel``, ``envOutMsgs``, ``planetPosInMsg``,
-    ``planetRadius``), plus ``sunPosInMsg``.
+    models (``addSpacecraftToModel``, ``envOutMsgs``, ``planetPosInMsg``),
+    plus ``sunPosInMsg``.
 
-    The spacecraft states it is given are ``engine.geodetic_atmosphere``'s
-    proxies: their altitude above ``planet_radius_m`` and their latitude on
-    that sphere are the WGS-84 geodetic ones. Without a Sun message it
-    takes :func:`sun_direction_eci`."""
+    Its altitude and latitude are the WGS-84 geodetic ones
+    (:func:`geodesy.pcpf_to_geodetic`), as ``geodesy.use_wgs84`` gives
+    Basilisk's own models. Without a Sun message it takes
+    :func:`sun_direction_eci`."""
     import numpy as np
     from Basilisk.architecture import messaging, sysModel
 
-    from . import native_modules
+    from . import geodesy, native_modules
 
     class JacchiaRobertsAtmosphere(sysModel.SysModel):
         gravity = G_ZERO  # [m/s^2]
@@ -486,7 +486,6 @@ def make_module(start_utc: datetime, weather: SpaceWeather, planet_radius_m: flo
         def __init__(self):
             super().__init__()
             self.ModelTag = MODEL_TAG
-            self.planetRadius = float(planet_radius_m)  # [m] the proxies' sphere
             self.envMinReach = -1.0  # [m] as AtmosphereBase: no limit
             self.envMaxReach = -1.0
             self.planetPosInMsg = messaging.SpicePlanetStateMsgReader()
@@ -525,10 +524,8 @@ def make_module(start_utc: datetime, weather: SpaceWeather, planet_radius_m: flo
             mjd = gmat_mjd(when)
             for reader, out in zip(self.scStateInMsgs, self.envOutMsgs):
                 r_p = dcm @ (np.asarray(reader().r_BN_N, dtype=float) - r_planet)
-                radius = math.hypot(*r_p)
-                height_km = (radius - self.planetRadius) / 1e3
-                latitude = math.asin(max(-1.0, min(1.0, float(r_p[2]) / radius)))
-                found = density(height_km, (float(r_p[0]), float(r_p[1])), sun_p, latitude, mjd, f107, f107a, kp)
+                latitude, _longitude, altitude_m = geodesy.pcpf_to_geodetic(r_p)
+                found = density(altitude_m / 1e3, (float(r_p[0]), float(r_p[1])), sun_p, latitude, mjd, f107, f107a, kp)
                 payload = messaging.AtmoPropsMsgPayload()
                 payload.neutralDensity = found.density_kg_m3
                 payload.localTemp = found.temperature_k

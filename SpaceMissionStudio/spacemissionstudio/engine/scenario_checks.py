@@ -847,10 +847,10 @@ def _recording_warnings(scenario) -> list[str]:
                                limit=f"{factor:g} x {interval_s:g} s")]
 
 
-# Above this dynamics step the position error grows quickly, whatever the
-# integrator tolerance: in a one-day two-body run (7000 km, Kepler as the
-# reference) it was under 2 cm at 60 s, 0.9 m at 120 s, 11 m at 300 s and
-# 8.6 km at 1800 s (audit E3, 2026-10-27): checks.long_step_s.
+# Above this dynamics step the position error grows: in a one-day two-body
+# run with rkf78 (7000 km, Kepler as the reference) it was under 1 cm at 60 s,
+# 0.7 m at 120 s, 4.8 m at 300 s and 7.5 m at 1800 s (audit E3, measured again
+# 2027-01-01 when Basilisk turned the planet, B213-12): checks.long_step_s.
 
 
 # The fixed-step integrators lose far more per step (audit SIM-01, measured
@@ -873,7 +873,7 @@ def integrator_warnings(sim_settings, scenario=None) -> list[str]:
     if sim_settings.integrator == "rk2" and step_s > (limit_s := rule("long_step_rk2_s", scenario)):
         return [Finding(f"with rk2 at a {step_s:g} s step the orbit is far off: a one-day LEO orbit was 130 km "
                         "off at 10 s and 1 km at 1 s "
-                        f"-- use rkf78 (2 cm at 60 s), or a step of {limit_s:g} s or less", "step.low_order",
+                        f"-- use rkf78 (1 cm at 60 s), or a step of {limit_s:g} s or less", "step.low_order",
                         actual=f"{step_s:g} s", limit=f"{limit_s:g} s")]
     return []
 
@@ -892,16 +892,16 @@ def _step_warnings(scenario) -> list[str]:
     step_s = scenario.sim_settings.dynamics_task_rate_s  # [s]
     if scenario.sim_settings.integrator == "dp87":
         long_step_s = rule("long_step_prince_dormand_s", scenario)  # [s]
-        measured = "thirty days in a 700 km orbit were 380 m off at 300 s, 1.4 km at 600 s and 14.5 km at 900 s"
+        measured = "thirty days in a 700 km orbit were 29 m off at 300 s, 289 m at 600 s and 304 m at 900 s"
         if _all_sun_earth_libration(scenario) and rule("long_step_libration_s", scenario) > long_step_s:
             long_step_s = rule("long_step_libration_s", scenario)  # [s]
-            measured = "on a Sun-Earth L2 halo ten days were 14 m off at 600 s and 7 km at 3600 s"
+            measured = "on a Sun-Earth L2 halo ten days were 11 m off at 600 s and 404 m at 3600 s"
     elif _all_sun_earth_libration(scenario):
         long_step_s = rule("long_step_libration_s", scenario)  # [s]
-        measured = "on a Sun-Earth L2 halo ten days were 14 m off at 600 s and 7 km at 3600 s"
+        measured = "on a Sun-Earth L2 halo ten days were 11 m off at 600 s and 404 m at 3600 s"
     else:
         long_step_s = rule("long_step_s", scenario)  # [s]
-        measured = "a one-day two-body test was 11 m off at 300 s and 8.6 km at 1800 s"
+        measured = "a one-day two-body test was 5 m off at 300 s and 8 m at 1800 s"
     if step_s <= long_step_s:
         return []
     return [Finding(f"the dynamics step is {step_s:g} s: above {long_step_s:g} s the orbit loses accuracy "

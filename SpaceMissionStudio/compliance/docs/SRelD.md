@@ -762,8 +762,7 @@ Planned, in order:
    build the tool (`docs/definition-of-done.md`).
 
 Basilisk 2.13.0 fixes F-01 and offers the values for F-07. The app's two
-workarounds can go now. That moves results a little, so it is a change of
-its own (decision B213-6, H10).
+workarounds are gone since 2027-01-01 (decisions B213-12 and B213-13, H10).
 
 ## 8 Release records
 

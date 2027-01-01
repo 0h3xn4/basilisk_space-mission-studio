@@ -42,7 +42,7 @@ ESA AD10 (EOP-FM/2024-07-177 v3.0) is cited by identifier only.
 | 0 | Every requirement extracted: 2089 rows in five CSVs; category C tailoring |
 | 1 | Gap analysis and compliance matrix; remediation plan R01–R15; decisions D1–D8 approved |
 | 2 | R01–R12: Basilisk pin; frame and time layer; TLE/SGP4; IERS-based Earth orientation; WGS-84 stations; environment constants; real space weather (D-01); WMM (D-04); CCSDS OPM/OMM/OEM; coding standard, CI, metrics, traceability |
-| 3 | R13: validation against GMAT R2026a, IERS 20 C04, SOFA and the reused packages' tests (V-01, V-02, V-04 to V-08). Findings F-01 to F-08; two Basilisk accuracy defects corrected in the tool without modifying Basilisk (F-01 gravity, F-07 drag) |
+| 3 | R13: validation against GMAT R2026a, IERS 20 C04, SOFA and the reused packages' tests (V-01, V-02, V-04 to V-08). Findings F-01 to F-08; two Basilisk accuracy defects corrected in the tool without modifying Basilisk (F-01 gravity, F-07 drag); since 2027-01-01 by Basilisk 2.13.0 itself |
 | 4 | R14: 16 documents to their DRDs (all sections present, checked by `check_drds.py`), generated parts kept current by CI. R15: security analysis, with script-block consent, a safe condition evaluator, download and release checksums, and security lint. Human actions H01–H13. |
 
 **Documents (`docs/`):**

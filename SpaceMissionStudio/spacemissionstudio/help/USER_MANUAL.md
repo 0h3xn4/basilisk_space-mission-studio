@@ -3434,12 +3434,12 @@ tides, thermal re-radiation, outgassing and thermospheric winds.
 
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
-day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
-and 8.6 km at 1800 s. rkf45 was 6 cm wrong at 60 s and 2 cm at 10 s.
+day in a 7000 km orbit. The orbit was 1 cm wrong at 60 s, 5 m at 300 s
+and 8 m at 1800 s. rkf45 was 5 cm wrong at 60 s and 2 cm at 10 s.
 
 The limit is 600 s when every spacecraft flies a Sun-Earth
 libration-point orbit (`checks.long_step_libration_s`). Ten days on an
-L2 halo orbit were 14 m wrong at 600 s. Earth-Moon libration-point
+L2 halo orbit were 11 m wrong at 600 s. Earth-Moon libration-point
 orbits keep the 60 s limit: the Moon moves too far in a long step.
 
 **Long runs: dp87.** For an orbit-only run of months or years, choose

@@ -364,7 +364,10 @@ def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_mag
     assert len(journal.last("msisAtmosphere", "swDataInMsgs").value) == 23
     reach = journal.last("msisAtmosphere", "envMaxReach")
     assert (reach.source, reach.unit) == (build_journal.BASILISK_DEFAULT, "m")
-    assert journal.last("msisAtmosphere", "scStateInMsgs[0]").value == f"geodeticProxy_{name}.scStateOutMsg"
+    assert journal.last("msisAtmosphere", "scStateInMsgs[0]").value == f"{name}.scStateOutMsg"
+    polar = journal.last("msisAtmosphere", "planetPolarRadius")
+    assert (polar.value, polar.unit) == (service.atmosphere_module.getPlanetPolarRadius(), "m")
+    assert polar.value == pytest.approx(6356752.314, abs=1e-3)  # [m] WGS-84
     assert journal.last("zeroWind", "scStateInMsgs[0]").detail == "spacecraft[0].enable_drag"
 
     spice = service.spice_object
@@ -378,8 +381,9 @@ def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_mag
     assert frames.value == list(spice.planetFrames)
     assert frames.source == (build_journal.ENGINE_DEFAULT if service.earth_frame == "ITRF93"
                              else build_journal.BASILISK_DEFAULT)
-    shift = journal.last("midStepOrientation_earth", "shift_s")
-    assert shift.value == -0.5 * scenario.sim_settings.dynamics_task_rate_s and shift.unit == "s"
+    turning = journal.last("gravBody.earth", "planetBodyInMsg")
+    assert (turning.value, turning.source) == ("SpiceInterfaceData.planetStateOutMsgs[0]",
+                                               build_journal.BASILISK_DEFAULT)
 
     shadow = journal.last("eclipse", "planetInMsgs")
     assert shadow.value == ["SpiceInterfaceData.planetStateOutMsgs[0]"]

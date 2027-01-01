@@ -307,14 +307,15 @@ def test_only_the_gravity_reads_the_axes_of_the_field(body, orbit_km):
     from spacemissionstudio.engine.service import SimulationService
 
     scenario = _scenario(body, 4, orbit_km, 90.0, 0.0)
-    scenario.sim_settings.dynamics_task_rate_s = 1.0  # [s]
     service = SimulationService(scenario)
     service.build()
-    turned, = [m for m in service._planet_orientation_modules if m.ModelTag == f"midStepOrientation_{body}"]
-    spice = np.array(service._planet_state_out_msgs[body].read().J20002Pfix)
-    gravity = np.array(turned.planetOutMsg.read().J20002Pfix)
-    # Half a 1 s step turns the Moon by 1.3e-6 rad and Mercury by 6e-7; the rotations are 5e-4 and 3.8e-3 rad.
-    np.testing.assert_allclose(gravity @ spice.T, gravity_field.field_axes(body), rtol=0.0, atol=2e-6)
+    turned, = [m for m in service._field_axes_modules if m.ModelTag == f"fieldAxes_{body}"]
+    spice, gravity = service._planet_state_out_msgs[body].read(), turned.planetOutMsg.read()
+    axes = gravity_field.field_axes(body)
+    np.testing.assert_allclose(gravity.J20002Pfix, axes @ np.array(spice.J20002Pfix), rtol=0.0, atol=1e-15)
+    rate = np.array(spice.J20002Pfix_dot)  # [1/s] Basilisk turns the body with it inside a step
+    assert rate.any()
+    np.testing.assert_allclose(gravity.J20002Pfix_dot, axes @ rate, rtol=0.0, atol=1e-20)
     assert gravity_field.frame_turns(body, 0) == gravity_field.frame_turns("mars barycenter", 4) == {}
 
 

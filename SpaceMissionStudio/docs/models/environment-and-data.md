@@ -6,7 +6,7 @@ the environment, and the checks that it does on the data.
 **Code:**
 
 - `spacemissionstudio/engine/spaceweather.py`;
-- `engine/atmosphere_tables.py`, `engine/geodetic_atmosphere.py`;
+- `engine/atmosphere_tables.py`, `engine/geodesy.py`;
 - `engine/earth_orientation.py`, `engine/tle.py`;
 - `engine/scenario_checks.py`, `engine/mean_elements.py`.
 
@@ -19,8 +19,9 @@ the environment, and the checks that it does on the data.
 A run with drag reads the density of one of four models. The scenario
 chooses it: `space_weather.atmosphere_model` (**Scenario › Environment**,
 **Atmosphere model**). Three are Basilisk's; Jacchia-Roberts is GMAT's,
-ported. The altitude that the model gets is the WGS-84 geodetic altitude
-(`engine/geodetic_atmosphere.py`).
+ported. Each one uses the WGS-84 geodetic altitude. Basilisk's models
+calculate it themselves, from the two radii that `engine/geodesy.py` gives
+them (decision B213-13).
 
 | Model | Name | Density from | Use it for |
 |---|---|---|---|

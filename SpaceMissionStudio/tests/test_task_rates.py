@@ -175,15 +175,14 @@ def test_the_dynamics_process_runs_dynamics_then_environment_then_flight_softwar
 
 @pytest.mark.requires_basilisk
 def test_the_drag_environment_moves_to_its_task_with_its_mid_step_state():
-    """Template 42 (tabular atmosphere, drag, rkf78): the atmosphere, its
-    geodetic proxy and the mid-step state in envTask, the mid-step state
-    moved half the environment's step (TRATE-2)."""
+    """Template 42 (tabular atmosphere, drag, rkf78): the atmosphere and
+    the mid-step state in envTask, the mid-step state moved half the
+    environment's step (TRATE-2)."""
     service, tasks = _tasks(_short("42", environment=60.0))
     env = _tags(tasks["envTask"])
     assert "tabularAtmosphere" in env and any(tag.startswith("midStepState_") for tag in env)
     state = next(iter(service._mid_step_states.values()))
     assert state.shift_s == 30.0 and state.shift_at_start
-    assert service._env_planet_orientation is not None and service._env_planet_orientation.shift_s == 30.0
 
 
 # -- the run ---------------------------------------------------------------------------------------------------

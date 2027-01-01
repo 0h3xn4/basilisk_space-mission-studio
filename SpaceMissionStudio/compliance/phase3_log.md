@@ -93,7 +93,21 @@ Done by the steps of SMP 8.1 (decisions B213-1 to B213-6).
 * F-07: the atmosphere models can compute geodetic values
   (`setPlanetPolarRadius`). The default is still a sphere.
 * F-16: `dataFetcher` no longer contacts github.com at import.
-* The workarounds stay until a change of its own removes them (B213-6).
+* The workarounds were removed in a change of its own (next section).
+
+## The workarounds for F-01, F-07 and F-16 removed (2027-01-01)
+
+Step 4 of SMP 8.1, decisions B213-12 to B213-14.
+
+* F-01: the gravity model reads SPICE's own message. V-04: two-body
+  0.004 m, 20 x 20 field 0.136 m (0.126 m before; on the same UTC
+  0.162 m, 0.176 m before), third body 0.009 m. A two-body day with dp87
+  at 1800 s is 5 mm from Kepler, and with rkf78 7.5 m (8.6 km before).
+* F-07: Basilisk's atmosphere models calculate the WGS-84 altitude and
+  latitude (`geodesy.use_wgs84`). V-04: drag 780 m, as before.
+* F-16: `_offline.py` is gone. The import of Basilisk through the tool
+  tries no connection and no name lookup (`tests/test_offline.py`).
+* V-01, V-02, V-05 and V-06 pass with the same tolerances.
 
 ## Open
 

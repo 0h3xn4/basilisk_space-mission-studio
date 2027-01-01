@@ -49,8 +49,8 @@ delivery of the changed version.
   - new Python, Qt or operating-system versions;
   - data-source changes: the CelesTrak and NAIF formats.
 - **Perfective:** features.
-- **Preventive:** dropping workarounds when Basilisk fixes F-01 and F-07,
-  in the requalification of that release (decision 16, H10).
+- **Preventive:** dropping workarounds when Basilisk fixes their cause, as
+  those for F-01 and F-07 (decision 16, H10).
 
 **Boundaries:**
 - Maintenance starts when an SPR or SMR is received: a GitHub issue,
@@ -157,8 +157,10 @@ Do these steps before you change `QUALIFIED_BASILISK_VERSION`:
 5. Update the SRF.
 
 Done for 2.13.0 on 2026-12-27. The three faults of step 3 are fixed or can
-be avoided in 2.13.0. Removing the workarounds moves results again. So step
-4 is a change of its own (decision B213-6, BACKLOG.md).
+be avoided in 2.13.0. Step 4 was a change of its own, on 2027-01-01
+(decisions B213-12 to B213-14). For a next release, step 3 is now: the
+tests `test_planet_rotation.py`, `test_geodesy.py` and `test_offline.py`
+still pass.
 
 ## 9 Maintenance environment
 
