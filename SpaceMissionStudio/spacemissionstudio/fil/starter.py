@@ -20,15 +20,15 @@ FW-7): what a scenario offers to test, the starter files, and the new
 project. The GUI (``gui.firmware_wizard``) only shows and asks.
 
 * :func:`choices` -- design section 5.2, step 1: the attitude flight
-  software of each spacecraft that can be exported, or its control law
-  alone (decision CTL-9), the reaction wheel
+  software of each spacecraft that can be exported, empty or complete in C
+  (decision CFT-2), or its control law alone (decision CTL-9), the reaction wheel
   interface for each wheel, or for all wheels of a spacecraft, and the
   magnetorquer interface for its torque rods (slice FIL-30) and the thruster
   valve interface for its thrusters (slice FIL-31).
 * :func:`starter_files` and :func:`write_starter` -- step 2: the
   interface header, a stub that compiles and a ``README.md`` (for the
-  attitude flight software: the export's ``fsw_adapter.c``; for a control
-  law: ``control_law.c``, a law that works); an existing
+  attitude flight software: the export's ``fsw_adapter.c``, or a complete
+  flight software; for a control law: ``control_law.c``, a law that works); an existing
   file is never overwritten.
 * :func:`new_project` -- steps 3 and 4: the project, with an id of its
   own, checked as the scenario checks it.
@@ -39,7 +39,7 @@ from __future__ import annotations
 import copy
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..schema import firmware as firmware_schema
@@ -59,6 +59,9 @@ GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, v
                     "heater": (("heater", 1, "Heater control, version 1"),),
                     "data_handling": (("data_handling", 1, "Data handling, version 1"),)}
 
+#: The starter that is a complete flight software in C (decision CFT-2), as :attr:`Choice.starter`.
+COMPLETE = "complete"
+
 
 @dataclass(frozen=True)
 class Choice:
@@ -70,6 +73,7 @@ class Choice:
     version: int
     spacecraft: str
     devices: tuple[str, ...] = ()
+    starter: str = ""  # COMPLETE: files that fly the spacecraft, in place of an empty adapter
 
     @property
     def is_attitude(self) -> bool:
@@ -83,10 +87,12 @@ class Choice:
 
 def choices(scenario) -> list[Choice]:
     """What the scenario offers (decision FW-1): per spacecraft, its
-    attitude flight software and its control law when it can be exported, then each wheel
+    attitude flight software, empty or complete (:func:`missing_for_complete`),
+    and its control law when it can be exported, then each wheel
     interface for all its wheels and for each wheel, then the magnetorquer
     interface for its 1 to 3 torque rods and the thruster valve interface
     for its 1 to 8 thrusters."""
+    from ..fsw_export import flight_software_starter
     from ..fsw_export.capture import CaptureError, check_exportable
 
     found = []
@@ -98,6 +104,9 @@ def choices(scenario) -> list[Choice]:
         else:
             found.append(Choice(f"{spacecraft.name}: attitude flight software", firmware_schema.ATTITUDE_FSW, 1,
                                 spacecraft.name))
+            if not flight_software_starter.missing(spacecraft):
+                found.append(Choice(f"{spacecraft.name}: complete flight software in C", firmware_schema.ATTITUDE_FSW, 1,
+                                    spacecraft.name, starter=COMPLETE))
             if spacecraft.fsw_mode not in MODES_WITH_OWN_CONTROLLER:
                 found.append(Choice(f"{spacecraft.name}: control law in C", firmware_schema.CONTROL_LAW, 1,
                                     spacecraft.name))
@@ -110,6 +119,22 @@ def choices(scenario) -> list[Choice]:
                       for name in wheels]
         found += _group_choices(spacecraft)
     return found
+
+
+def missing_for_complete(scenario, spacecraft_name: str) -> list[str]:
+    """What the spacecraft lacks for the complete flight software in C."""
+    from ..fsw_export import flight_software_starter
+
+    return flight_software_starter.missing(next(sc for sc in scenario.spacecraft if sc.name == spacecraft_name))
+
+
+def choices_of(scenario, project) -> list[Choice]:
+    """The starters that fit ``project``, a project of the scenario: one, or
+    for the attitude flight software of a spacecraft with the hardware two."""
+    return [replace(choice, devices=tuple(project.devices)) for choice in choices(scenario)
+            if (choice.spacecraft, choice.kind, choice.version)
+            == (project.spacecraft, project.interface.kind, project.interface.version)
+            and choice.devices in ((), tuple(project.devices))]
 
 
 def _group_choices(spacecraft) -> list[Choice]:
@@ -160,7 +185,7 @@ def _readme(choice: Choice, names: list[str]) -> str:
 def starter_files(choice: Choice, capture=None, scenario=None) -> dict[str, str]:
     """The starter files of ``choice`` by name (decision FW-3). The
     attitude flight software needs ``capture`` (its ports), a control law
-    ``scenario`` too (its gains)."""
+    and a complete flight software ``scenario`` too (their gains)."""
     if choice.is_control_law:
         from ..fsw_export import sources
         from ..fsw_export.own_law import HEADER
@@ -168,6 +193,12 @@ def starter_files(choice: Choice, capture=None, scenario=None) -> dict[str, str]
         if capture is None or scenario is None:
             raise ValueError("the control law's starter needs the scenario and the spacecraft's ports (a capture)")
         files = {"control_law.c": law_starter(scenario, capture), "control_law.h": sources.read_text(HEADER)}
+    elif choice.starter == COMPLETE:
+        from ..fsw_export import flight_software_starter
+
+        if capture is None or scenario is None:
+            raise ValueError("the flight software's files need the scenario and the spacecraft's ports (a capture)")
+        return flight_software_starter.files(scenario, capture)  # with a README.md of its own
     elif choice.is_attitude:
         from ..fsw_export.generate import adapter_template
 

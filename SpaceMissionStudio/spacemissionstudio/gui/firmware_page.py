@@ -350,6 +350,11 @@ class FirmwarePage(QWidget):
         column = QVBoxLayout(tab)
         self.source_sheet = ValueSheet("Project")
         column.addWidget(self.source_sheet)
+        from .firmware_starter import StarterRow
+
+        self.starter = StarterRow()  # for a project whose files are not there yet (decision CFT-3)
+        self.starter.written.connect(self.refresh)
+        column.addWidget(self.starter)
         self.files = DataTable("No C file in the folder matches the project's patterns.")
         column.addWidget(self.files, 1)
         return tab
@@ -556,6 +561,7 @@ class FirmwarePage(QWidget):
             ("C standard", source.c_standard, ""), ("Warnings", source.warnings, ""),
             ("Patterns", ", ".join(source.include) + (f"; not {', '.join(source.exclude)}" if source.exclude else ""),
              "")])
+        self.starter.set_project(self._scenario, project, folder)
         known = self._files.get(project.id)
         self._fill_files(known if known is not None else [])
         if folder is not None and folder.is_dir():
@@ -564,7 +570,10 @@ class FirmwarePage(QWidget):
             self._scans = [s for s in self._scans if s.isRunning()] + [scan]
             start_detached(scan)
         else:
-            self.files.empty_label.setText("The source folder is not there: check the project's folder.")
+            self.files.empty_label.setText("The source folder is not there yet: save the scenario, then press Create Starter "
+                                           "Files." if folder is None else
+                                           "The source folder is not there yet. Create Starter Files makes it, or choose "
+                                           "another folder in Setup.")
             self._fill_files([])
 
     def _fill_files(self, files) -> None:
