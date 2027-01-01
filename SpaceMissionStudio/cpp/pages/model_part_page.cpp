@@ -337,6 +337,7 @@ placeRow(Form& form, bool alone)
         button("point_button", "Point an axis...", "Turns the part so one of its own axes points along a body axis.");
     auto* mirror = new QToolButton;
     mirror->setObjectName("mirror_button");
+    mirror->setProperty("tertiary", true); // framed, as the buttons beside it
     mirror->setText("Mirror copy");
     mirror->setPopupMode(QToolButton::InstantPopup);
     mirror->setToolTip("Adds a mirrored copy of this part across a body plane, with +y and -y swapped in its name (for a y "

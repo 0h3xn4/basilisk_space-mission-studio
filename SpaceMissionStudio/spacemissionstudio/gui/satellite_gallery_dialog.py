@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QC
 from ..engine import satellite_gallery as gallery
 from .theme import SPACE, TOKENS, set_role, ui_font
 from .value_sheet import ValueSheet
-from .widgets import ComboBox, ScrollBody, set_table_look
+from .widgets import ComboBox, ScrollBody, paint_picture_ground, set_table_look
 
 CARD_PICTURE = QSize(168, 112)  # [px] a card's picture
 DETAIL_PICTURE = QSize(300, 200)  # [px] the chosen satellite's
@@ -104,6 +104,7 @@ class _CardDelegate(QStyledItemDelegate):
         inside = option.rect.adjusted(SPACE["sm"], SPACE["sm"], -SPACE["sm"], -SPACE["sm"])
         ratio = widget.devicePixelRatioF() if widget is not None else 1.0
         painter.save()
+        paint_picture_ground(painter, QRect(inside.topLeft(), CARD_PICTURE))
         painter.drawPixmap(inside.topLeft(), self._pictures.get(satellite.key, CARD_PICTURE, ratio))
         name_font = ui_font("body", "semibold")
         below = QRect(inside.left(), inside.top() + CARD_PICTURE.height() + SPACE["xs"], inside.width(),

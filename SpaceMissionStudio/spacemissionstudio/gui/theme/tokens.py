@@ -137,6 +137,9 @@ ON_ACCENT = {"light": "#FFFFFF", "dark": "#0B0D10", "dim": "#1B1E23"}
 SOFT_SHARE = {"light": 0.07, "dark": 0.16, "dim": 0.16}  # [-]
 # Text selection inside fields: the accent at this share.
 TEXT_SELECTION_SHARE = {"light": 0.22, "dark": 0.34, "dim": 0.34}  # [-]
+# bg.picture: the ground under a satellite's picture (LK-10). Its solar arrays
+# are near black, so a dark theme puts a lighter ground under them.
+PICTURE_SHARE = {"light": 0.0, "dark": 0.24, "dim": 0.20}  # [-]
 # Disabled text: text.primary at this share over the surface. WCAG 1.4.3
 # exempts inactive controls; it is kept at 3:1 all the same, so a disabled
 # command and the reason it is disabled still read (audit 2026-12 VC-10:
@@ -176,6 +179,7 @@ def _build(mode: str) -> dict[str, str]:
     t["border.control"] = mix(t["text.primary"], surface, CONTROL_BORDER_SHARE[mode])
     t["text.disabled"] = mix(t["text.primary"], surface, DISABLED_SHARE[mode])
     t["text.on_accent"] = ON_ACCENT[mode]
+    t["bg.picture"] = mix(t["text.primary"], surface, PICTURE_SHARE[mode])
     t["text.link"] = t.get("text.link", accent)
     toward = "#000000" if mode == "light" else "#FFFFFF"
     t["accent.hover"] = mix(toward, accent, ACCENT_STEP["hover"])

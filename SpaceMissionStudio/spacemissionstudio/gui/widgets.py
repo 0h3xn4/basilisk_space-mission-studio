@@ -46,8 +46,8 @@ import weakref
 from dataclasses import dataclass
 from decimal import Decimal
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QPalette, QValidator, QWindow
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QColor, QPainter, QPalette, QValidator, QWindow
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
@@ -83,7 +83,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import createdByPython, invalidate, isValid
 
 from .native_numbers import is_number, number
-from .theme import FIELD_WIDTH, LABEL_COLUMN_MAX_PX, ROW_HEIGHT, SPACE, set_role
+from .theme import FIELD_WIDTH, GROUP_TITLE_HEIGHT, LABEL_COLUMN_MAX_PX, RADIUS, ROW_HEIGHT, SPACE, TOKENS, set_role
 
 # The flags of a window of its own: a title bar with the system menu,
 # minimise, maximise and close (the 3D model editor, the viewers).
@@ -505,9 +505,10 @@ class ComboBox(_IgnoreWheel, QComboBox):
         option = QStyleOptionComboBox()
         self.initStyleOption(option)
         painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
-        if self.currentIndex() < 0 and self.placeholderText():
+        empty = self.placeholderText() or ("None" if self.count() == 0 else "")
+        if self.currentIndex() < 0 and empty:  # nothing to choose: said, not an empty field (LK-14)
             option.palette.setBrush(QPalette.ColorRole.ButtonText, option.palette.placeholderText())
-            option.currentText = self.placeholderText()
+            option.currentText = empty
         field = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
                                             QStyle.SubControl.SC_ComboBoxEditField, self)
         room = field.width() - option.iconSize.width() * (not option.currentIcon.isNull()) - SPACE["md"]
@@ -825,6 +826,9 @@ def style_row_numbers(boxes: list, unit: str | None = None) -> None:
             box.setMinimumWidth(min(box.minimumSizeHint().width(), VECTOR_FIELD_MIN_WIDTH_PX))
 
 
+NO_MAXIMUM = 16777215  # [px] Qt's QWIDGETSIZE_MAX, which PySide6 does not export
+
+
 # -- optional groups (UI overhaul M4a) --------------------------------------------
 
 def _set_collapsed(group: QGroupBox, collapsed: bool) -> None:
@@ -834,10 +838,12 @@ def _set_collapsed(group: QGroupBox, collapsed: bool) -> None:
         for child in hidden:
             child.hide()
         group._sms_collapsed = hidden
+        group.setMaximumHeight(GROUP_TITLE_HEIGHT)  # Qt counts a title twice, in the margin and in the least height
     else:
         for child in getattr(group, "_sms_collapsed", []):
             child.show()
         group._sms_collapsed = []
+        group.setMaximumHeight(NO_MAXIMUM)
 
 
 def collapse_optional_groups(root: QWidget) -> None:
@@ -1563,6 +1569,18 @@ class RowHeightDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index) -> QSize:  # noqa: N802 -- Qt's name
         return super().sizeHint(option, index).expandedTo(QSize(0, ROW_HEIGHT))
+
+
+def paint_picture_ground(painter: QPainter, rect: QRect) -> None:
+    """The ground a satellite's picture stands on (LK-10): a rounded tile,
+    lighter than a dark theme's surface, so that near-black solar arrays
+    show; the surface itself in the light theme."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(TOKENS["bg.picture"]))
+    painter.drawRoundedRect(rect, RADIUS["control"], RADIUS["control"])
+    painter.restore()
 
 
 def set_table_look(view: QTableView, numeric=(), rows: bool = True, docked: bool = False) -> QTableView:

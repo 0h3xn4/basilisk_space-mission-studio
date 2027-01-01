@@ -89,7 +89,7 @@ powerPage(Form& form, const PageContext&)
     form.count("budgets.modes", "System modes");
     form.count("budgets.buses", "Buses");
     form.count("budgets.version", "Section version", {});
-    form.hint("Edit the section in the Budgets area (Ctrl+5). The run does not use it.");
+    form.hint("Edit it under Model › Equipment list (Ctrl+5). The run does not use it.");
     form.finish();
     form.on("budgets", [budgets](const QJsonValue& value) { budgets->setVisible(value.isObject()); });
 }

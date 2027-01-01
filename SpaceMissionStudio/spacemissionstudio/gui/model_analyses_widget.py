@@ -39,8 +39,10 @@ from . import analysis_traces, copy_as_script, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox, DoubleSpinBox, layout_item_widget
+from .widgets import ComboBox, DoubleSpinBox, layout_item_widget, set_off_reason
 
+_NO_SPACECRAFT = ("No run yet, or no spacecraft of it sets model analyses. Set them in the 3D model editor, page Analyses, "
+                  "then run.")
 _TABLES = (("disturbance_torques", "Disturbance torques"), ("blinding", "Sensor blinding"),
            ("antenna_obstruction", "Antenna obstruction during passes"), ("array_shading", "Array shading"),
            ("surface_exposure", "Surface exposure (atomic oxygen, sun hours)"),
@@ -91,6 +93,7 @@ class ModelAnalysesWidget(QWidget):
         self._dirty = False  # lazy: a run came while hidden
         self.report = None
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)  # the page's inset is the area's
         top = QHBoxLayout()
         top.addWidget(QLabel("Spacecraft"))
         self.spacecraft_combo = ComboBox()
@@ -168,6 +171,7 @@ class ModelAnalysesWidget(QWidget):
         self.spacecraft_combo.blockSignals(True)
         self.spacecraft_combo.clear()
         self.spacecraft_combo.addItems(names)
+        set_off_reason(self.spacecraft_combo, bool(names), _NO_SPACECRAFT)
         self.spacecraft_combo.blockSignals(False)
         if self._lazy and not self.isVisible():
             self._dirty = True

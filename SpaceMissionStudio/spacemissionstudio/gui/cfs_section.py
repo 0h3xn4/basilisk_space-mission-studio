@@ -127,7 +127,7 @@ class CfsSection(QWidget):
         self._test: _Test | None = None
         self._repeat = ""  # the record that the next runs repeat
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, SPACE["md"], 0, 0)  # as a section of the Run page (LK-15)
         layout.setSpacing(SPACE["sm"])
         layout.addWidget(set_role(QLabel("NASA cFS"), role="section-title"))
         layout.addWidget(_note("Puts the messages of the flight software on the Software Bus of a cFS (core Flight System) "

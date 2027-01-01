@@ -246,6 +246,7 @@ class ResultsOverview(QWidget):
         content.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         scroll.setWidget(content)
         layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)  # the page's inset is the area's
         header = QHBoxLayout()
         self.title_label = set_role(QLabel(), role="section-title")
         header.addWidget(self.title_label)

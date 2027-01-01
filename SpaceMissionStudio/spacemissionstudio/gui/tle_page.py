@@ -38,7 +38,7 @@ from .data_table import DataTable, Row
 from .feedback import report, show_toast
 from .field_rows import labelled, together
 from .model_worker import SerialWorker
-from .theme import SPACE, mono_font, set_role
+from .theme import FIELD_WIDTH, SPACE, mono_font, set_role
 from .value_sheet import NoteList
 from .widgets import ComboBox, EmptyState, NumberField, SpinBox, flow_row
 
@@ -88,6 +88,8 @@ class TLEPage(QWidget):
                                     "behind it")
         self.end_field = NumberField("d", 0.0, 1e5, 4, 0.5, DEFAULT_DAYS)
         self.end_field.setToolTip("The end of the part to fit, in days after the run's epoch")
+        for field in (self.start_field, self.end_field):
+            field.setMinimumWidth(FIELD_WIDTH["number"])  # a run's length in days has many digits
         self.epoch_combo = ComboBox()
         self.epoch_combo.addItem("Start of the part", tle_fit.START)
         self.epoch_combo.addItem("End of the part", tle_fit.END)

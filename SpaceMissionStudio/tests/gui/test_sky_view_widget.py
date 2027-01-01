@@ -102,7 +102,7 @@ def test_the_sky_view_shows_the_run_and_follows_the_time_cursor(qtbot):
     assert widget.stack.currentIndex() == 1
     assert widget.spacecraft_combo.currentText() == "smallsat-1"
     headers = [widget.table.view.model().headerData(c, Qt.Orientation.Horizontal) for c in range(12)]
-    assert "Earth exclusion [deg]" in "".join(headers).replace("°", "deg")
+    assert "Earth exclusion [deg]" in "".join(headers).replace("\n", " ").replace("°", "deg")
     row = _row(widget, "st-1")
     assert row[2:4] == ["20", "30"] and row[6] == "54.5" and row[7] == "0.0" and row[9] == "54.5"
     assert row[11] == "Clear" and widget.time_label.text().startswith("At the end of the run")

@@ -75,7 +75,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import (
     QBoxLayout, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
@@ -83,7 +83,7 @@ from PySide6.QtWidgets import (
 
 from .. import constants
 from ..schema.scenario import LIBRATION_MAX_AMPLITUDE_KM, Scenario, SimSettings
-from .theme import FORM_SPACING, SPACE, set_role
+from .theme import CONTROL_HEIGHT, FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
@@ -2811,9 +2811,10 @@ class _WizardRow(QWidget):
                    for index, widget in enumerate(layout_item_widgets(layout))
                    if widget is not self.hint)  # [px] the field(s) and the gap
         room = event.size().width() - lead  # [px] beside the field
-        text = self.hint.fontMetrics().horizontalAdvance(self.hint.text())  # [px] on one line
+        metrics = self.hint.fontMetrics()
+        text = metrics.boundingRect(QRect(0, 0, max(room, 1), 0), int(Qt.TextFlag.TextWordWrap), self.hint.text())
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
-        direction = across if text <= 2 * room else down
+        direction = across if text.width() <= room and text.height() <= 2 * metrics.lineSpacing() else down
         if layout.direction() != direction:
             layout.setDirection(direction)
             layout.setGeometry(self.rect())  # the hint at its new width now; activate() here re-entered the dialog's resize
@@ -2884,7 +2885,10 @@ class _WizardFieldPage(QFrame):
                 # A fixed, readable width: the size hint is computed from the
                 # range (+/-1e15 for a generated field), and stretching every
                 # box across the dialog wasted space and hurt scanning.
-                box.setFixedWidth(150 if field_spec.vector_key else 200)
+                # A long number in a row of three takes the room it needs while there is room (LK-5: "Ixx 33.36249091 k").
+                text = box.fontMetrics().horizontalAdvance(box.text()) + CONTROL_HEIGHT["default"] + SPACE["xl"]
+                box.setMinimumWidth(150 if field_spec.vector_key else 200)
+                box.setMaximumWidth(min(200, max(150, text)) if field_spec.vector_key else 200)
             box.setToolTip(field_spec.help_text)
             label = QLabel(field_spec.label)
             label.setToolTip(field_spec.help_text)
@@ -3021,6 +3025,7 @@ class TemplateCustomizeWizard(QDialog):
         self._scenario = Scenario.from_dict(base_scenario.to_dict())
         self._field_pages: list[_WizardFieldPage] = []
         self._current_index = 0
+        self._jumping = False  # show_page moves the view
 
         generated = build_all_settings_pages(self._scenario, exclude=_paths_set_by(spec, self._scenario))
         self._sections = QListWidget()
@@ -3098,12 +3103,15 @@ class TemplateCustomizeWizard(QDialog):
         buttons.rejected.connect(self.reject)
 
         left = QVBoxLayout()
+        left.setSpacing(SPACE["sm"])
         left.addWidget(self._filter)
         left.addWidget(self._sections)
         body = QHBoxLayout()
+        body.setSpacing(SPACE["lg"])
         body.addLayout(left)
         body.addWidget(self._scroll, 1)
         layout = QVBoxLayout(self)
+        layout.setSpacing(SPACE["md"])
         layout.addWidget(hint)
         layout.addLayout(body)
         layout.addWidget(buttons)
@@ -3153,10 +3161,11 @@ class TemplateCustomizeWizard(QDialog):
         self._current_index = page_id
         self._select_list_row(page_id)
         self._scroll.widget().layout().activate()
-        bar = self._scroll.verticalScrollBar()
-        bar.blockSignals(True)  # this section is current, whatever the scroll position works out to
-        bar.setValue(self._field_pages[page_id].y())
-        bar.blockSignals(False)
+        # This section is current, whatever the scroll position works out to. Not with the bar's signals blocked: the
+        # scroll area itself moves by them, and a click on a section then scrolled nothing (LK-5).
+        self._jumping = True
+        self._scroll.verticalScrollBar().setValue(self._field_pages[page_id].y())
+        self._jumping = False
 
     def _select_list_row(self, page_id: int) -> None:
         if self._list_rows:
@@ -3171,6 +3180,8 @@ class TemplateCustomizeWizard(QDialog):
 
     def _on_scrolled(self, value: int) -> None:
         """Keep the table of contents on the section at the top of the view."""
+        if self._jumping:
+            return
         visible = [i for i, page in enumerate(self._field_pages) if not page.isHidden()]
         current = next((i for i in reversed(visible) if self._field_pages[i].y() <= value + 20),
                        visible[0] if visible else 0)

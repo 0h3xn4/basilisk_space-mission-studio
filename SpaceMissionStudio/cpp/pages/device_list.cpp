@@ -299,6 +299,7 @@ DeviceList::DeviceList(const QJsonArray& kinds, QWidget* parent)
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, 0, 0, 0);
     m_list->setObjectName(u"list_widget"_s);
+    m_list->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed); // no room over and under it on a tall page
     all->addWidget(m_list);
     auto* buttons = new QHBoxLayout;
     auto* add = new QPushButton(u"Add"_s);

@@ -123,6 +123,13 @@ def number_text(value) -> str:
     return "" if value is None else exact_number_text(value)
 
 
+def shown_number(value) -> str:
+    """A number in a cell, to nine digits: a mass worked out from a model
+    has sixteen, which the column cut (LK-16). The cell's editor, its
+    tooltip and a copy have them all (:func:`number_text`)."""
+    return "" if value is None else min(number_text(value), f"{float(value):.9g}", key=len)
+
+
 class GridModel(QAbstractTableModel):
     """Rows of objects under :class:`Column` specs. :attr:`edited` follows
     every edit that changed a value."""
@@ -279,6 +286,13 @@ class _Delegate(QStyledItemDelegate):
     for the rest. On hover, a cell's tooltip, or its whole text when its
     column elides it (as a DataTable's, UI audit B9)."""
 
+    def initStyleOption(self, option, index) -> None:  # noqa: N802 -- Qt API name
+        super().initStyleOption(option, index)
+        value = index.data(Qt.ItemDataRole.EditRole)
+        if (index.model().column(index.column()).numeric and value not in (None, "")
+                and index.data(Qt.ItemDataRole.DisplayRole) == number_text(value)):
+            option.text = shown_number(value)
+
     def helpEvent(self, event, view, option, index) -> bool:  # noqa: N802 -- Qt API name
         if event.type() == QEvent.Type.ToolTip and index.isValid() and text_elided(view, index):
             tip = index.data(Qt.ItemDataRole.ToolTipRole)
@@ -355,6 +369,7 @@ def _icon_button(action: QAction) -> QToolButton:
 
 def _text_button(action: QAction) -> QToolButton:
     button = QToolButton()
+    set_role(button, variant="secondary")
     button.setDefaultAction(action)
     button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     button.setAccessibleName(action.text().replace("&", ""))

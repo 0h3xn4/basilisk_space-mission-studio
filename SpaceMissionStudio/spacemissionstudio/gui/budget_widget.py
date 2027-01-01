@@ -53,7 +53,7 @@ from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
 from .data_table import DataTable, Row
 from .field_paths import tag
-from .theme import SPACE, set_role
+from .theme import CONTROL_HEIGHT, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .model_choice import ModelChoiceField
 from .widgets import ComboBox, precise_spin, set_off_reason
@@ -358,7 +358,9 @@ class BudgetWidget(QWidget):
         # The margin policy, a model chosen in the project configuration, offered where the budget uses it
         # (slice TR-R4-20).
         policy_row = QHBoxLayout()
-        policy_row.addWidget(QLabel("Margin policy"))
+        policy_label = QLabel("Margin policy")
+        policy_label.setMinimumHeight(CONTROL_HEIGHT["default"])  # level with the choice, not with the note under it (LK-2)
+        policy_row.addWidget(policy_label, alignment=Qt.AlignmentFlag.AlignTop)
         self.margin_policy_field = ModelChoiceField("propellant_budget.margin_policy")
         self.margin_policy_field.edited.connect(lambda _choice: self.configuration_edited.emit())
         policy_row.addWidget(self.margin_policy_field, 1)

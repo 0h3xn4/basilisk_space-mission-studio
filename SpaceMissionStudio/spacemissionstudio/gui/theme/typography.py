@@ -46,11 +46,18 @@ WEIGHT = {"regular": 400, "medium": 500, "semibold": 600}
 SPACE = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}  # [px]
 MESSAGE_ICON_PX = SPACE["xxl"]  # [px] a message box's icon: 32 px, two lines of its text
 CONTROL_HEIGHT = {"compact": 28, "default": 32}  # [px]
+# The title of a group of settings (QGroupBox): room over it, its line and room under it. All that is left of a
+# group that is off.
+GROUP_TITLE_HEIGHT = SPACE["md"] + SIZE["body"] + 2 * SPACE["xs"]  # [px]
+ONE_LINE_FIELD = CONTROL_HEIGHT["default"] + SPACE["sm"]  # [px] a field at most this tall holds one line of text
 ROW_HEIGHT = 26  # [px] table rows
 RADIUS = {"control": 6, "panel": 8}  # [px] controls; panels, popovers and dialogs
 FOCUS_RING = 2  # [px]
 BORDER = 1  # [px]
 ICON_SIZE = {"ui": 16, "rail": 20}  # [px]
+# The place of an icon beside a button's text [px], width and height: Qt keeps 4 px between the two, and the icon,
+# drawn at the left of its place, 4 px more (LK-4).
+BUTTON_ICON = (ICON_SIZE["ui"] + SPACE["xs"], ICON_SIZE["ui"])
 # An area's header (its title and commands, gui.shell.AreaPage): one row of
 # controls with a small inset above and below, the same in every area, so
 # the tab rows under it start at one height (UI audit UI-17).

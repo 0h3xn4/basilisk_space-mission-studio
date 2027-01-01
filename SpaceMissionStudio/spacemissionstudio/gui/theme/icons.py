@@ -114,7 +114,11 @@ class _TokenIconEngine(QIconEngine):
         return state.TOKENS["text.disabled" if mode == QIcon.Mode.Disabled else self._token]
 
     def paint(self, painter: QPainter, rect: QRect, mode: QIcon.Mode, icon_state: QIcon.State) -> None:
-        _renderer(self._name, self._colour(mode)).render(painter, QRectF(rect))
+        side = min(rect.width(), rect.height())
+        # Left in a wider place: a button's icon keeps the gap to its text there (BUTTON_ICON, typography).
+        left = rect.left() if rect.width() > side else rect.center().x() - side / 2 + 0.5
+        _renderer(self._name, self._colour(mode)).render(
+            painter, QRectF(left, rect.center().y() - side / 2 + 0.5, side, side))
 
     def pixmap(self, size: QSize, mode: QIcon.Mode, icon_state: QIcon.State) -> QPixmap:
         return self.scaledPixmap(size, mode, icon_state, 1.0)
@@ -128,7 +132,9 @@ class _TokenIconEngine(QIconEngine):
             pixmap = QPixmap(round(size.width() * scale), round(size.height() * scale))
             pixmap.fill(Qt.GlobalColor.transparent)
             painter = QPainter(pixmap)
-            _renderer(self._name, colour).render(painter)
+            side = min(size.width(), size.height()) * scale  # left in a wider place, as paint() does
+            _renderer(self._name, colour).render(
+                painter, QRectF(0, (size.height() * scale - side) / 2, side, side))
             painter.end()
             pixmap.setDevicePixelRatio(scale)
             _pixmaps[key] = pixmap

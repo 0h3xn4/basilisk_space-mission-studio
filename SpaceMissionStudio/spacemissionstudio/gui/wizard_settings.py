@@ -265,6 +265,17 @@ _META: dict[str, SettingMeta] = {
     "thread_count": SettingMeta("Parallel threads"),
     "verbose": SettingMeta("Verbose output"),
     "central_body_degree": SettingMeta("Spherical-harmonics degree", "", "0 = point-mass gravity."),
+    # Names that no rule turns into a label (_meta_from_name)
+    "on_c": SettingMeta("Switches on below", " degC"),
+    "off_c": SettingMeta("Switches off above", " degC"),
+    "operating_c": SettingMeta("Operating range", " degC"),
+    "survival_c": SettingMeta("Survival range", " degC"),
+    "max_contact_s_per_day": SettingMeta("Maximum contact per day", " s"),
+    "density_per_mkm2": SettingMeta("Transmitters per million km²"),
+    "radiance_w_m2_sr_um": SettingMeta("Radiance", " W/(m²·sr·µm)"),
+    "process_noise_mps2_per_sqrt_hz": SettingMeta("Process noise", " m/s²/√Hz"),
+    "terminal_g_t_db_k": SettingMeta("Terminal G/T", " dB/K"),
+    "sky_mag_arcsec2": SettingMeta("Sky brightness", " mag/arcsec²"),
     "dynamics_task_rate_s": SettingMeta("Integration time step", " s", "Too coarse a step can make the "
                                         "dynamics diverge (NaN); keep the template's value unless you know why."),
 }
@@ -281,9 +292,28 @@ _BLOCK_TITLES = {
     "comms_pointing": "comms pointing",
     "rf_link": "RF link",
     "data_handling": "data handling",
+    "geo_station_keeping": "GEO station-keeping",
+    "propellant_budget": "propellant budget",
+    "roe_formation": "ROE formation",
+    "navigation_error": "navigation error",
+    "optical_navigation": "optical navigation",
+    "landmark_navigation": "landmark navigation",
+    "detumble": "detumble",
+    "flight_software": "flight software",
+    "cfs": "NASA cFS",
+    "hinged_segments": "moving segments",
+    "sliding_segments": "moving segments",
+    "thermal": "thermal model",
+    "budgets": "budgets",
+    "model_analyses": "model analyses",
 }
+# The scenario's sections with a page of their own, in page order (LK-5).
+_SECTION_TITLES = {"links": "Links", "dockings": "Docking", "contact_studies": "Contact", "payloads": "Payloads",
+                   "operations": "Operations"}
+# What the 3D model editor holds one of for each part, group or joint of a model: a detailed model's stay there.
+_MODEL_LISTS = ("parts", "groups", "joints", "face_properties", "equipment")
 _ATTITUDE_KEYS = {"fsw_params", "control_params", "control_design", "sigma_bn_init", "omega_bn_b_init_rad_s"}
-_SKIPPED_TOP_LEVEL = {"schema_version"}
+_SKIPPED_NAMES = {"schema_version", "version"}  # the version of a file's or a section's format: not a setting
 
 
 def _is_number(value) -> bool:
@@ -296,7 +326,7 @@ def _leaf_settings(obj, path: Path = ()) -> list[tuple[Path, object]]:
     out: list[tuple[Path, object]] = []
     if isinstance(obj, dict):
         for key, value in obj.items():
-            if not path and key in _SKIPPED_TOP_LEVEL:
+            if key in _SKIPPED_NAMES:
                 continue
             out.extend(_leaf_settings(value, path + (key,)))
     elif isinstance(obj, list):
@@ -310,7 +340,8 @@ def _leaf_settings(obj, path: Path = ()) -> list[tuple[Path, object]]:
 def detailed_model_parts(craft) -> int:
     """How many parts the 3D model of ``craft`` has, when it is a detailed
     one (more than ``DETAILED_PARTS``); 0 for a simple model or none. The
-    wizard leaves the parts of a detailed model to the 3D model editor."""
+    wizard leaves the parts of a detailed model, and what belongs to
+    them, to the 3D model editor."""
     parts = len(craft.model.parts) if craft.model is not None else 0
     return parts if parts > DETAILED_PARTS else 0
 
@@ -320,7 +351,9 @@ def _offered_settings(scenario: Scenario) -> list[tuple[Path, object]]:
     data = scenario.to_dict()
     for craft, values in zip(scenario.spacecraft, data["spacecraft"], strict=True):
         if detailed_model_parts(craft):
-            values["model"]["parts"] = []
+            values["model"].update({name: [] for name in _MODEL_LISTS if name in values["model"]})
+            if craft.model.apply_facets:
+                values["facets"] = []  # the faces of those parts
     return _leaf_settings(data)
 
 
@@ -427,10 +460,9 @@ def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str,
             page = f"{craft.name}: data handling"
         elif part in _ATTITUDE_KEYS:
             page = f"{craft.name}: attitude"
-        elif part in _BLOCK_TITLES:
-            page = f"{craft.name}: {_BLOCK_TITLES[part]}"
         else:
-            page = f"{craft.name}: {_MASS_PAGE}"
+            page = f"{craft.name}: {_BLOCK_TITLES.get(part, _MASS_PAGE)}"
+            group = _element_names(path, scenario)
     elif head == "ground_stations":
         page = "Ground stations"
         group = scenario.ground_stations[path[1]].name
@@ -446,9 +478,39 @@ def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str,
             dispersion = scenario.monte_carlo.dispersions[path[2]]
             quantity = _DISPERSION_TITLES.get(dispersion.quantity, dispersion.quantity.replace("_", " "))
             group = f"Dispersion: {_dispersion_owner(dispersion)} {quantity}"
+    elif head in _SECTION_TITLES:
+        page = _SECTION_TITLES[head]
+        group = _element_names(path, scenario)
     else:
         page = "Environment & simulation"
     return page, group, label, units.suffix(suffix) if suffix.strip() else "", help_text
+
+
+def _element_names(path: Path, scenario: Scenario) -> str:
+    """The heading over the settings of one element of a list ("node
+    battery"): without it, the same label stood there once for each
+    element, and nothing said whose it was (LK-5). "" outside a list."""
+    names = []
+    for end, key in enumerate(path):
+        # An element of a vector has no name; a spacecraft's own name is its page's.
+        if not isinstance(key, int) or end == len(path) - 1 or path[:end] == ("spacecraft",):
+            continue
+        element = get_setting(scenario, path[:end + 1])
+        if isinstance(element, (list, int, float)):
+            continue
+        read = element.get if isinstance(element, dict) else lambda name, element=element: getattr(element, name, None)
+        kind = _singular(_setting_name(path[:end]))
+        named = next((name for field in ("name", "label", "kind") if isinstance(name := read(field), str) and name), "")
+        names.append(named if named and kind == "item" else f"{kind[:1].upper()}{kind[1:]} {named or key + 1}")
+    return ", ".join(names)
+
+
+def _singular(plural: str) -> str:
+    """"heat_pipes" as "heat pipe", "contact_studies" as "contact study"."""
+    words = plural.replace("_", " ")
+    if words.endswith("ies"):
+        return words[:-3] + "y"
+    return words[:-1] if words.endswith("s") else words
 
 
 def _dispersion_owner(dispersion) -> str:
@@ -471,20 +533,43 @@ _DISPERSION_TITLES = {"dry_mass_kg": "dry mass", "attitude_sigma_bn": "starting 
 
 
 # The unit tokens a schema field name ends with ("record_interval_s"), and
-# the unit each one is, longest first (M4a: such a name became the label
-# "Record interval s").
-_NAME_UNITS = (("_kg_m2", "kg*m^2"), ("_m2", "m^2"), ("_km_s", "km/s"), ("_m_s", "m/s"), ("_km", "km"),
-               ("_deg", "deg"), ("_kg", "kg"), ("_wh", "W*hr"), ("_w", "W"), ("_s", "s"), ("_m", "m"),
-               ("_days", "days"), ("_hours", "h"), ("_n", "N"), ("_db", "dB"), ("_hz", "Hz"))
+# the unit each one is (M4a: such a name became the label "Record interval
+# s"). The longest that fits is the one: "rate_deg_s" is deg/s, not s.
+_NAME_UNITS = {
+    "a_m2": "A*m^2", "arcsec": "arcsec", "arcsec_s": "arcsec/s", "c": "degC", "cm": "cm", "db": "dB", "dbi": "dBi",
+    "db_k": "dB/K", "days": "days", "day": "day", "deg": "deg", "deg_s": "deg/s", "deg_s2": "deg/s^2", "e": "e-",
+    "e_s": "e-/s", "gbit": "Gbit", "ghz": "GHz", "hours": "h", "hz": "Hz", "j_c": "J/degC", "j_k": "J/K",
+    "j_kg_k": "J/(kg*K)", "k": "K", "kbps": "kbit/s", "kg": "kg", "kg_m2": "kg*m^2", "khz": "kHz", "km": "km",
+    "km_s": "km/s", "m": "m", "m2": "m^2", "m_s": "m/s", "m_s2": "m/s^2", "mbps": "Mbit/s", "mhz": "MHz", "mk": "mK",
+    "mm": "mm", "mps": "m/s", "ms": "ms", "n": "N", "n_m": "N/m", "nm": "nm", "ns": "ns", "ps": "ps", "px": "px",
+    "rad_s": "rad/s", "s": "s", "tesla": "T", "uj": "µJ", "um": "µm", "urad": "µrad", "us": "µs", "w": "W",
+    "w_c": "degC/W", "w_k": "W/K", "w_m2_k": "W/(m^2*K)", "w_m_k": "W/(m*K)", "wh": "W*hr", "years": "years",
+}
+# The words of a field name as a label spells them (LK-5: "Fov", "Min soc").
+_NAME_WORDS = {
+    "min": "minimum", "max": "maximum", "std": "standard deviation", "fov": "field of view", "arg": "argument",
+    "sma": "semi-major axis", "raan": "RAAN", "mli": "MLI", "soc": "state of charge", "gps": "GPS", "prf": "PRF",
+    "netd": "NETD", "mrp": "MRP", "snr": "SNR", "tdi": "TDI", "roe": "ROE", "rx": "receive", "tx": "transmit",
+    "galileo": "Galileo", "glonass": "GLONASS", "beidou": "BeiDou", "delta v": "delta-V", "mean oe": "mean-element",
+    "sun": "Sun", "center": "centre", "ref": "reference",
+}
 
 
 def _meta_from_name(name: str) -> SettingMeta:
     """A label and unit for a setting with no entry in ``_META``, from its
-    field name: "record_interval_s" is "Record interval", in s."""
-    for token, unit in _NAME_UNITS:
-        if name.endswith(token) and len(name) > len(token):
-            return SettingMeta(name[:-len(token)].replace("_", " ").capitalize(), f" {unit}")
-    return SettingMeta(name.replace("_", " ").capitalize())
+    field name: "record_interval_s" is "Record interval", in s, and
+    "axis_b" is "Axis (body frame)"."""
+    words, unit = name.split("_"), ""
+    for start in range(1, len(words)):  # the longest unit first
+        token = "_".join(words[start:])
+        if token in _NAME_UNITS:
+            words, unit = words[:start], f" {_NAME_UNITS[token]}"
+            break
+    body = len(words) > 1 and words[-1] in ("b", "B")
+    label = " ".join(words[:-1] if body else words)
+    for word, spelled in _NAME_WORDS.items():
+        label = re.sub(rf"\b{word}\b", spelled, label)
+    return SettingMeta(label[:1].upper() + label[1:] + (" (body frame)" if body else ""), unit)
 
 
 def build_all_settings_pages(scenario: Scenario, exclude=frozenset()):
@@ -516,7 +601,7 @@ def build_all_settings_pages(scenario: Scenario, exclude=frozenset()):
             vector_key=row_key if shares_row else "", component=component if shares_row else "",
         ))
     def rank(title: str) -> int:  # spacecraft first, then the scenario-wide sections
-        for order, prefix in enumerate(("Ground stations", "Mission sequence", "Monte Carlo",
+        for order, prefix in enumerate(("Ground stations", *_SECTION_TITLES.values(), "Mission sequence", "Monte Carlo",
                                         "Environment & simulation"), start=1):
             if title == prefix:
                 return order

@@ -64,7 +64,7 @@ from ..schema.scenario import Scenario, ScenarioValidationError, new_scenario_id
 from .actions import ActionRegistry
 from .menu_bar import build_menu_bar, place_command
 from .breakout import OPEN_TEXT, SHORTCUT as BREAKOUT_SHORTCUT, Breakouts
-from .app_shell import (DockTitleBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
+from .app_shell import (DockTitleBar, MessageBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
                         SteadyToolButton, TopBar, source_of)
 from .feedback import RunProblemsBanner, StaleResultsBanner, report, show_toast
 from .icons import toolbar_icon
@@ -116,7 +116,7 @@ from ..engine.live_view import LiveFeed
 from .mission_view_widget import LAYOUTS as MAP_LAYOUTS, MissionViewWidget
 from .run_page import RunPage
 from .widgets import TabWidget, connect_while_alive, make_window, show_window
-from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_SHARE, INSPECTOR_WIDTH, icon, theme_setting)
+from .theme import (INSPECTOR_SHARE, INSPECTOR_WIDTH, icon, theme_setting)
 from .compare_widget import CompareWidget
 from .workspace_area import Workspace
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
@@ -358,6 +358,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # the frames. Local files only.
         self.status_items = StatusBarItems(self)
         self.basilisk_version_label = self.status_items.basilisk_label
+        self.setStatusBar(MessageBar())
         for widget in (self.run_progress, self.run_chip, self.thermal_chip, *self.status_items.widgets):
             self.statusBar().addPermanentWidget(widget)
         self.status_items.set_details(self.status_details_action.isChecked())
@@ -802,7 +803,6 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             page.calculation_requested.connect(self.show_calculation)
         self.monte_carlo_results_widget.calculation_requested.connect(self.show_calculation)
         self.scenario_explainer_widget.calculation_requested.connect(self.show_calculation)
-        self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         # The analysis pages of R1b (TR-R1b-07 to TR-R1b-10): their figures open their traces too.
         for page in (self.design_checks_widget, self.lifetime_widget.reentry_section,
                      self.plan_widget):
