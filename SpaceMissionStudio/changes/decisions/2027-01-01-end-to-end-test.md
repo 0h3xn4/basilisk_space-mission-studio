@@ -33,3 +33,8 @@ the faults and the weaknesses. No result of a simulation changes.
   (`gui/file_places.py`). About 60 dialogs name no folder. The module wraps
   Qt's four dialog functions at the start of the app, so a new dialog needs
   nothing for it.
+- **E2E-D7. A rename on a page uses the JSON page's rename.** The page had
+  its own list of what follows a new name, and the list missed the sections
+  that came later. `schema/references.py` now finds the references for both.
+  It also covers a batch's requirements and outcomes, a sweep's variables
+  and a solve's variables and goals. The rename is one undo step.

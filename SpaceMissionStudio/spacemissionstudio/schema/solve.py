@@ -166,19 +166,24 @@ class SolveConfig:
             goals.append(goal.key())
 
 
-def rename(section: SolveConfig | None, scope: str, old: str, new: str) -> None:
-    """A spacecraft or command label renamed: the variables and goals that name it follow."""
+def rename(section: SolveConfig | None, scope: str, old: str, new: str) -> int:
+    """A spacecraft or command label renamed: the variables and goals that name it follow; the count."""
     if section is None:
-        return
+        return 0
+    count = 0
     for variable in section.variables:
         spec = SWEEPABLE_VALUES.get(variable.value)
         if variable.target == old and spec is not None and spec.scope == scope:
             variable.target = new
+            count += 1
     for goal in section.goals:
         if scope == "spacecraft" and goal.spacecraft == old:
             goal.spacecraft = new
+            count += 1
         elif scope == "command" and goal.command == old:
             goal.command = new
+            count += 1
+    return count
 
 
 def from_dict(data, where: str, record, records, fields_of) -> SolveConfig:

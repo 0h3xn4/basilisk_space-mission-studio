@@ -172,6 +172,21 @@ def _power_display(name: str) -> SeriesDisplay:
     return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
 
 
+def _ephemeris_display(name: str) -> SeriesDisplay | None:
+    """The position and the rotation matrix of the Sun, the Moon or a
+    planet: named by the body, not by a spacecraft."""
+    if not name.startswith("ephemeris."):
+        return None
+    body, _sep, leaf = name.partition(".")[2].rpartition(".")
+    if leaf == "position_N":
+        return SeriesDisplay(f"{body.capitalize()} Inertial Position (EME2000)", "Position", "m", 1.0,
+                             dict(_XYZ_LABELS), standalone_title=True)
+    if leaf == "dcm_PN":
+        return SeriesDisplay(f"{body.capitalize()} Rotation Matrix (EME2000 to Body-Fixed)", "Matrix element",
+                             "-", standalone_title=True)
+    return None
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -184,15 +199,6 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     fields (UI audit B10); "As recorded" shows them in rad/s
     (:func:`shown`). Torque and the other series keep Basilisk's units.
     """
-    if name.startswith("ephemeris."):  # the Sun, the Moon or a planet: named by the body, not by a spacecraft
-        body, _sep, leaf = name.partition(".")[2].rpartition(".")
-        if leaf == "position_N":
-            return SeriesDisplay(f"{body.capitalize()} Inertial Position (EME2000)", "Position", "m", 1.0,
-                                 dict(_XYZ_LABELS), standalone_title=True)
-        if leaf == "dcm_PN":
-            return SeriesDisplay(f"{body.capitalize()} Rotation Matrix (EME2000 to Body-Fixed)", "Matrix element",
-                                 "-", standalone_title=True)
-        return None
     if name.endswith(".position_N"):
         return SeriesDisplay("Inertial Position (EME2000)", "Position", "m", 1.0, dict(_XYZ_LABELS))
     if name.endswith(".velocity_N"):
@@ -738,8 +744,8 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _earth_radiation_display,
-               _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_believed_display, _ephemeris_display, _vector_display, _frame_view_display, _libration_display,
+               _earth_radiation_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display, _joint_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display, _docking_display):
         result = fn(name)

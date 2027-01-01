@@ -418,3 +418,30 @@ def test_a_rename_reaches_export_records_conditions_and_access_series():
     rename_ground_station(scenario, "gs-1", "berlin")
     assert report.params["series"] == ["berlin.access_to_sat-A.elevation", "sat-A.position_N"]
     scenario.validate()
+
+
+def test_a_rename_reaches_requirements_outcomes_sweeps_and_solves():
+    """End-to-end test 2027-01, E2E-23: a Monte Carlo batch's requirements
+    and outcomes, a sweep's variables and a solve's goals kept the old name."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+    from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
+    from spacemissionstudio.schema.sweep import SWEEPABLE_VALUES, SweepConfig, SweepVariableConfig
+
+    templates = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+    scenario = load_scenario(next(templates.glob("37_*.json")))
+    value = next(key for key, spec in SWEEPABLE_VALUES.items() if spec.scope == "spacecraft")
+    scenario.monte_carlo.outcomes = [MonteCarloOutcomeConfig("rate", "sat-1", "body_rate_omega_BN_B",
+                                                             "maximum_magnitude")]
+    scenario.sweep = SweepConfig(variables=[SweepVariableConfig(value=value, target="sat-1")])
+    scenario.solve = SolveConfig(variables=[SolveVariableConfig(value=value, target="sat-1")],
+                                 goals=[SolveGoalConfig("coast", "sat-1", "radius_km", 7000.0, 1.0)])
+    paths = [ref.path for ref in find_spacecraft_references(scenario, "sat-1")]
+    assert "monte_carlo.requirements[0]" in paths and "monte_carlo.outcomes[0]" in paths
+    rename_spacecraft(scenario, "sat-1", "sat-A")
+    batch = scenario.monte_carlo
+    assert {item.spacecraft for item in (*batch.dispersions, *batch.requirements, *batch.outcomes)} == {"sat-A"}
+    assert scenario.sweep.variables[0].target == scenario.solve.variables[0].target == "sat-A"
+    assert scenario.solve.goals[0].spacecraft == "sat-A"
