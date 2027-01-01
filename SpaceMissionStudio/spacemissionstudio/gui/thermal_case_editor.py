@@ -164,10 +164,7 @@ def read_value(text: str, kind: str):
     if kind == "number":
         if not stripped:
             raise ValueError("give a number")
-        try:
-            return float(stripped)
-        except ValueError:
-            raise ValueError(f"'{text}' is not a number") from None
+        return units.typed_number(stripped)
     try:  # a list, or a field of a type not known: JSON (a number, true, "text" ...)
         return json.loads(stripped)
     except json.JSONDecodeError:

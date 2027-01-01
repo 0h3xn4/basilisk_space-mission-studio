@@ -90,6 +90,7 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
+from ..number_locale import use_decimal_point
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
 from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
@@ -1493,6 +1494,7 @@ class SimulationService:
             raise SimulationServiceError(
                 "build() was already called on this SimulationService -- create a new instance per run"
             )
+        use_decimal_point()  # a German or French desktop's comma stops SPICE and the data files' reading (E2E-28)
 
         # Captured here, not lazily in _extract_results(), so it reflects
         # when this run actually STARTED (build() is called exactly once,

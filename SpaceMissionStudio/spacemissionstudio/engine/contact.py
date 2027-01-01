@@ -58,6 +58,7 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
+from ..number_locale import use_decimal_point
 from ..schema.contact import ContactStudyConfig
 from . import docking as docking_engine
 
@@ -396,6 +397,7 @@ def _fly(setup: Setup, start: Start, steps: int, joined: bool, stop) -> tuple[_C
     from Basilisk.simulation import mujoco, svIntegrators
     from Basilisk.utilities import RigidBodyKinematics, SimulationBaseClass, macros
 
+    use_decimal_point()
     study, docking, count = setup.study, setup.docking, len(setup.crafts)
     sim = SimulationBaseClass.SimBaseClass()
     step = macros.sec2nano(setup.step_s)

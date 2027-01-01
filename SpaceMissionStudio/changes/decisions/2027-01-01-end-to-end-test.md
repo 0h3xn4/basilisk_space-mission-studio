@@ -38,3 +38,10 @@ the faults and the weaknesses. No result of a simulation changes.
   that came later. `schema/references.py` now finds the references for both.
   It also covers a batch's requirements and outcomes, a sweep's variables
   and a solve's variables and goals. The rename is one undo step.
+- **E2E-D8. Compiled code always reads numbers with a decimal point.** On
+  Linux, Qt gives the process the language of the desktop. Basilisk and
+  SPICE then read "0.5" as 0 where that language writes a comma.
+  `number_locale.py` sets only the category of the numbers back, after the
+  start of the app and before each simulation is built. Texts, dates and
+  the sorting of names keep the desktop's language. The app shows numbers
+  with a decimal point everywhere, as before.

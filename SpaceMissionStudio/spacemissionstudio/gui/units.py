@@ -274,6 +274,35 @@ def split_typed(text: str) -> tuple[str, str] | None:
     return None if match is None else (match.group("number"), match.group("unit").strip())
 
 
+# A comma between one to three digits (not a lone 0) and exactly three
+# more: "6,928" is 6928 with an English thousands separator and 6.928 with
+# a German decimal comma, a factor of 1000 apart (audit 2026-12, HF-04).
+AMBIGUOUS_COMMA = re.compile(r"[+-]?[1-9][0-9]{0,2},[0-9]{3}")
+
+
+def ambiguous_comma_problem(number: str) -> str:
+    """Why ``number`` is not taken when its comma can mean two things, else ''."""
+    if not AMBIGUOUS_COMMA.fullmatch(number):
+        return ""
+    whole, _, part = number.partition(",")
+    return (f"{number} can be read as {whole}{part} or {whole}.{part}: type it without the comma, "
+            "or with a point as the decimal sign")
+
+
+def typed_number(text: str) -> float:
+    """The number typed in a table cell or a text field, with a point or a
+    comma as the decimal sign, as the number fields read it (E2E-27).
+    Raises ValueError with the reason."""
+    text = text.strip()
+    problem = ambiguous_comma_problem(text)
+    if problem:
+        raise ValueError(problem)
+    try:
+        return float(text.replace(",", ".") if text.count(",") == 1 else text)
+    except ValueError:
+        raise ValueError(f"{text!r} is not a number") from None
+
+
 def _atom(name: str):
     """The (factor, powers) of one unit name, also in another letter case
     when that case names only one unit and the name has two letters or more

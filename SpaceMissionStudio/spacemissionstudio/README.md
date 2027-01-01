@@ -49,6 +49,7 @@ and the command line use the same engine.
 | [`cli.py`](cli.py) | The `spacemissionstudio` command |
 | [`api.py`](api.py) | The stable Python API ([reference](../docs/api.md)) |
 | [`network.py`](network.py) | The only code that can use the network |
+| [`number_locale.py`](number_locale.py) | Keeps the decimal point in compiled code on a system with a decimal comma |
 | [`plugins.py`](plugins.py) | Models and rules that an organization adds |
 | [`dependencies.py`](dependencies.py) | The version of Basilisk that the app is verified with |
 | [`native.py`](native.py), [`engine_host.py`](engine_host.py) | The link to the parts in C++ ([`cpp/`](../cpp/README.md)) |

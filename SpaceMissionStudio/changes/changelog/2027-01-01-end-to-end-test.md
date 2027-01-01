@@ -22,6 +22,11 @@
 
 ### Fixed
 
+- **Scenarios run on a Linux desktop with a decimal comma** (German,
+  French and others). Before, each run in the app failed there, with a
+  message about the space weather or the date (decision E2E-D8).
+- **Table cells accept a decimal comma** ("12,5"), as the number fields do.
+  A text with two meanings, such as "1,500", is refused with a message.
 - **A new name reaches everything.** A spacecraft or a ground station that
   you rename on its page is now renamed in the Mission Sequence, the Monte
   Carlo batch, formations, pointing targets, export records and firmware

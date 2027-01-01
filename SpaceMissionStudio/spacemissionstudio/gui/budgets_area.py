@@ -76,6 +76,7 @@ from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
 from .theme import SPACE, icon, numeric_font, set_role
+from .units import typed_number
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, EmptyState, TabWidget, exact_number_text, set_table_look
 
@@ -255,7 +256,7 @@ def parse_number(value):
     if not text:
         return None
     try:
-        number = float(text)
+        number = typed_number(text)
     except ValueError:
         return _INVALID
     return number if number == number and abs(number) != float("inf") else _INVALID
@@ -2276,7 +2277,7 @@ class PointingPage(QWidget):
         text = self.fix_interval_edit.text().strip()
         source = self.fix_source_edit.text().strip()
         try:
-            number = float(text) if text else None
+            number = typed_number(text) if text else None
         except ValueError:
             number = None
             self.fix_interval_edit.setText("")

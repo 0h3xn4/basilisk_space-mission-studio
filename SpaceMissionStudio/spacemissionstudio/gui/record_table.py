@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QHeade
 from ..schema import thermal as thermal_schema
 from .data_table import fit_widths
 from .theme import ROW_HEIGHT, SPACE, TOKENS, numeric_font
+from .units import typed_number
 from .widgets import ComboBox, precise_spin
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
@@ -152,7 +153,7 @@ def _read(text: str, kind: str, where: str, section: str = "thermal"):
             if len(values) != 2:
                 raise ValueError("give 'lowest, highest'")
             return values
-        return float(text)
+        return typed_number(text)
     except (ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"{section}.{where}: {exc}") from exc
 

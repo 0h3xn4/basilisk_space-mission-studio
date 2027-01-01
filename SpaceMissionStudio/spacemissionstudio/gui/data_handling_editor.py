@@ -26,6 +26,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from ..schema.scenario import InstrumentConfig
+from .units import typed_number
 from .widgets import set_table_look
 
 # (header, attribute, display factor: shown = stored * factor)
@@ -74,10 +75,10 @@ class _TableEditor(QWidget):
     def _number(self, row: int, column: int, what: str) -> float:
         text = self._cell(row, column)
         try:
-            return float(text)
-        except ValueError:
+            return typed_number(text)
+        except ValueError as exc:
             header = self.table.horizontalHeaderItem(column).text()
-            raise ValueError(f"{what} row {row + 1}: {header} {text!r} is not a number") from None
+            raise ValueError(f"{what} row {row + 1}: {header} {exc}") from None
 
     def _on_add(self) -> None:
         raise NotImplementedError

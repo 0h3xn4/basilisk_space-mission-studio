@@ -1236,7 +1236,7 @@ class ThermalWidget(QWidget):
 
         path = self.sweep_parameter_path()
         try:
-            low, high = float(self.fit_low.text()), float(self.fit_high.text())
+            low, high = (units.typed_number(field.text()) for field in (self.fit_low, self.fit_high))
         except ValueError:
             self.study_label.setText("Fit: give the lowest and the highest value as numbers.")
             return
@@ -1289,7 +1289,8 @@ class ThermalWidget(QWidget):
 
         path = self.sweep_parameter_path()
         try:
-            target, low, high = (float(field.text()) for field in (self.seek_target, self.seek_low, self.seek_high))
+            target, low, high = (units.typed_number(field.text())
+                                 for field in (self.seek_target, self.seek_low, self.seek_high))
         except ValueError:
             self.study_label.setText("Goal seek: give the target and the two values to try as numbers.")
             return

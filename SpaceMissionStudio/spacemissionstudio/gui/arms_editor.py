@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QTableWidgetItem, QWidget
 from ..schema.arms import HingedSegmentConfig, SlidingSegmentConfig
 from .data_handling_editor import _TableEditor
 from .solar_array_editor import WordDelegate
+from .units import typed_number
 
 # How what moves a joint (schema.arms.DRIVES) reads in the table; a test checks that it covers them all.
 _DRIVE_TEXT = {"motor": "motor", "spring": "spring"}
@@ -106,10 +107,13 @@ def _read(text: str, kind: str):
     if kind == "text":
         return text
     if kind == "number":
-        found = _numbers(text, ",")
-        if len(found) != 1:
+        try:
+            found = typed_number(text)
+        except ValueError as exc:
+            raise ValueError("is not a number" if "is not" in str(exc) else str(exc)) from None
+        if not math.isfinite(found):
             raise ValueError("is not a number")
-        return found[0]
+        return found
     if kind in ("yesno", "drive"):
         words = {"yes": True, "no": False} if kind == "yesno" else {words: key for key, words in _DRIVE_TEXT.items()}
         if text.lower() not in words:
