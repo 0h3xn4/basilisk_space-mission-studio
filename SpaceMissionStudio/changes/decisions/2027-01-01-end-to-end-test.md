@@ -4,10 +4,13 @@ Burki asked for it on 2027-01-01: test everything from end to end and fix
 the faults and the weaknesses. No result of a simulation changes.
 
 - **E2E-D1. Warn, and let the run decide.** Four set-ups get a
-  warning each: Sun pointing without the Sun (`attitude.sun_missing`), a
-  coarse sun sensor without the Sun (`sensors.sun_missing`), actuators
-  without an attitude mode (`attitude.no_mode`) and gains that are too
-  strong (`attitude.gains_too_strong`). None stops a run, as for every other
+  warning each:
+  - Sun pointing without the Sun (`attitude.sun_missing`);
+  - a coarse sun sensor without the Sun (`sensors.sun_missing`);
+  - actuators without an attitude mode (`attitude.no_mode`);
+  - gains that are too strong (`attitude.gains_too_strong`).
+
+  None stops a run, as for every other
   pre-run check. The gains check uses the calculated closed loop of the
   controller design, one axis at a time. No template gets this warning.
 - **E2E-D2. The quick Sun-synchronous helper stays simple.** It leaves out
