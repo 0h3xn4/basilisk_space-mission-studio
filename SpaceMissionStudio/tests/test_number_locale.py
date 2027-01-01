@@ -63,7 +63,7 @@ def test_a_scenario_runs_in_a_german_process(tmp_path):
     from pathlib import Path
 
     made = subprocess.run(["localedef", "-i", "de_DE", "-f", "UTF-8", str(tmp_path / "de_DE.UTF-8")],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=60)
     if not (tmp_path / "de_DE.UTF-8").is_dir():
         pytest.skip(f"this system has no source of a German locale: {made.stderr.strip()[:200]}")
     template = next((Path(number_locale.__file__).parent / "scenarios" / "templates").glob("01_*.json"))
