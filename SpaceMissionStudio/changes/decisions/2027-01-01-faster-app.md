@@ -30,7 +30,7 @@ drawn screen. Basilisk stays as it is, and the results stay the same.
   samples with a special case, and all of them in an install from source.
 - **FAST-3. The start does not load Basilisk.** A module of the 3D View
   imported it at its top since the steps moved to C++ (STEP-1). That was a
-  third of the time to Home. Now a run loads it, or the warm-up after the
+  quarter of the time to Home. Now a run loads it, or the warm-up after the
   window is shown (RESP-7). A test checks that the window's modules do not
   load it.
 - **FAST-4. Less repeated work on the scenario.** `schema/plain_dict.py`

@@ -9,10 +9,10 @@
   need about a third of the time they needed.
 - **The orbital elements of the results are calculated in C++** (decision
   FAST-2), with the same numbers as before and about 250 times faster.
-- **The app starts faster.** Home shows after about 1.2 s, before 2.0 s
+- **The app starts faster.** Home shows after about 1.2 s, before 1.6 s
   (decision FAST-3).
 - **The end of a run holds the window half as long.** A scenario opens in
-  about two thirds of the time, and Undo needs about half (decisions FAST-4
+  about four fifths of the time, and Undo needs about half (decisions FAST-4
   and FAST-6).
 - **CSV files are written about ten times faster**, with the same bytes
   (decision FAST-5).
