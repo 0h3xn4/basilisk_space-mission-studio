@@ -884,14 +884,7 @@ class RunMixin:
                     "The run itself is not affected: run again to show its results."),
                 view=self.log_widget)
 
-        def main_views() -> None:
-            self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
-            self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
-            self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
-            self.pipeline_view.set_record(result.pipeline, self._last_run_sha256())  # made in the run worker (TR-R2-12)
-
         def budgets_and_areas() -> None:
-            self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
             self.budget_widget.set_last_run(self._last_run_scenario, result)
             self.attitude_workspace.pointing_page.set_last_run(result, f"Run {number}")
@@ -909,7 +902,14 @@ class RunMixin:
             main_window_ground_link.set_results(self, result, f"Run {number}")
             main_window_cfs.set_results(self, result, f"Run {number}")
 
-        def thermal_and_plan() -> None:
+        def main_views() -> None:  # the run is in the history as soon as the 3D View shows it
+            self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
+            self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
+            self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
+            self.pipeline_view.set_record(result.pipeline, self._last_run_sha256())  # made in the run worker (TR-R2-12)
+            self._keep_run(result, cancelled=False)
+
+        def thermal_and_plan() -> None:  # after the run is kept: a solve is stored with it
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir(), f"Run {number}")
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
@@ -936,7 +936,7 @@ class RunMixin:
         # still rebuilds normally whenever the series set differs from
         # whatever was shown before.
         self._show_run_end([lambda: self.results_widget.set_live_result(result, self._last_run_epoch_utc, final=True),
-                            main_views, self._set_shown_run, budgets_and_areas, analysis_tabs, thermal_and_plan,
+                            self._set_shown_run, budgets_and_areas, analysis_tabs, main_views, thermal_and_plan,
                             lambda: (command_summary is not None
                                      and self.mission_output_widget.set_command_summary(command_summary, result)),
                             shown], failed)

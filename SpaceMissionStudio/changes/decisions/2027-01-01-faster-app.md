@@ -41,8 +41,10 @@ drawn screen. Basilisk stays as it is, and the results stay the same.
 - **FAST-6. The window does the same update once.** Opening a scenario
   updated every view five times, once for each field that was filled in.
   Now it does so once, when all fields are in. The end of a run updated them
-  twice, and filled most views in one step. Now it is once, and in five
+  twice, and filled most views in one step. Now it is once, and in more
   steps, so that the window answers between them.
+
+  The 3D View and the run's place in the history come in the same step.
 - **FAST-7. Two results are found with less work.** The docking results
   calculated the attitude of the joined pair again for each sample, and it is
   the same for all. The check for an impact on a small body tested each
