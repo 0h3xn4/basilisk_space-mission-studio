@@ -1,7 +1,8 @@
 # Physical constants
 
 SpaceMissionStudio's own calculations use one set of physical constants.
-It is Basilisk's set, from `architecture/utilities/astroConstants.h`.
+It is Basilisk's set, from `architecture/utilities/astroConstants.h`, except
+for the GM of four planets (below).
 Every simulated orbit uses the same set. Thus an estimate and a run of the
 same orbit agree on the Earth.
 
@@ -32,6 +33,7 @@ These calculations use the set:
 | Astronomical unit | 149 597 870 693 | [m] | `AU2M` |
 | Solar flux at 1 AU | 1361 | [W/m^2] | `SOLAR_FLUX_EARTH` (ECSS-E-ST-10-04C Table 6-2 gives the same) |
 | Equatorial radii of the Sun, Mercury, Venus, the Moon, Mars, Jupiter | 695 000; 2439.7; 6051.8; 1737.4; 3396.19; 71 492 | [km] | `REQ_*` |
+| GM of Mercury, Venus, Mars and Jupiter, for an orbit around them | 22 031.868551e9; 324 858.592e9; 42 828.373621e9; 126 686 531.900e9 | [m^3/s^2] | none: each planet without its moons, from JPL's DE440 (NAIF, `gm_de440.tpc`). Basilisk's values are rounded, and its Jupiter has the mass of the moons too. As a third body, a planet keeps Basilisk's value |
 | Mars's J2 | 1960.45e-6 | [-] | `J2_MARS` |
 | Standard gravity g0 | 9.80665 | [m/s^2] | `EARTH_GRAV` (CGPM 1901): turns a specific impulse in seconds into an exhaust speed |
 | Earth's triaxiality J22, and the longitude of its axis lambda22 | 1.8155875e-6; -14.92888 | [-]; [deg] | none: from GGM03S's C22 and S22, the field the run loads (J22 = sqrt(C22^2 + S22^2), lambda22 = atan2(S22, C22) / 2, unnormalized). GEO station keeping plans its east-west burns with them |

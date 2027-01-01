@@ -1,7 +1,7 @@
 ### Added
 
 - **A page shows how the app compares with other programs.**
-  [Validation against other programs](docs/validation.md) has more than 100
+  "Validation against other programs" (`docs/validation.md`) has more than 100
   comparisons with GMAT, Orekit, Tudat, CalculiX, ngspice and other outside
   programs. It gives each difference with its limit, the program with its
   makers and licence, and the faults that were found. It also names each
@@ -30,5 +30,4 @@
 - **The design page finds the gain limit of each control loop** (EV-6). For
   some loops it said that there is none.
 
-[Changes to computed results](docs/changes.md) has the values before and
-after.
+`docs/changes.md` has the values before and after.
