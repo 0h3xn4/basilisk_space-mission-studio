@@ -292,6 +292,16 @@ and the same with `--platform windows <Windows logs>`. A new test that
 the file does not know still runs in exactly one shard. It only makes
 the shards less even until the next refresh.
 
+**A worker out of memory or hung.** A Linux runner with no memory left
+stops answering GitHub, and GitHub then keeps none of the job's log. So
+the Linux test step runs
+[`scripts/ci_test_watch.py`](../../scripts/ci_test_watch.py) beside
+pytest (decision CI-17). Every 5 minutes it prints a `WATCH` line with
+the memory left and each worker's memory and test. It stops the worker
+that uses the most memory with `SIGABRT` when less than 1 GB is left. It
+also stops a worker that has run one test for more than 30 minutes. The crash evidence section of the log
+then names that test, and faulthandler writes its Python stack.
+
 **Reference data downloads.** The `test` and `platforms` jobs need
 four sets of data. They are the support data (`kernels-status`), the
 Earth orientation files, the 433 Eros files and the ITU-R P.676-13 data
