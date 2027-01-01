@@ -369,7 +369,7 @@ def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool =
     failed run's exception through.
 
     The app's worker (Exports › Reproduce a bundle..., decision FA-14)
-    gives ``on_progress(partial, fraction)`` and ``should_cancel()``: the
+    gives ``on_progress(None, fraction)`` and ``should_cancel()``: the
     run then goes in chunks, as the app's Run does
     (``SimulationService.run_live``; a Mission Sequence gets
     ``should_cancel`` and ``on_step(number, total, command)``), and a
@@ -378,7 +378,7 @@ def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool =
     before. The comparison is the same either way."""
     from .engine.events import extract_events
     from .engine.results import output_path
-    from .engine.service import SimulationService
+    from .engine.service import PARTIALS_NONE, SimulationService
     from .schema.command import runs_sequence
     from .schema.scenario import scenario_text
 
@@ -402,7 +402,8 @@ def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool =
                  if value is not None}
         result, _summary = MissionEngine(scenario, service=service, allow_scripts=allow_scripts, **hooks).run()
     elif on_progress is not None or should_cancel is not None:
-        result = service.run_live(on_progress or (lambda _partial, _fraction: None), should_cancel=should_cancel)
+        result = service.run_live(on_progress or (lambda _partial, _fraction: None), should_cancel=should_cancel,
+                                  partials=PARTIALS_NONE)
     else:
         result = service.run()
     out_dir.mkdir(parents=True, exist_ok=True)

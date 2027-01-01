@@ -275,11 +275,11 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
             copied.navigation_error.seed = None if seed is None else (seed + index) % 2 ** 32
 
 
-def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], None] | None = None,
+def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet | None, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None, debug=None, *, ground_link=None, service_class) -> ResultSet:
+                  live_feed=None, debug=None, *, ground_link=None, partials: str = "every", service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
-    docstring). ``on_progress(partial, fraction)`` and ``should_cancel``
+    docstring). ``on_progress(partial, fraction)``, ``should_cancel`` and ``partials``
     behave as for :meth:`SimulationService.run_live`, over the whole run;
     ``model_base_dir`` and ``live_feed`` (``engine.live_view``: each
     segment's probe adds the segment's start to its times) and ``debug``
@@ -322,7 +322,9 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
             done_before = offset_s
 
             def progress(partial, fraction, done_before=done_before, length_s=length_s):
-                if on_progress is not None:
+                if on_progress is not None and partial is None:
+                    on_progress(None, (done_before + fraction * length_s) / total_s)
+                elif on_progress is not None:
                     so_far = _shallow(merged) if merged is not None else None
                     on_progress(_append(so_far, partial, done_before, dv_offsets),
                                 (done_before + fraction * length_s) / total_s)
@@ -330,7 +332,8 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
             # Spread ~60 progress callbacks over the WHOLE run, not 60 per segment.
             live_step_s = max(segment.sim_settings.dynamics_task_rate_s, total_s / 60.0)
             try:
-                part = service.run_live(progress, live_step_s=live_step_s, should_cancel=should_cancel)
+                part = service.run_live(progress, live_step_s=live_step_s, should_cancel=should_cancel,
+                                        partials=partials)
             except SimulationCancelled as exc:
                 raise SimulationCancelled(_append(merged, exc.partial_result, offset_s, dv_offsets)) from None
         provenances.append(part.provenance)

@@ -77,7 +77,10 @@ goes), not whether the run is chunked at all. ``run_live()``'s own
 docstring already notes ``_LIVE_DEFAULT_FRAMES`` (60) bounds this to a
 small, fixed number of extra ``ExecuteSimulation()`` calls regardless
 of run length -- negligible next to the actual simulated work, so this
-applies with no live plot watching just as safely as with one.
+applies with no live plot watching just as safely as with one. What is
+not negligible is to read the results so far with each chunk: with Live
+plot off the worker asks for none, and with it on ``run_live`` keeps
+that reading to a fifth of the run's time (decision FAST-1).
 """
 
 from __future__ import annotations
@@ -310,7 +313,7 @@ class RunWorker(QThread):
         try:
             with FIRST_IMPORTS:  # not with a start-up warm-up's imports (SRelD K-44)
                 from ..engine import build_journal
-                from ..engine.service import SimulationCancelled, SimulationService
+                from ..engine.service import PARTIALS_NONE, PARTIALS_PACED, SimulationCancelled, SimulationService
         except ImportError as exc:
             self.failed.emit(
                 f"Basilisk is not installed/built ({exc}) – cannot run a simulation until it is. "
@@ -363,11 +366,12 @@ class RunWorker(QThread):
             else:
                 def on_progress(partial, fraction):
                     self._report(fraction, "Propagating")
-                    if self.live:
+                    if partial is not None:
                         self.progress.emit(partial, fraction)
 
                 try:
-                    result = service.run_live(on_progress, should_cancel=self._should_cancel)
+                    result = service.run_live(on_progress, should_cancel=self._should_cancel,
+                                              partials=PARTIALS_PACED if self.live else PARTIALS_NONE)
                 except SimulationCancelled as exc:
                     self._end_link(exc.partial_result)
                     self.cancelled.emit(self._marked(exc.partial_result, case_record), None)
@@ -415,6 +419,7 @@ class RunWorker(QThread):
     def _run_sil(self) -> None:
         from ..sil.contract import SilError
         from ..engine.monte_carlo import MonteCarloCaseRefused
+        from ..engine.service import PARTIALS_NONE, PARTIALS_PACED
         from ..sil.runner import SilCancelled, SilRunError, run_sil
 
         name, options = self.sil
@@ -439,13 +444,14 @@ class RunWorker(QThread):
 
         def on_progress(partial, fraction):
             self._report(fraction, doing[0])
-            if self.live:
+            if partial is not None:
                 self.progress.emit(partial, fraction)
 
         try:
             result, report = run_sil(self.scenario, name, options, model_base_dir=self.model_base_dir,
                                      on_progress=on_progress, should_cancel=self._should_cancel,
-                                     on_started=on_started, on_live=self.sil_live.emit, case=self.case)
+                                     on_started=on_started, on_live=self.sil_live.emit, case=self.case,
+                                     partials=PARTIALS_PACED if self.live else PARTIALS_NONE)
         except MonteCarloCaseRefused as exc:
             self.refused.emit(str(exc))
             return

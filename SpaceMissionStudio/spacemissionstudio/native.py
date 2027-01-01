@@ -45,6 +45,8 @@ _INTEGERS = POINTER(c_int64)
 
 _SIGNATURES = {
     "sms_display_indices": (c_int, [_DOUBLES, c_int64, c_int64, _INTEGERS, _INTEGERS]),
+    "sms_orbit_elements": (c_int, [c_double, _DOUBLES, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
+    "sms_mean_elements": (c_int, [c_double, c_double, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
     "sms_scene_new": (c_void_p, [c_double]),
     "sms_scene_free": (None, [c_void_p]),
     "sms_scene_add_planes": (c_int, [c_void_p, _DOUBLES, _DOUBLES, _DOUBLES, _DOUBLES, _DOUBLES, c_int64]),
@@ -93,6 +95,33 @@ def display_indices(values, max_points: int) -> np.ndarray:
     indices, kept = np.empty(len(array), dtype=np.int64), c_int64()
     _done(core().sms_display_indices(address, len(array), max_points, indices.ctypes.data_as(_INTEGERS), kept))
     return indices[:kept.value]
+
+
+#: The orbital elements in the order of the C interface, named as ``engine.service`` names them.
+_ELEMENTS = ("a", "e", "i", "raan", "argp", "true_anomaly")
+
+
+def _elements(call, count: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    values, done = np.empty((len(_ELEMENTS), count)), np.zeros(count, dtype=np.uint8)
+    _done(call(values.ctypes.data_as(_DOUBLES), done.ctypes.data_as(POINTER(c_uint8))))
+    return {name: values[k].copy() for k, name in enumerate(_ELEMENTS)}, np.flatnonzero(done == 0)
+
+
+def orbit_elements(mu: float, r_m, v_m_s) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """``orbitalMotion.rv2elem`` of each position and velocity (``(n, 3)``
+    arrays) in C++ (decision FAST-2), and the numbers of the samples it
+    leaves to the Python code."""
+    r, r_address = _doubles(r_m)
+    v, v_address = _doubles(v_m_s)
+    return _elements(lambda values, done: core().sms_orbit_elements(mu, r_address, v_address, len(r), values, done),
+                     len(r))
+
+
+def mean_elements(req_m: float, j2: float, osculating: dict) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """``engine.service._mean_elements`` in C++, and the numbers of the samples it leaves to the Python code."""
+    given, address = _doubles(np.stack([osculating[name] for name in _ELEMENTS]))
+    return _elements(lambda values, done: core().sms_mean_elements(req_m, j2, address, given.shape[1], values, done),
+                     given.shape[1])
 
 
 class Mesh:
