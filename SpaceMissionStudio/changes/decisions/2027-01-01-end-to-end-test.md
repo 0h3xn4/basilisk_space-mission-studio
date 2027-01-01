@@ -20,3 +20,13 @@ the faults and the weaknesses. No result of a simulation changes.
 - **E2E-D4. Missing reference data is no error of the run.** The window
   shows the download and logs one line, without a traceback. In offline
   mode the message stays in the Log.
+- **E2E-D5. One recovery file for each running copy of the app.** It changes
+  HOME-5. With one file, a second copy offered the first one's live edits
+  as recovered work, and then deleted them. The files are `recovery.json`,
+  `recovery-2.json` and so on, each with a lock (Qt's `QLockFile`) that
+  shows whether its copy still runs. A file that a crash left behind waits
+  for Restore or Discard, also over a restart.
+- **E2E-D6. One place decides where a file dialog starts**
+  (`gui/file_places.py`). About 60 dialogs name no folder. The module wraps
+  Qt's four dialog functions at the start of the app, so a new dialog needs
+  nothing for it.

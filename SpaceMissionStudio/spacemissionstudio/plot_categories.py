@@ -626,7 +626,12 @@ def _monte_carlo_display(name: str) -> SeriesDisplay | None:
     if field == "spread":
         return SeriesDisplay("Monte Carlo: Spread from the Batch Mean (1-sigma)", "1-sigma offset", "km", 0.001,
                              dict(_MONTE_CARLO_OFFSETS))
-    component = field.removesuffix("_offset")
+    if field == "altitude_envelope":
+        return SeriesDisplay("Monte Carlo: Altitude, Percentiles of the Runs", "Altitude", "km", 0.001)
+    component = field.removesuffix("_envelope").removesuffix("_offset")
+    if component in _MONTE_CARLO_OFFSETS and field.endswith("_envelope"):
+        return SeriesDisplay(f"Monte Carlo: {_MONTE_CARLO_OFFSETS[component]} Offset, Percentiles of the Runs",
+                             "Offset", "km", 0.001)
     if component in _MONTE_CARLO_OFFSETS:
         return SeriesDisplay(f"Monte Carlo: {_MONTE_CARLO_OFFSETS[component]} Offset from the Batch Mean",
                              "Offset", "km", 0.001)

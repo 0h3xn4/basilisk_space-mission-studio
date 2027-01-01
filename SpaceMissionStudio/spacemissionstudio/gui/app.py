@@ -33,7 +33,7 @@ from PySide6.QtWidgets import QApplication
 
 from .. import temp_folders
 from ..logging_setup import configure_logging
-from . import background_threads, feedback
+from . import background_threads, feedback, file_places
 from .icons import app_icon
 from .main_window import MainWindow
 from .restart import SCALE_FROM_SETTING_ENV, apply_ui_scale, restart_command, start_again  # noqa: F401 -- public names
@@ -97,6 +97,7 @@ def main(argv: list | None = None, scenario: Path | None = None) -> int:
     set_windows_app_id()
     app = QApplication(argv if argv is not None else sys.argv)
     feedback.install_uncaught_report()  # an uncaught error is said in the window, not only logged (UX-03)
+    file_places.install()  # a dialog without a folder starts in the last one used, not in the program's
     # Before any worker starts: a collection in a worker thread destroyed
     # widgets there (SRelD K-44), so garbage is collected on this thread only.
     background_threads.install(app)

@@ -7,6 +7,9 @@
 
 ### Changed
 
+- **File dialogs start in the folder used last**: that of the open
+  scenario, or of the last file you chose. The installed Windows app
+  started them in its own program folder.
 - **Save as proposes a file name**, made from the scenario's name.
 - **A run without reference data shows what to do.** If you chose "Not now"
   at the first start, **Run** now opens Home with the download, not the Log.
@@ -17,6 +20,9 @@
 
 ### Fixed
 
+- **Recovered work is not lost when two copies of the app run**, or when
+  you open another file before you choose Restore or Discard (decision
+  E2E-D5).
 - **Results › Output names the Sun, the Moon and the planets.** Before, the
   Sun and the Earth had the same label.
 - **A run that fails because its state became non-physical** says what to
@@ -26,6 +32,8 @@
   app said that no data was installed.
 - **`compare` and `make-tle` say which input they take** when they get a
   folder or a scenario file.
+- **The percentile plots of a Monte Carlo batch have names**, not code
+  names.
 - **Undo names an item as you wrote it** ("gs-1", not "Gs-1"), and the plot
   list shows "Access timeline", not "@access_timeline".
 - **The install guide for a source checkout lists all system libraries.**

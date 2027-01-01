@@ -240,7 +240,8 @@ def test_ctrl_shift_o_continues_and_at_start_can_reopen_the_last(window, qtbot, 
 
 def test_recovered_work_is_a_card_on_home_not_a_box(window, qtbot, monkeypatch):
     """After a crash (rule 5): a card on Home, Restore the accent; this
-    session's autosave can write meanwhile, and Discard then keeps its file."""
+    session's autosave can write meanwhile, in a file of its own, and
+    Discard keeps that one (E2E-19)."""
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui import autosave
@@ -249,6 +250,7 @@ def test_recovered_work_is_a_card_on_home_not_a_box(window, qtbot, monkeypatch):
     asked = []
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: asked.append(a) or 0))
     autosave.write_recovery_file(load_scenario(_TEMPLATES / "01_two_body_circular_orbit.json"), None)
+    autosave._own = None  # as if another process had written it, and crashed (this drops its lock)
     window.show()
     window._check_autosave_recovery()
     home = window.load_scenario_widget
@@ -258,10 +260,13 @@ def test_recovered_work_is_a_card_on_home_not_a_box(window, qtbot, monkeypatch):
     assert home.start_card.button.property("variant") == "secondary"
     assert window.open_path(_TEMPLATES / "18_leo_station_keeping.json")  # other work first
     window._mark_dirty()
-    window._autosave_timer.timeout.emit()  # its autosave replaces the crash's file
+    window._autosave_timer.timeout.emit()
     assert autosave.read_recovery_file().scenario.name == window.scenario_editor.name_edit.text()
+    crashed = window._recovery_info.file
+    assert crashed.exists()  # opening and autosaving other work leaves the crash's file alone
     card.discard_button.click()
-    assert not card.isVisible() and autosave.read_recovery_file() is not None  # this session's copy stays
+    assert not card.isVisible() and not crashed.exists()
+    assert autosave.read_recovery_file() is not None  # this session's copy stays
 
 
 def test_the_reference_data_question_waits_until_something_needs_it(qtbot, monkeypatch):

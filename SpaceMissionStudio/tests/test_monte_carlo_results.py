@@ -401,3 +401,19 @@ def test_an_orbit_batch_has_envelopes_of_its_altitude_and_offsets(monkeypatch):
     assert result.series["sat-1.monte_carlo.along_track_offset_envelope"].data[-1, 1] > 0.0  # all 9 runs
     batch.percentiles = []
     assert not [name for name in mcr.to_result_set(batch).series if name.endswith("_envelope")]
+
+
+def test_every_series_of_a_batch_has_a_title():
+    """E2E-20: the percentile series showed their code names in Results › Monte Carlo."""
+    from spacemissionstudio.engine.results import TimeSeries
+    from spacemissionstudio.plot_categories import categorize
+
+    series = TimeSeries("x", np.zeros(1), ("p5", "p95"), np.zeros((1, 2)), units="m")
+    titles = {}
+    for field in ("altitude", "spread", "altitude_envelope", *(f"{axis}_offset{kind}" for axis in (
+            "radial", "along_track", "cross_track") for kind in ("", "_envelope"))):
+        display = categorize(f"sat-1.monte_carlo.{field}", series)
+        titles[field] = display.title
+        assert display.unit == "km" and display.factor == 0.001
+    assert titles["along_track_offset_envelope"] == "Monte Carlo: Along-track Offset, Percentiles of the Runs"
+    assert len(set(titles.values())) == len(titles)

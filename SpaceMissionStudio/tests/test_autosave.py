@@ -23,6 +23,10 @@ monkeypatches ``autosave._AUTOSAVE_DIR``/``_RECOVERY_FILE`` to a
 home directory from an automated test run.
 """
 
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from spacemissionstudio.gui import autosave
@@ -204,3 +208,51 @@ def test_a_recovery_file_the_loader_would_refuse_is_ignored_not_raised(case):
     autosave._RECOVERY_FILE.parent.mkdir(parents=True, exist_ok=True)
     autosave._RECOVERY_FILE.write_text(text, encoding="utf-8")
     assert autosave.read_recovery_file() is None
+
+
+_SECOND_COPY = """
+import sys
+from pathlib import Path
+from spacemissionstudio.gui import autosave
+from spacemissionstudio.schema import load_scenario
+folder = Path(sys.argv[1])
+autosave._AUTOSAVE_DIR, autosave._RECOVERY_FILE = folder, folder / "recovery.json"
+scenario = load_scenario(Path(sys.argv[2]))
+scenario.name = "other copy"
+autosave.write_recovery_file(scenario, None)
+print("written", flush=True)
+sys.stdin.read()
+"""
+
+
+def test_two_copies_of_the_app_keep_their_own_recovery_file():
+    """E2E-19: with one file for all, a second copy of the app offered the
+    first one's live edits as recovered work, and its next Save or Open
+    deleted them. They are offered only once that copy has crashed."""
+    template = next((Path(autosave.__file__).resolve().parents[1] / "scenarios" / "templates").glob("01_*.json"))
+    with subprocess.Popen([sys.executable, "-c", _SECOND_COPY, str(autosave._AUTOSAVE_DIR), str(template)],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as other:
+        try:
+            assert other.stdout.readline().strip() == "written"
+            assert autosave.read_recovery_file() is None  # in use, not left behind
+            autosave.write_recovery_file(_sample_scenario(), None)
+            assert autosave.read_recovery_file().scenario.name == "recoverable"
+            autosave.clear_recovery_file()  # a Save in this copy
+            assert autosave.read_recovery_file() is None
+        finally:
+            other.kill()
+    found = autosave.read_recovery_file()
+    assert found.scenario.name == "other copy" and found.file == autosave._RECOVERY_FILE
+    autosave.write_recovery_file(_sample_scenario(), None)
+    autosave.clear_recovery_file(found.file)  # Discard
+    assert autosave.read_recovery_file().scenario.name == "recoverable"
+
+
+def test_a_crash_while_the_copy_is_written_leaves_the_last_one(monkeypatch):
+    """E2E-19: the file was written in place, so a crash in the middle left half a file."""
+    autosave.write_recovery_file(_sample_scenario(), None)
+    monkeypatch.setattr(Path, "replace", lambda *_args: (_ for _ in ()).throw(OSError("cut off")))
+    later = _sample_scenario()
+    later.name = "later"
+    autosave.write_recovery_file(later, None)
+    assert autosave.read_recovery_file().scenario.name == "recoverable"

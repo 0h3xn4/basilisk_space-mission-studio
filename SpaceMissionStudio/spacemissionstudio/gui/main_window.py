@@ -230,7 +230,6 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.load_scenario_widget.blank_requested.connect(self.on_new)
         # After a crash, Home's Recovered work card (home screen review 2026-12, rule 5): no box at start-up.
         self._recovery_info = None  # an autosave.RecoveryInfo while the card waits for Restore or Discard
-        self._recovery_on_disk = False
         self.load_scenario_widget.recovered_card.restore_requested.connect(self._restore_recovery)
         self.load_scenario_widget.recovered_card.discard_requested.connect(self._discard_recovery)
 
