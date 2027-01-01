@@ -251,7 +251,8 @@ def test_a_project_without_its_files_gets_them_on_the_source_tab(qtbot, home, tm
     _starter_row(page, qtbot)
     folder = tmp_path / "flight-software-c"
     assert (folder / "flight_software.c").is_file() and "Wrote README.md" in row.note.text()
-    assert page.files.row_count() == len([path for path in folder.iterdir() if path.suffix in (".c", ".h")])
+    sources = [path for path in folder.iterdir() if path.suffix in (".c", ".h")]
+    qtbot.waitUntil(lambda: page.files.row_count() == len(sources), timeout=5000)
 
     (folder / "mission_config.h").write_text("mine", encoding="utf-8")
     row.menu.actions()[0].trigger()

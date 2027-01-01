@@ -364,6 +364,55 @@ Limits:
 Check: `tests/test_own_law.py` flies the starter beside the controller
 that it took its gains from.
 
+## A complete flight software in C
+
+**Create Starter Files** on **Software › Firmware** can write a whole
+attitude flight software in C (decision CFT-2,
+[how to use it](../user-manual/flight-software-in-c.md)). It is plain C11
+without dynamic memory. It is an example for simulation, not qualified
+flight software ([disclaimer](../disclaimer.md)). A quaternion has its
+vector first and its scalar last.
+
+| Part | What it computes |
+|---|---|
+| Attitude filter | A multiplicative extended Kalman filter with six states: the attitude error and the gyro bias. The gyro carries the quaternion over each step with the mean of its two readings. Each star tracker reading corrects it. A reading more than 7 sigma off is refused, and after 5 of them in a row the filter starts again |
+| Filter noise | `Q` from the angle random walk of the gyro and a small rate random walk; `R` from the star tracker's noise |
+| Sun direction | Least squares over the Sun sensors with a reading above 0.1: (Σ **n** **n**ᵀ) **s** = Σ **n** *y* |
+| Detumble | Torque rods only: the torque that is wanted is -*k* **ω**, with *k* = 2 *n* (1 + sin *i*) *J*min. The dipole is **B** × **T** / B² |
+| Turn to the target | The wanted rate goes along the shortest turn: the smaller of *ω*c φ / (2 ζ) and the largest slew rate. The torque is **J** (2 ζ *ω*c (**ω**wanted - **ω**)) plus the gyroscopic torque and the torque for a moving target |
+| Wheels | The pseudo-inverse of the wheel axes. Over a wheel's limit, all get smaller, so that the direction stays |
+| Unloading | The rods take the momentum **h** of the wheels out with -**h** / 1000 s, as far as the field allows. The wheels take up the torque of the rods |
+
+Here *n* is the mean motion, *i* the inclination of the orbit to the
+magnetic equator, *J*min the smallest inertia, *ω*c the bandwidth of
+0.05 rad/s, ζ the damping of 0.9 and φ the angle to the target.
+
+**What the program reads.** A program that the app builds gets the
+outputs of the spacecraft's star trackers, IMUs, coarse Sun sensors and
+magnetometers, and the position of the navigation (decision CFT-1). The
+app's own modules do not read these sensors. They read the navigation,
+with its error. So a program that estimates its attitude gives other
+commands than they do, and its residuals are not errors. An exported
+project has no sensors among its inputs, as before.
+
+**In template 58,** the filter finds the gyro bias to 0.1 deg/h. The
+true error between -X and the centre of the Earth stays below 0.02 deg.
+In the safe mode, the cells point within 6 deg of the Sun: light from the
+Earth on the Sun sensors gives this error.
+
+Limits: one star tracker and one IMU are used, with their axes along the
+body. There is no model of the Sun's or the Earth's position in the code,
+so in eclipse the safe mode only keeps the body still. The rods and the
+magnetometer do not disturb each other.
+
+Sources: Markley and Crassidis, 2014 (the filter, the orbital frame, the
+wheels and the unloading); Lefferts, Markley and Shuster, 1982;
+Farrenkopf, 1978; Shepperd, 1978; Wie, 2008; Avanzini and Giulietti,
+2012. The full references are in [Sources](../sources.md).
+
+Check: `tests/test_flight_software_in_c.py` flies template 58 with the
+files that the app writes, and compares it with the simulation's truth.
+
 ## A spacecraft's own modules and pointing modes
 
 **Software › Modules and modes** sets the optional `flight_software`
@@ -801,7 +850,8 @@ From the [transparency audit](../transparency_audit.md), Section 2:
 - **The attitude loop is closed on `simpleNav`:** truth, or truth plus
   the scenario's navigation error. The star tracker, IMU, magnetometer
   and CSS models (and the GNSS receiver, fine sun sensor and
-  accelerometer) are telemetry. Star tracker blinding reaches the loop
+  accelerometer) are telemetry. A program of your own can read them
+  ([above](#a-complete-flight-software-in-c)). Star tracker blinding reaches the loop
   only as the drift of `navigation_error.blinded_drift_deg_h`
   ([above](#star-tracker-blinding-in-the-loop)). The exceptions are the CSS estimate when
   `fsw_params.use_css_estimation` is set, and the momentum management's

@@ -5888,6 +5888,25 @@ a new export replaces it. A Python starter needs `sms_sil.py` and
 `fsw_ports.py` of the export beside it. The SHA-256 on the **Run** page
 is of the file you choose, not of the Python files it imports.
 
+**A complete flight software in C.** The app can write one for your
+spacecraft: an attitude filter, a detumble, a safe mode and Earth
+pointing, in C files for you to read and change. It needs a star tracker,
+an IMU and three wheels. A program that you build in the app, this one
+too, can also read the sensors of the spacecraft. An exported starter
+cannot.
+
+1. Open template **58** and save it, or use a scenario of your own with
+   **New Firmware Test...** (below).
+2. In **Software › Firmware**, on the tab **Source**, click **Create
+   Starter Files**, then **Complete Flight Software in C**.
+3. Click **Build**, then **Fly in SIL Mode...** and **Run**.
+
+The code is an example for simulation, not qualified flight software.
+[Write your flight software in C](docs/user-manual/flight-software-in-c.md)
+has each step, for the template and for a new scenario.
+
+![The values that the C code sends, in Results › Plots: the mode, the body rate and the angle to the target over the run of template 58](docs/images/flight_software_in_c_run.png)
+
 **Remembered choices.** When a SIL run starts, the app keeps its
 program, link, step deadline, step timeout, **Stop above** and
 **Start through**. It
@@ -6477,6 +6496,8 @@ simulation, and judges it with test cases.
    software, or only its control law.
 4. Choose your folder, or click **Create Starter Files**.
    The starter files build as they are. A file that is there is kept.
+   For the attitude flight software they can be empty, or
+   [complete](#running-the-flight-software-in-the-loop).
 5. Name your entry functions, then click **Next**.
 6. Read the review and the trust text, then click **Create**.
    The project shows in the list, and the scenario is unsaved.

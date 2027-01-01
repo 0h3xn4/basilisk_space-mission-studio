@@ -131,10 +131,13 @@ def missing_for_complete(scenario, spacecraft_name: str) -> list[str]:
 def choices_of(scenario, project) -> list[Choice]:
     """The starters that fit ``project``, a project of the scenario: one, or
     for the attitude flight software of a spacecraft with the hardware two."""
-    return [replace(choice, devices=tuple(project.devices)) for choice in choices(scenario)
-            if (choice.spacecraft, choice.kind, choice.version)
-            == (project.spacecraft, project.interface.kind, project.interface.version)
-            and choice.devices in ((), tuple(project.devices))]
+    found = {}  # by starter: the wheels of a spacecraft are also offered together, with the same files
+    for choice in choices(scenario):
+        if ((choice.spacecraft, choice.kind, choice.version)
+                == (project.spacecraft, project.interface.kind, project.interface.version)
+                and choice.devices in ((), tuple(project.devices))):
+            found.setdefault(choice.starter, replace(choice, devices=tuple(project.devices)))
+    return list(found.values())
 
 
 def _group_choices(spacecraft) -> list[Choice]:
