@@ -13,8 +13,8 @@ software: test and review it for any other use.
 1. Open **Software › Firmware** in SpaceMissionStudio and press **Build**.
 2. Press **Fly in SIL Mode...** and start the run. The simulation then
    flies with the commands of this code.
-3. Look at the values that the code sends, such as its mode, under
-   **Flight software** in the plots.
+3. Look at the values that the code sends, such as `mode`, under
+   **Flight software** in the plots of the run.
 4. Change a value in `mission_config.h`, build again, and compare.
 
 ## Where to start reading
@@ -71,8 +71,8 @@ drivers in the place of the adapter.
 - The simulation compares the run with the flight software of the app. This
   code points in its own way, so the differences are not errors. Use the
   pointing error and your own criteria. The pointing error is measured
-  against the pointing mode of the spacecraft in the app. Choose **Hill
-  frame** there to compare it with EARTH.
+  against the **FSW mode** of the spacecraft in the app. Choose
+  **Orbit-frame (nadir) pointing** there to compare it with EARTH.
 - The Sun direction is only as good as the Sun sensors. Give each side of
   the body one that sees at least 120 degrees.
 - The code commands the rods in the same step in which it reads the

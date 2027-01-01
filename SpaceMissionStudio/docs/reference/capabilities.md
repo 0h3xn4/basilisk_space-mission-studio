@@ -804,7 +804,7 @@ cursor. The view can show:
   microsatellite, 300 kg and 500 kg small satellites.
 - The satellite gallery: every satellite of the examples with its 3D
   model, to add to a scenario ([how to use it](../user-manual/satellite-gallery.md)).
-- 57 complete example scenarios. Most show one concept each,
+- 58 complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -944,9 +944,9 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   the plots. Other tests cover the C++ widgets of the installers.
 - **The tests check the claims of the templates again.**
   `tests/test_template_claims.py` runs most of them in Basilisk (03, 04,
-  06-08, 10-14, 16, 17, 19-24, 26-48 and 50-57). It checks the headline numbers that
+  06-08, 10-14, 16, 17, 19-24, 26-48 and 50-58). It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 57 templates still give
+  `tests/test_golden_outputs.py` checks that all 58 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

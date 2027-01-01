@@ -172,9 +172,28 @@ spin up to 460 RPM instead of 92.
 - Largest rate 0.15 deg/s: the turn takes 14 min.
 - Controller Steering law (shortest turn): the same limit on the rate, with the wheels up to 72 RPM.""",
     "58": """\
-An attitude flight software in C that you can read, change and fly. \
-TODO
-""",
+A satellite that your own flight software in C flies. The app writes the code for you: it stops the tumble after the \
+separation with the torque rods, turns the solar cells to the Sun, points at the Earth on command, and goes back to \
+the Sun when the star tracker fails.
+
+Fly it:
+- Save the scenario. Then, in Software › Firmware, click Create Starter Files, Build and Fly in SIL Mode... The app \
+needs a C compiler on your computer.
+- Run on its own uses the app's flight software, not the C code.
+
+What to look at, in the results of the SIL run, under Flight software:
+- Debug value mode: 0 (detumble) until 39 min, then 1 (Sun), 2 (Earth) at 60 min, 1 at 91 min when the star tracker \
+has failed for a minute, and 2 again at 120 min.
+- Debug value target_error_deg: below 0.1 deg 10 min after the first command to point at the Earth.
+- The three pass or fail criteria: the pointing error stays below 0.02 deg, the limit is 0.1 deg.
+
+Try changing:
+- mission_config.h, SLEW_RATE_MAX_RAD_S to 0.0105, then Build: the turn to the Earth takes 5 min.
+- mission_config.h, DETUMBLE_END_RAD_S to 0.01745: the detumble ends after 21 min, and the wheels take the rest, up \
+to 360 RPM instead of 62.
+- Software › SIL criteria, without the fault: it keeps pointing at the Earth.
+
+The code is a simple, readable example. It is not qualified flight software.""",
 
     "08": """\
 Introduces the Mission Sequence: coast, take a snapshot, burn +50 m/s prograde, coast, take another \
