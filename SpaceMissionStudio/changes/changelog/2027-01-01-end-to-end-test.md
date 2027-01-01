@@ -1,9 +1,11 @@
 ### Added
 
-- **New warnings before a run that cannot work** (decision E2E-D1): Sun
-  pointing or a coarse sun sensor without the Sun among the third bodies,
-  actuators without an attitude mode, and attitude gains K and P that are
-  too strong for the step of the flight software.
+- **New warnings before a run that cannot work** (decision E2E-D1):
+  - Sun pointing, or a coarse sun sensor, without the Sun among the third
+    bodies;
+  - actuators without an attitude mode;
+  - attitude gains K and P that are too strong for the step of the flight
+    software.
 
 ### Changed
 
@@ -21,11 +23,11 @@
 ### Fixed
 
 - **The CCSDS OEM of a long run is written and opened in seconds.** The
-  check of the file read its whole text again for each state: 18 minutes
-  for the 60,000 states of template 35, now under one second.
-- **Recovered work is not lost when two copies of the app run**, or when
-  you open another file before you choose Restore or Discard (decision
-  E2E-D5).
+  check of the file read its whole text again for each state. The 60,000
+  states of template 35 took 18 minutes, and now take under one second.
+- **Recovered work is not lost** when two copies of the app run. It also
+  stays when you open another file before you choose Restore or Discard
+  (decision E2E-D5).
 - **Results › Output names the Sun, the Moon and the planets.** Before, the
   Sun and the Earth had the same label.
 - **A run that fails because its state became non-physical** says what to
