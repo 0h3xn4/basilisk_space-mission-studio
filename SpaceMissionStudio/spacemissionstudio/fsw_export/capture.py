@@ -68,6 +68,7 @@ from dataclasses import dataclass, field
 from .. import __version__ as _tool_version
 from . import cdecl, sources
 from ..engine.controller_extension import PACKAGE
+from ..schema import firmware as firmware_schema
 from .catalog import BASILISK_REVISION, BASILISK_VERSION, MODULES, NOT_EXPORTED
 from .digest import fsw_config_digest
 from .model import (Constant, FswCapture, InputLink, MessageType, ModuleInstance, Param, Port, layout_of)
@@ -248,6 +249,7 @@ def capture(scenario, spacecraft_name: str, steps: int = DEFAULT_STEPS) -> FswCa
     run.monte_carlo.enabled = False
     dt_s = run.sim_settings.fsw_rate_s()  # [s] one flight-software step (decision TRATE-4)
     run.sim_settings.duration_days = steps * dt_s / 86400.0  # [day]
+    firmware_schema.cut_to_duration(run)
     run.sim_settings.record_interval_s = 0.0  # [s]
     service = SimulationService(run)
     service.build(initialize=False)

@@ -62,6 +62,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema import firmware as firmware_schema
 from . import lineage as lineage_module
 from . import long_run, pipeline
 from .seeds import BASILISK_DEFAULT_RNG_SEED, model_key
@@ -252,6 +253,7 @@ def _first_segment(scenario):
     segment.value_marks = []
     segment.space_weather = long_run._whole_span_space_weather(scenario)[0]
     segment.sim_settings.duration_days = lengths[0] / 86400.0  # [day]
+    firmware_schema.cut_to_duration(segment)
     return segment, lengths[0]
 
 

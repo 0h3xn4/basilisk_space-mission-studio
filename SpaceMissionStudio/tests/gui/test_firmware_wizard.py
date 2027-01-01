@@ -56,7 +56,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     scenario = _template("07")
     wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
     assert wizard.step_label.text() == "Step 1 of 4: What to test" and wizard.choice().is_attitude
-    wizard.choice_list.setCurrentRow(3)
+    wizard.choice_list.setCurrentRow(4)
     wizard.go(1)
     wizard.go(2)
     assert wizard.stack.currentIndex() == 1 and wizard.problem.text() == "Choose the folder of your C files."
@@ -73,7 +73,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     assert wizard.review.value("Folder") == str(tmp_path / "fw") and wizard.review.value("C files") == "2"
     assert any(label.text() == TRUST_TEXT for label in wizard.findChildren(type(wizard.step_label)))
     assert wizard.create() and wizard.result() == wizard.DialogCode.Accepted
-    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[3].devices[0]]
+    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[4].devices[0]]
     assert wizard.project.source.defines == {"BOARD": "2", "USE_FLOAT": ""}
     assert [p.id for p in wizard.section.projects] == [wizard.project.id]
     wizard.wait()
@@ -84,7 +84,7 @@ def test_a_wrong_entry_name_is_refused_and_the_attitude_entry_is_fixed(qtbot, tm
     reason; for the attitude flight software the entry fields are off."""
     scenario = _template("07")
     wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
-    wizard.choice_list.setCurrentRow(2)
+    wizard.choice_list.setCurrentRow(3)
     wizard.go(1)
     wizard.folder_edit.setText(str(tmp_path))
     wizard.go(2)
@@ -123,7 +123,7 @@ def test_the_window_adds_the_project_and_undo_takes_it_back(qtbot, monkeypatch, 
     assert window.open_path(path)
 
     def run(wizard):
-        wizard.choice_list.setCurrentRow(2)
+        wizard.choice_list.setCurrentRow(3)
         wizard.go(1)
         wizard.folder_edit.setText(str(tmp_path / "fw"))
         wizard.go(3)

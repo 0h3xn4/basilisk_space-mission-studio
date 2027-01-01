@@ -171,6 +171,10 @@ Try changing:
 spin up to 460 RPM instead of 92.
 - Largest rate 0.15 deg/s: the turn takes 14 min.
 - Controller Steering law (shortest turn): the same limit on the rate, with the wheels up to 72 RPM.""",
+    "58": """\
+An attitude flight software in C that you can read, change and fly. \
+TODO
+""",
 
     "08": """\
 Introduces the Mission Sequence: coast, take a snapshot, burn +50 m/s prograde, coast, take another \

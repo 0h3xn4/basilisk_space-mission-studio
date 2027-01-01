@@ -534,6 +534,8 @@ class DocumentMixin:
         if plan.refused:
             report(self, f"Saved {path.name}, but {len(plan.refused)} of its files could not go with it.\n"
                    + "\n".join(plan.problems()), kind="warning")
+        if self.firmware_page.isVisible():
+            self.firmware_page.refresh()  # a firmware project's folder is next to the scenario file
         show_toast(self, f"Saved {path.name}")
 
     def ask_file_conflicts(self, plan: scenario_files.CopyPlan) -> str:

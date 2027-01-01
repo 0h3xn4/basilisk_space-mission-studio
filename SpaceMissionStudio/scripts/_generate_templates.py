@@ -58,6 +58,8 @@ from spacemissionstudio.engine.orbit_design import (
     sun_synchronous_inclination_deg,
 )
 from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig
+from spacemissionstudio.schema.firmware import (CriterionConfig, FirmwareConfig, FirmwareProject, InterfaceRef, SilCommand,
+                                               SilFault, SilSetup, SourceConfig)
 from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, FswModuleConfig, ModeTransitionConfig
 from spacemissionstudio.schema.payloads import (AltimeterConfig, BroadbandConfig, InfraredBandConfig, InfraredConfig,
                                                 OccultationConfig, OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig,
@@ -3695,6 +3697,48 @@ def build_57_rate_limited_turn_with_a_steering_law() -> Scenario:
     return scenario
 
 
+def build_58_flight_software_in_c() -> Scenario:
+    # The satellite of 07 with torque rods, on an orbit along the day-night line: there its cells on +z see the Sun in
+    # Sun and in Earth pointing. It tumbles after the separation. A normal run has the app's Hill pointing, the
+    # reference of the pointing error; the program of the firmware project flies it in a SIL run. The rods' unloading
+    # (magnetic momentum management) gives the program the rods' port.
+    spacecraft = build_07_attitude_pointing_with_adcs_hardware().spacecraft[0]
+    spacecraft.fsw_mode = "hillPoint"
+    spacecraft.orbit.raan_deg = _template_raan_for_ltan_deg("2030-01-01T00:00:00", 18.0)  # [h]
+    spacecraft.omega_bn_b_init_rad_s = [math.radians(rate) for rate in (1.5, -2.0, 1.0)]  # [rad/s]
+    spacecraft.actuators += [ActuatorConfig(kind="magnetic_torque_rod", name=f"mtq-{name}",
+                                            params={"gtHat_B": axis, "max_dipole_a_m2": _DETUMBLE_ROD_DIPOLE_A_M2})
+                             for name, axis in (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))]
+    spacecraft.magnetic_momentum_management = MagneticMomentumManagementConfig(wheel_speed_biases_rad_s=[0.0] * 4)
+    for sensor in spacecraft.sensors:
+        if sensor.kind == "coarse_sun_sensor":  # simple cells, which see almost half the sky: three see the Sun
+            sensor.params.update(fov_deg=170.0, noise_std=0.01)  # [deg], [-]
+        elif sensor.kind == "imu":
+            sensor.params["gyro_bias_rad_s"] = [2.0e-5, -1.5e-5, 1.0e-5]  # [rad/s] for the attitude filter to find
+    project = FirmwareProject(
+        id="sat-1-fsw", name="Flight software in C", spacecraft="sat-1", source=SourceConfig(folder="flight-software-c"),
+        interface=InterfaceRef("attitude_fsw", 1))
+    checks = SilSetup(
+        "sat-1", requirement="Points at the Earth to 0.1 deg, also after the star tracker has failed",
+        commands=[SilCommand(t, "set_mode", [2.0]) for t in (3600.0, 7200.0)],  # [s] to EARTH
+        faults=[SilFault("dropped", "st_1_sensorOutMsg", 5400.0, 6300.0)],  # [s] no star tracker
+        criteria=[CriterionConfig("max_abs", "pointing_error_deg", "<=", 0.1, unit="deg", window=window)
+                  for window in ([4500.0, 5400.0], [8100.0, 9000.0])]
+        + [CriterionConfig("max_abs", "wheel_speed_fraction", "<=", 0.5, unit="-")])
+    return Scenario(
+        name="58 - Your own flight software in C",
+        description=DESCRIPTIONS["58"],
+        epoch_utc="2030-01-01T00:00:00",
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"],
+                              albedo=True),
+        sim_settings=SimSettings(duration_days=0.105, dynamics_task_rate_s=1.0, integrator="rkf78"),  # [day], [s]
+        space_weather=_real_space_weather(),
+        spacecraft=[spacecraft],
+        firmware=FirmwareConfig(projects=[project], sil=[checks]),
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3756,6 +3800,7 @@ def main() -> None:
     _save(build_55_earth_observation_payloads(), "55_earth_observation_payloads.json")
     _save(build_56_flight_software_modes_with_cfs(), "56_flight_software_modes_with_cfs.json")
     _save(build_57_rate_limited_turn_with_a_steering_law(), "57_rate_limited_turn_with_a_steering_law.json")
+    _save(build_58_flight_software_in_c(), "58_flight_software_in_c.json")
 
 
 if __name__ == "__main__":
