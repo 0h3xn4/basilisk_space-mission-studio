@@ -30,7 +30,7 @@ import ctypes
 import logging
 import os
 import sys
-from ctypes import POINTER, c_double, c_int, c_int64, c_uint8, c_void_p
+from ctypes import POINTER, c_char_p, c_double, c_int, c_int64, c_uint8, c_void_p
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,6 +47,7 @@ _SIGNATURES = {
     "sms_display_indices": (c_int, [_DOUBLES, c_int64, c_int64, _INTEGERS, _INTEGERS]),
     "sms_orbit_elements": (c_int, [c_double, _DOUBLES, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
     "sms_mean_elements": (c_int, [c_double, c_double, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
+    "sms_csv_rows": (c_int64, [_DOUBLES, _DOUBLES, c_int64, c_int64, c_char_p, c_int64]),
     "sms_scene_new": (c_void_p, [c_double]),
     "sms_scene_free": (None, [c_void_p]),
     "sms_scene_add_planes": (c_int, [c_void_p, _DOUBLES, _DOUBLES, _DOUBLES, _DOUBLES, _DOUBLES, c_int64]),
@@ -95,6 +96,21 @@ def display_indices(values, max_points: int) -> np.ndarray:
     indices, kept = np.empty(len(array), dtype=np.int64), c_int64()
     _done(core().sms_display_indices(address, len(array), max_points, indices.ctypes.data_as(_INTEGERS), kept))
     return indices[:kept.value]
+
+
+_CSV_NUMBER = 18  # [-] characters of a number at most, with what follows it (cpp/core/csv_rows.h)
+
+
+def csv_rows(time_s, values) -> bytes:
+    """The rows of ``engine.results.TimeSeries.to_csv`` in C++ (decision FAST-5): ``values`` is ``(n, columns)``."""
+    times, times_address = _doubles(time_s)
+    table, table_address = _doubles(values)
+    rows, columns = table.shape
+    room = rows * (columns + 1) * _CSV_NUMBER
+    text = ctypes.create_string_buffer(max(room, 1))
+    written = core().sms_csv_rows(times_address, table_address, rows, columns, text, room)
+    _done(0 if written >= 0 else -1)
+    return ctypes.string_at(text, written)
 
 
 #: The orbital elements in the order of the C interface, named as ``engine.service`` names them.

@@ -154,6 +154,11 @@ extern "C"
                                            uint8_t* pipe_on,
                                            int64_t* step);
 
+    /// sms::csvRows: the text of `rows` rows with a time and `columns` values into `to`, which has `room` characters
+    /// (18 for each number). Returns the number of characters, or -1.
+    SMS_CORE_API int64_t
+    sms_csv_rows(const double* time_s, const double* values, int64_t rows, int64_t columns, char* to, int64_t room);
+
 #ifdef __cplusplus
 }
 #endif

@@ -41,6 +41,8 @@ def _key(item: Any, index: int) -> str:
 
 
 def _walk(path: str, a: Any, b: Any, out: list[tuple[str, Any, Any]]) -> None:
+    if a == b:  # the same as a whole: no need to look at each value in it
+        return
     if isinstance(a, dict) and isinstance(b, dict):
         for name in list(a) + [k for k in b if k not in a]:
             _walk(f"{path}.{name}" if path else name, a.get(name, _MISSING), b.get(name, _MISSING), out)
@@ -53,8 +55,7 @@ def _walk(path: str, a: Any, b: Any, out: list[tuple[str, Any, Any]]) -> None:
             for name in list(keyed_a) + [k for k in keyed_b if k not in keyed_a]:
                 _walk(f"{path}[{name}]", keyed_a.get(name, _MISSING), keyed_b.get(name, _MISSING), out)
             return
-    if a != b:
-        out.append((path, a, b))
+    out.append((path, a, b))
 
 
 def diff(a: dict, b: dict) -> list[tuple[str, Any, Any]]:

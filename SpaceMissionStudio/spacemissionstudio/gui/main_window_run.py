@@ -852,8 +852,8 @@ class RunMixin:
         if file_record is not None and result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance, **file_record)
         # Explain > Simulation takes its tasks and modules from this run's pipeline.json record (TR-101).
+        # _set_shown_run, a step below, shows it.
         self.scenario_explainer_widget.set_pipeline(getattr(result, "pipeline", None))
-        self._refresh_scenario_explainer()
         number = self.run_history.next_number
         # A run whose results a finding makes invalid or partial (a re-entry, a position below the surface)
         # is "done with problems", never a green "done" (audit 2026-12 HF-01).
@@ -877,18 +877,20 @@ class RunMixin:
 
         def failed(exc) -> None:  # the run itself DID succeed; never hide that behind a GUI bug
             _logger.exception("Run completed, but displaying its results failed")
+            self._refresh_scenario_explainer()
             self._report_run_problem(
                 _with_log_file_hint(
                     f"The run finished with {len(result.series)} result series, but showing them failed ({exc}). "
                     "The run itself is not affected: run again to show its results."),
                 view=self.log_widget)
 
-        def views() -> None:
+        def main_views() -> None:
             self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
             self.pipeline_view.set_record(result.pipeline, self._last_run_sha256())  # made in the run worker (TR-R2-12)
-            self._set_shown_run()
+
+        def budgets_and_areas() -> None:
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
             self.budget_widget.set_last_run(self._last_run_scenario, result)
@@ -898,12 +900,16 @@ class RunMixin:
             self.scenario_editor.payloads_group.result.set_run(self._last_run_scenario, result)
             if hasattr(self, "comms_workspace"):  # Comms › Results › Link margins (C-3)
                 self.comms_workspace.set_run(self._last_run_scenario, result, f"Run {number}")
+
+        def analysis_tabs() -> None:
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self._set_sky_view_tab(self._last_run_scenario, result)
             self._set_relative_motion_tab(self._last_run_scenario, result)
             self._set_libration_view_tab(self._last_run_scenario, result)
             main_window_ground_link.set_results(self, result, f"Run {number}")
             main_window_cfs.set_results(self, result, f"Run {number}")
+
+        def thermal_and_plan() -> None:
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir(), f"Run {number}")
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
@@ -929,7 +935,8 @@ class RunMixin:
         # changed. Also correct for a non-live run: set_live_result()
         # still rebuilds normally whenever the series set differs from
         # whatever was shown before.
-        self._show_run_end([lambda: self.results_widget.set_live_result(result, self._last_run_epoch_utc, final=True), views,
+        self._show_run_end([lambda: self.results_widget.set_live_result(result, self._last_run_epoch_utc, final=True),
+                            main_views, self._set_shown_run, budgets_and_areas, analysis_tabs, thermal_and_plan,
                             lambda: (command_summary is not None
                                      and self.mission_output_widget.set_command_summary(command_summary, result)),
                             shown], failed)

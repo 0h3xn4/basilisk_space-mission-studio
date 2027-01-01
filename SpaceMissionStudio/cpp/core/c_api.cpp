@@ -15,6 +15,7 @@
 
 #include "sms_core.h"
 
+#include "csv_rows.h"
 #include "decimation.h"
 #include "orbit_elements.h"
 #include "raycast.h"
@@ -362,6 +363,22 @@ sms_scene_nearest(const sms_scene* scene,
         parts[i] = hit.part;
     }
     return 0;
+}
+
+int64_t
+sms_csv_rows(const double* time_s, const double* values, int64_t rows, int64_t columns, char* to, int64_t room)
+{
+    if (rows < 0 || columns < 0 || room < 0 || (rows > 0 && (!time_s || !to || (columns > 0 && !values)))) {
+        return -1;
+    }
+    std::size_t written = 0;
+    const int failed = guarded([&] {
+        const auto n = static_cast<std::size_t>(rows);
+        written = sms::csvRows({time_s, n},
+                               {values, n * static_cast<std::size_t>(columns)},
+                               {to, static_cast<std::size_t>(room)});
+    });
+    return failed != 0 ? -1 : static_cast<int64_t>(written);
 }
 
 int

@@ -38,7 +38,7 @@ endif()
 add_compile_options(-Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
 
 # The calculations: standard C++ only, no Qt (decision CPP-3).
-add_library(sms_calc STATIC core/decimation.cpp core/orbit_elements.cpp core/raycast.cpp core/thermal.cpp)
+add_library(sms_calc STATIC core/csv_rows.cpp core/decimation.cpp core/orbit_elements.cpp core/raycast.cpp core/thermal.cpp)
 target_include_directories(sms_calc PUBLIC core)
 # The same as a library with a C interface, for today's Python app (ctypes).
 add_library(sms_core SHARED core/c_api.cpp)
