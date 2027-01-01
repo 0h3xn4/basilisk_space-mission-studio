@@ -45,7 +45,8 @@ from collections.abc import Sequence
 
 from . import icons
 from .typography import (
-    BORDER, CONTROL_HEIGHT, FOCUS_RING, MESSAGE_ICON_PX, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, WEIGHT,
+    BORDER, CONTROL_HEIGHT, FOCUS_RING, GROUP_TITLE_HEIGHT, MESSAGE_ICON_PX, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE,
+    WEIGHT,
 )
 
 _STATUSES = ("critical", "serious", "caution", "normal", "standby", "off")
@@ -145,9 +146,10 @@ QLabel[tone="link"] {{ color: {t['text.link']}; }}
 {swatches}
 
 /* ---- status badges --------------------------------------------------- */
+/* The radius: at most half of a badge's height (19 px). One of more is drawn as none (LK-6). */
 QLabel[badge], QPushButton[badge] {{
     border: none;
-    border-radius: {px(SPACE['md'] - 2)};
+    border-radius: {px(SPACE['sm'])};
     padding: 1px {px(SPACE['sm'])};
     font-size: {px(SIZE['small'])};
     font-weight: {medium};
@@ -223,18 +225,21 @@ QFrame[role="recessed"], QScrollArea#paramReference {{
 }}
 QScrollArea#paramReference > QWidget > QWidget {{ background-color: {t['bg.canvas']}; }}
 
-/* ---- group boxes: a heading, not a frame (no boxes in boxes) ---------- */
+/* ---- group boxes: a heading, not a frame (no boxes in boxes) ----------
+   The heading stands nearer to its own fields than to what is above it: {px(SPACE['md'])} of room over it, and
+   under it only the layout's margin (LK-1). At the very top its check box lost its upper edge. */
 QGroupBox {{
     background: transparent;
     border: none;
-    margin-top: {px(SPACE['xl'])};
-    padding-top: {px(SPACE['xs'])};
+    margin-top: {px(GROUP_TITLE_HEIGHT)};
+    padding-top: 0px;
     font-weight: {semibold};
 }}
 QGroupBox::title {{
     subcontrol-origin: margin;
     subcontrol-position: top left;
     left: 0px;
+    top: {px(SPACE['md'])};
     padding: 0px 0px {px(SPACE['xs'])} 0px;
     color: {t['text.primary']};
 }}
@@ -248,6 +253,15 @@ QPushButton {{
     padding: {px(pad_y)} {px(SPACE['md'])};
     min-height: {px(SIZE['body'] + 4)};
     font-weight: {medium};
+}}
+/* A button that opens a menu: the same chevron as a tool button's and a choice's, with room before it (LK-4). */
+QPushButton::menu-indicator {{
+    image: url({chevron_down});
+    subcontrol-position: right center;
+    subcontrol-origin: padding;
+    right: {px(SPACE['xs'] + 2)};
+    width: {px(SPACE['md'])};
+    height: {px(SPACE['md'])};
 }}
 QPushButton:hover {{ background-color: {t['bg.hover']}; }}
 QPushButton:pressed {{ background-color: {t['bg.selected']}; }}
@@ -457,6 +471,10 @@ QTreeView::item:hover:!selected, QTableView::item:hover:!selected {{
     background-color: {t['bg.hover']};
 }}
 QTreeView::branch {{ background: transparent; }}
+/* A page of a stack has no background of its own (QStackedWidget > QWidget above); a list or a table in one has (LK-3). */
+QStackedWidget > QAbstractItemView {{ background-color: {t['bg.surface']}; }}
+/* A cell's text starts and ends where its header's does; Qt adds 3 px of its own (LK-3). */
+QTableView::item {{ padding: 0px {px(SPACE['sm'] - 3)}; }}
 /* A list of check boxes in a form (the third bodies): the form's own background, no frame, a box per row at
    the table-row height (UI audit UI-53). */
 QListWidget[role="checklist"] {{ background-color: transparent; border: none; }}
@@ -573,11 +591,14 @@ QToolButton:pressed {{ background-color: {t['bg.selected']}; }}
 QToolButton:focus {{ border-color: {t['border.focus']}; }}
 QToolButton:disabled {{ color: {t['text.disabled']}; }}
 QToolButton:checked {{ background-color: {t['bg.selected']}; color: {t['text.primary']}; }}
+/* The clear button and the icon of a field: Qt places them for a button without a height of its own (LK-19). */
+QLineEdit > QToolButton {{ border: none; background: transparent; padding: 0px; min-height: 0px; }}
 QToolButton[tertiary="true"] {{
     background-color: {t['bg.surface']};
     border: {px(BORDER)} solid {t['border.strong']};
     padding: {px(pad_y)} {px(SPACE['xl'])} {px(pad_y)} {px(SPACE['md'])};
     font-weight: {medium};
+    min-height: 0px;  /* its text and padding, as a push button: the two stand side by side (LK-18) */
 }}
 QToolButton[tertiary="true"]:hover {{ background-color: {t['bg.hover']}; }}
 QToolButton[tertiary="true"]:disabled {{ border-color: {t['border.subtle']}; }}
@@ -675,6 +696,7 @@ QToolButton#railButton {{
     padding: {px(SPACE['xs'] + 2)} {px(SPACE['xs'])};
     font-size: {px(SIZE['caption'])};
 }}
+QToolButton#railButton[compact="true"] {{ padding: {px(SPACE['xs'] // 2)} {px(SPACE['xs'])}; }}
 QToolButton#railButton:checked {{
     background-color: {t['bg.selected']};
     color: {t['text.primary']};
@@ -737,7 +759,7 @@ QRadioButton::indicator:checked {{
 QCheckBox::indicator:disabled, QGroupBox::indicator:disabled, QRadioButton::indicator:disabled,
 QListWidget::indicator:disabled, QTreeWidget::indicator:disabled {{
     background-color: {t['bg.canvas']};
-    border-color: {t['border.subtle']};
+    border-color: {t['border.strong']};
 }}
 QCheckBox::indicator:checked:disabled, QGroupBox::indicator:checked:disabled,
 QListWidget::indicator:checked:disabled, QTreeWidget::indicator:checked:disabled {{

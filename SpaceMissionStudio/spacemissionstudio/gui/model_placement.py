@@ -36,6 +36,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QHBoxLayou
     QToolButton, QVBoxLayout, QWidget
 
 from ..model3d.placement import ALIGNMENTS, AXES, PLANES
+from .theme import set_role
 from .widgets import ComboBox, finish_form, own_tooltip, precise_spin
 
 _AXIS_LABELS = {"+x": "+x", "-x": "\u2212x", "+y": "+y", "-y": "\u2212y", "+z": "+z", "-z": "\u2212z"}
@@ -135,6 +136,7 @@ class PlacementRow(QWidget):
         self.point_button = QPushButton("Point an axis...")
         own_tooltip(self.point_button, "Turns the part so one of its own axes points along a body axis.")
         self.mirror_button = QToolButton()
+        set_role(self.mirror_button, tertiary=True)  # framed, as the buttons beside it
         self.mirror_button.setText("Mirror copy")
         self.mirror_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         own_tooltip(self.mirror_button, "Adds a mirrored copy of this part across a body plane, with +y and -y "

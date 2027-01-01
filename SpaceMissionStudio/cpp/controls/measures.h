@@ -25,6 +25,7 @@ inline constexpr int kVectorWidth = 128;    // [px] each number of a row of seve
 inline constexpr int kVectorLeastWidth = 72; // [px] what one of them shrinks to on a narrow page
 inline constexpr int kChoiceWidth = 320;    // [px]
 inline constexpr int kRowHeight = 26;       // [px] of a table: theme/typography.py's ROW_HEIGHT
+inline constexpr int kGroupTitle = 33;      // [px] of a group that is off: theme/typography.py's GROUP_TITLE_HEIGHT
 inline constexpr int kLabelWidth = 224;     // [px] the most a label takes on one line
 
 } // namespace sms

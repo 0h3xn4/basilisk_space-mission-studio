@@ -79,6 +79,7 @@ class GroupsTab(QWidget):
         own_tooltip(self.ungroup_button, "Takes the selected group apart. Its parts and groups stay where they are.")
         self.ungroup_button.clicked.connect(lambda: self.ungroup_current())
         self.mirror_button = QToolButton()
+        set_role(self.mirror_button, tertiary=True)  # framed, as the buttons beside it
         self.mirror_button.setText("Mirror copy")
         self.mirror_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.mirror_button.setToolTip("Adds a mirrored copy of the selected group, with all its parts.")

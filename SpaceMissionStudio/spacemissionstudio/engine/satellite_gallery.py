@@ -261,6 +261,18 @@ SATELLITES: tuple[Satellite, ...] = (
               view=(0.9, -1.0, 0.75), up=(1.0, 0.0, 0.0)),
 )
 BY_KEY = {satellite.key: satellite for satellite in SATELLITES}
+# The missions that fly a satellite of another mission: no variant of their own, the same picture.
+_FLIES = {"09": "radar-500", "24": "ranging-400", "36": "earth-observation-150", "37": "atmosphere-150",
+          "42": "atmosphere-150", "45": "atmosphere-150", "46": "electric-150", "55": "earth-observation-150",
+          "57": "body-cells-150"}
+
+
+def mission_picture(number: str) -> Path | None:
+    """The picture of the (first) satellite that the bundled mission
+    ``number`` flies, None for a number that is no mission's."""
+    key = _FLIES.get(number) or next(
+        (satellite.key for satellite in SATELLITES for variant in satellite.variants if variant.source == number), None)
+    return BY_KEY[key].picture if key else None
 
 
 @lru_cache(maxsize=1)

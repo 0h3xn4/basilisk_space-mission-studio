@@ -70,8 +70,8 @@ import re
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QShortcut, QTextLayout
+from PySide6.QtCore import QEvent, QPointF, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextLayout
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
@@ -110,7 +110,7 @@ from .template_wizard import TemplateCustomizeWizard, get_wizard_spec
 from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, TOKENS, icon, items, set_role, ui_font
 from .value_sheet import FoldSection
-from .widgets import ComboBox, EmptyState
+from .widgets import ComboBox, EmptyState, paint_picture_ground
 from .theme.richtext import css
 
 _logger = logging.getLogger(__name__)
@@ -130,6 +130,7 @@ FILTER_EMPTY = ("No template matches the filters",
 _FILE_FILTER = "SpaceMissionStudio scenario (*.json)"
 
 CARD_MIN_WIDTH_PX = 264  # [px] a card's least width; the columns follow the pane
+_PICTURE_PX = (96, 64)  # [px] the satellite on a card: the gallery's pictures are 480 x 320
 _CARD_LINES = 4  # the one line wraps to at most this many lines, then elides
 _START_WIDTH_PX = 360  # [px] the Start column's width in a new window (review 2026-12: names not cut)
 _DETAILS_WIDTH_PX = 320  # [px] the details column's width in a new window
@@ -355,6 +356,41 @@ class _CardText(QWidget):
                                           | Qt.AlignmentFlag.AlignTop), self._text)
 
 
+class _CardPicture(QWidget):
+    """The satellite that a template flies, as the satellite gallery shows
+    it (LK-10). Read when it is first painted, so the cards below the fold
+    cost Home's first show nothing."""
+
+    def __init__(self, number: str, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._number = number
+        self._pixmap: QPixmap | None = None
+        self._ratio = 0.0
+        self.setFixedSize(*_PICTURE_PX)
+
+    def pixmap(self) -> QPixmap:
+        """The picture at this widget's size and its screen's scale; null without one."""
+        ratio = self.devicePixelRatioF()
+        if self._pixmap is None or self._ratio != ratio:
+            from ..engine.satellite_gallery import mission_picture
+
+            path = mission_picture(self._number)
+            self._pixmap, self._ratio = QPixmap(str(path)) if path is not None else QPixmap(), ratio
+            if not self._pixmap.isNull():
+                self._pixmap = self._pixmap.scaled(self.size() * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                                                   Qt.TransformationMode.SmoothTransformation)
+                self._pixmap.setDevicePixelRatio(ratio)
+        return self._pixmap
+
+    def paintEvent(self, _event) -> None:
+        pixmap = self.pixmap()
+        if not pixmap.isNull():
+            size = pixmap.deviceIndependentSize()
+            painter = QPainter(self)
+            paint_picture_ground(painter, self.rect())
+            painter.drawPixmap(QPointF((self.width() - size.width()) / 2, (self.height() - size.height()) / 2), pixmap)
+
+
 class TemplateCard(QFrame):
     """One template: its title and mission type (its orbit and one line are
     read for the filter and the details). No buttons: a double-click or
@@ -379,9 +415,15 @@ class TemplateCard(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(CARD_MIN_WIDTH_PX)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(SPACE["md"], SPACE["md"], SPACE["md"], SPACE["md"])
+        across = QHBoxLayout(self)
+        across.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["sm"], SPACE["sm"])
+        across.setSpacing(SPACE["sm"])
+        layout = QVBoxLayout()
+        layout.setContentsMargins(0, SPACE["xs"], 0, SPACE["xs"])
         layout.setSpacing(SPACE["xs"])
+        across.addLayout(layout, 1)
+        self.picture = _CardPicture(path.name[:2])
+        across.addWidget(self.picture, 0, Qt.AlignmentFlag.AlignVCenter)
         self.title_label = _CardText(scenario.name, "text.primary", ui_font("body", "semibold"))
         self.title_label.setProperty("role", "heading")  # what it is, as a QLabel would say
         self.type_label = _CardText(mission_type(scenario), "text.secondary", ui_font("body"))

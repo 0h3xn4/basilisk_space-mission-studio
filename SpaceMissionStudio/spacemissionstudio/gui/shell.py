@@ -450,6 +450,10 @@ class NavRail(QFrame):
         # ``collapsed`` stays as it is, and the names come back when there is room.
         self.squeezed = False
         self._named_height = 0  # [px] the rail's height with the names, when it was squeezed
+        # Lower buttons too while even the icons do not fit at their own height (LK-11: sixteen of
+        # them need 667 px, a 1280 x 720 window has 610 px).
+        self.compact = False
+        self._icon_height = 0  # [px] the rail's height with its icons at their own height
         self._show_collapse_state()
 
     def add_area(self, area: Area, keys: str = "", index: int = -1, title: str = "") -> QToolButton:
@@ -515,17 +519,40 @@ class NavRail(QFrame):
         """Icons only while the names do not fit the rail's height (see
         ``squeezed``); the names again once they fit."""
         if self.collapsed or not self.isVisible() or not self.buttons:
+            self._fit_icons()
             return
         needed = self._named_height if self.squeezed else self.sizeHint().height()
         short = self._room() < needed
         if short == self.squeezed:
+            self._fit_icons()
             return
         if short:
             self._named_height = needed
         self.squeezed = short
         for area_id in self.buttons:
             self._show_label(area_id)
-        # Laid out at once, the rail and the area beside it: left to the event loop, the window first
+        self._lay_out()
+        self._fit_icons()
+
+    def _fit_icons(self) -> None:
+        """Lower buttons while the icons do not fit the rail's height."""
+        if not self.isVisible() or not self.buttons:
+            return
+        small = self.collapsed or self.squeezed
+        needed = self._icon_height if self.compact else self.sizeHint().height()
+        compact = small and self._room() < needed
+        if compact == self.compact:
+            return
+        if compact:
+            self._icon_height = needed
+        self.compact = compact
+        for button in self.buttons.values():
+            set_role(button, compact=compact)
+        self._lay_out()
+
+    def _lay_out(self) -> None:
+        """Lay the rail and everything around it out now."""
+        # Left to the event loop, the window first
         # showed the rail with its names, 29 px wider and with a scroll bar, and the area jumped back
         # by 39 px a moment later (a 1440 x 900 window, 15 areas; PR #572).
         widget = self

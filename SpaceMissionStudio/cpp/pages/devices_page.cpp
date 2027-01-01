@@ -16,17 +16,22 @@
 #include "form.h"
 #include "pages.h"
 
+#include <QLabel>
+
+using namespace Qt::Literals::StringLiterals;
+
 namespace sms {
 
 void
 devicesPage(Form& form, const PageContext& context)
 {
     const auto list = [&form, &context](const char* path, const QString& title) {
-        form.note(title);
+        form.note(title)->setProperty("role", u"heading"_s);
         form.edit(path, {}, new DeviceList(context.offers[u"devices"][path].toArray()));
     };
     list("sensors", "Sensors");
     list("actuators", "Actuators");
+    form.finish();
 }
 
 } // namespace sms

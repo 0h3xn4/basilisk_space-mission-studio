@@ -217,6 +217,8 @@ class RadiationBeltsPage(QWidget):
                                     "date puts the anomaly where it is now, with too much flux")
         for text, combo, stretch in (("Spacecraft", self.spacecraft_combo, 1), ("Solar activity", self.solar_combo, 0),
                                      ("Magnetic field", self.field_combo, 0)):
+            if bar.count():
+                bar.addSpacing(SPACE["sm"])  # a label is nearer to its own choice than to the one before
             bar.addWidget(QLabel(text))
             bar.addWidget(combo, stretch)
             combo.currentIndexChanged.connect(self._on_choice)

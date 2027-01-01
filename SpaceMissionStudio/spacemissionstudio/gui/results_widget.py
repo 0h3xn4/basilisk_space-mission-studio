@@ -204,7 +204,7 @@ from . import trace_affordance
 from .calculation_panel import Explanation
 from .readout_panel import ReadoutPanel, _is_stepped, value_at
 from .feedback import report
-from .theme import SERIES_COLORS, SIZE, SPACE, TOKENS, WEB_FONT_STACK, on_change, set_role
+from .theme import CONTROL_HEIGHT, SERIES_COLORS, SIZE, SPACE, TOKENS, WEB_FONT_STACK, on_change, set_role
 from .theme import plotly_template as pt
 from .value_sheet import NoteList
 from .widgets import ComboBox, EmptyState, make_window, set_table_look, show_window
@@ -703,6 +703,7 @@ class ResultsWidget(QWidget):
         self.layout_combo.setAccessibleName("Plot layout")
         self.layout_combo.currentIndexChanged.connect(self._on_layout_chosen)
         top_row.addWidget(self.layout_combo)
+        top_row = group()  # a choice and its label: nearer to each other than to the next choice
         top_row.addWidget(QLabel("X-axis:"))
         self.x_axis_combo = ComboBox()
         for data, text in _X_AXES:
@@ -715,6 +716,7 @@ class ResultsWidget(QWidget):
         self.x_axis_combo.setAccessibleName("X-axis")
         self.x_axis_combo.currentIndexChanged.connect(self._redraw)
         top_row.addWidget(self.x_axis_combo)
+        top_row = group()
         top_row.addWidget(QLabel("Frame:"))
         self.frame_combo = ComboBox()
         for data, text in _PLOT_FRAMES:
@@ -760,6 +762,7 @@ class ResultsWidget(QWidget):
         suggestion_layout.setContentsMargins(0, 0, 0, 0)
         suggestion_label = QLabel("Suggested:")
         set_role(suggestion_label, tone="secondary")
+        suggestion_label.setFixedHeight(CONTROL_HEIGHT["compact"] - SPACE["xs"])  # level with the first line of chips
         suggestion_layout.addWidget(suggestion_label, 0, Qt.AlignmentFlag.AlignTop)
         self._suggestion_box = QWidget()
         self._suggestion_flow = FlowLayout(self._suggestion_box)

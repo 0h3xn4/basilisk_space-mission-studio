@@ -93,6 +93,7 @@ from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .solve_editor import SolveGroupWidget
 from .sweep_editor import SweepGroupWidget
+from .flow_layout import CappedColumn
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
                                SPACECRAFT, locate, locate_field)
@@ -114,7 +115,7 @@ def _page(widget: QWidget, top: bool = False) -> QScrollArea:
     area insets it (``shell.inset_page``)."""
     widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
     holder = QWidget()
-    layout = QVBoxLayout(holder)
+    layout = CappedColumn(CONTENT_MAX_WIDTH_PX, holder)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.addWidget(widget)
     if top:
