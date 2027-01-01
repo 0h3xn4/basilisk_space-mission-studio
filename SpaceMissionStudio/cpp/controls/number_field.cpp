@@ -20,7 +20,6 @@
 #include <QEvent>
 #include <QLineEdit>
 #include <QPainter>
-#include <QRegularExpression>
 #include <QStyleOptionSpinBox>
 
 #include <algorithm>
@@ -92,14 +91,6 @@ isPartial(const QString& text)
 {
     static const QStringList partial{ u""_s, u"-"_s, u"+"_s, u"."_s, u"-."_s, u"+."_s };
     return partial.contains(text);
-}
-
-// "6,928" is 6928 with a thousands separator and 6.928 with a decimal comma.
-bool
-isAmbiguous(const QString& number)
-{
-    static const QRegularExpression pattern(QRegularExpression::anchoredPattern(u"[+-]?[1-9][0-9]{0,2},[0-9]{3}"_s));
-    return pattern.match(number).hasMatch();
 }
 
 std::optional<double>
@@ -319,14 +310,8 @@ NumberField::read(const QString& typedText) const
     const QString& number = typed->number;
     const QString fieldUnit = m_suffix.trimmed();
     const QString unit = typed->unit == fieldUnit ? QString() : typed->unit;
-    if (isAmbiguous(number)) {
-        const QString whole = number.section(u',', 0, 0);
-        const QString part = number.section(u',', 1);
-        return { .text = unit.isEmpty() ? number : text,
-                 .problem = u"%1 can be read as %2%3 or %2.%3: type it without the comma, or with a point as the "
-                            "decimal sign"_s.arg(number, whole, part),
-                 .unit = !unit.isEmpty() };
-    }
+    if (const QString problem = units::ambiguousComma(number); !problem.isEmpty())
+        return { .text = unit.isEmpty() ? number : text, .problem = problem, .unit = !unit.isEmpty() };
     if (unit.isEmpty()) {
         const auto value = parse(number);
         const bool isWholeText = !number.contains(u'.') && !number.contains(u',') && !number.contains(u'e', Qt::CaseInsensitive);

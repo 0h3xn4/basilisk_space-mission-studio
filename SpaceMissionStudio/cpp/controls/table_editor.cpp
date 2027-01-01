@@ -20,6 +20,7 @@
 #include "json_path.h"
 #include "marks.h"
 #include "measures.h"
+#include "units.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -290,7 +291,6 @@ TableEditor::cellValue(int row, int at, QString* problem) const
                        .arg(m_kind.what, QString::number(row + 1), column.heading, quoted(text), why);
         return QJsonValue();
     };
-    bool ok = false;
     switch (column.takes) {
         case Takes::Text:
             return text;
@@ -299,9 +299,12 @@ TableEditor::cellValue(int row, int at, QString* problem) const
                 return {};
             [[fallthrough]];
         case Takes::Number: {
-            const double value = text.toDouble(&ok);
-            return ok && std::isfinite(value) ? QJsonValue(value / column.scale)
-                                              : refuse(u"is not a number"_s);
+            if (const QString why = units::ambiguousComma(text); !why.isEmpty()) {
+                *problem = u"%1 row %2: %3 %4"_s.arg(m_kind.what, QString::number(row + 1), column.heading, why);
+                return {};
+            }
+            const auto value = units::cellNumber(text);
+            return value ? QJsonValue(*value / column.scale) : refuse(u"is not a number"_s);
         }
         case Takes::YesNo:
             if (text.compare(u"yes", Qt::CaseInsensitive) != 0 && text.compare(u"no", Qt::CaseInsensitive) != 0)
