@@ -803,3 +803,29 @@ def test_a_cancelled_batch_leaves_no_process_that_its_pool_started_late(tmp_path
     finally:
         if _running(replacement):  # the test failed: do not leave it waiting
             os.kill(replacement, signal.SIGTERM)
+
+
+@pytest.mark.parametrize("live, partials", [(True, "paced"), (False, "none")])
+def test_the_worker_asks_for_the_results_on_the_way_only_for_the_live_plot(qtbot, monkeypatch, live, partials):
+    """With the Live plot on, the run reads its results as often as is cheap;
+    with it off, only at the end (decision FAST-1). A part without results
+    signals no progress."""
+    from spacemissionstudio.gui.run_worker import RunWorker
+
+    asked = []
+
+    def run_live_impl(service, on_progress, should_cancel):
+        asked.append(service.partials)
+        on_progress(None, 0.5)
+        on_progress(_FakeResultSet(), 1.0)
+        return _FakeResultSet()
+
+    _install_fake_engine_service(monkeypatch, run_live_impl)
+    worker = RunWorker(_load_two_body_scenario(), live=live)
+    progress_calls = []
+    worker.progress.connect(lambda *a: progress_calls.append(a))
+    with qtbot.waitSignal(worker.finished_ok, timeout=5000):
+        worker.start()
+    qtbot.waitUntil(lambda: not worker.isRunning(), timeout=5000)
+    assert asked == [partials]
+    assert len(progress_calls) == int(live)

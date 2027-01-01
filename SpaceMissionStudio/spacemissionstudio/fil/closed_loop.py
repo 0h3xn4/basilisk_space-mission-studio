@@ -534,7 +534,8 @@ def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
     raises :class:`ClosedLoopError`. With ``setup.reference`` it runs the
     scenario at its own step with no firmware, and records the same
     pointing error (case RW-12's reference)."""
-    from ..engine.service import PARTIALS_EVERY, PARTIALS_NONE, SimulationCancelled, SimulationService
+    from ..engine import long_run
+    from ..engine.service import SimulationCancelled, SimulationService
 
     setup, copy_ = _prepare(setup)
     plant = _Plant(setup, copy_)
@@ -546,8 +547,8 @@ def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
     try:
         service.build(initialize=False)
         service.initialize()
-        result = service.run_live(on_progress or (lambda partial, fraction: None), should_cancel=should_cancel,
-                                  partials=PARTIALS_EVERY if on_progress else PARTIALS_NONE)
+        service.partials = long_run.PARTIALS_EVERY if on_progress else long_run.PARTIALS_NONE
+        result = service.run_live(on_progress or (lambda partial, fraction: None), should_cancel=should_cancel)
     except DeviceError as exc:
         error = str(exc)
     except SimulationCancelled:

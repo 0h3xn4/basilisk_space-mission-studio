@@ -230,6 +230,7 @@ sms_orbit_elements(double mu,
                    const double* position,
                    const double* velocity,
                    int64_t count,
+                   int fused,
                    double* elements,
                    uint8_t* done)
 {
@@ -237,9 +238,9 @@ sms_orbit_elements(double mu,
         return -1;
     }
     for (int64_t k = 0; k < count; ++k) {
-        done[k] = put(sms::orbit::fromState(mu, taken<3>(position + 3 * k), taken<3>(velocity + 3 * k)),
-                      elements + k,
-                      count);
+        const auto made =
+            sms::orbit::fromState(mu, taken<3>(position + 3 * k), taken<3>(velocity + 3 * k), fused != 0);
+        done[k] = put(made, elements + k, count);
     }
     return 0;
 }

@@ -145,7 +145,8 @@ def flight_scenario(scenario, plan: Plan):
 def fly(scenario, plan: Plan, should_cancel=None):
     """Fly ``plan`` in the simulation (operations.execution) and return the
     run's results."""
-    from ..engine.service import PARTIALS_NONE, SimulationService
+    from ..engine.long_run import PARTIALS_NONE
+    from ..engine.service import SimulationService
     from ..schema.command import runs_sequence
 
     flown = flight_scenario(scenario, plan)
@@ -160,5 +161,5 @@ def fly(scenario, plan: Plan, should_cancel=None):
         return service.run()
     # in chunks, checking should_cancel after each (SimulationCancelled when it says so)
     chunk_s = flown.sim_settings.duration_days * 86400.0 / _FLIGHT_CHUNKS  # [s]
-    return service.run_live(lambda _partial, _fraction: None, live_step_s=chunk_s, should_cancel=should_cancel,
-                            partials=PARTIALS_NONE)
+    service.partials = PARTIALS_NONE
+    return service.run_live(lambda _partial, _fraction: None, live_step_s=chunk_s, should_cancel=should_cancel)

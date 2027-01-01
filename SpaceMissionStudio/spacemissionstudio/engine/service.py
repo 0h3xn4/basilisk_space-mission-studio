@@ -218,12 +218,8 @@ def integrator_tolerances(integrator: str, scenario=None) -> tuple[float | None,
 # update, while keeping that multiplier small relative to a single
 # non-live run() call.
 _LIVE_DEFAULT_FRAMES = 60
-# What run_live gives on_progress with each part of a run (decision FAST-1). Reading the results so far costs the
-# more the longer the run is, and with every part it was up to 85 % of a run's time.
-PARTIALS_EVERY = "every"  # the results so far, with every part
-PARTIALS_PACED = "paced"  # the same, or None while reading them takes more than _PARTIALS_SHARE of the run's time
-PARTIALS_NONE = "none"  # always None: only the fraction is of use
-_PARTIALS_SHARE = 0.2  # [-]
+# [-] The most that reading partial results takes of a run's time when they are paced (long_run.PARTIALS_PACED).
+_PARTIALS_SHARE = 0.2
 
 _logger = logging.getLogger(__name__)
 
@@ -1368,6 +1364,8 @@ class SimulationService:
         # A live_view.LiveFeed: the 3D View shows the run as it goes. Its
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
+        #: What :meth:`run_live` gives ``on_progress`` with each chunk: one of ``long_run.PARTIALS_*``.
+        self.partials = long_run.PARTIALS_EVERY
         self._live_probe = None
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
@@ -4196,11 +4194,11 @@ class SimulationService:
         self.scSim.AddModelToTask(task_name, recorder)
         return recorder
 
-    def _run_segmented(self, on_progress=None, should_cancel=None, partials: str = PARTIALS_EVERY) -> ResultSet:
+    def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          partials=partials, live_feed=self.live_feed, debug=self.debug, ground_link=self.ground_link,
-                                          service_class=type(self))
+                                          partials=self.partials, live_feed=self.live_feed, debug=self.debug,
+                                          ground_link=self.ground_link, service_class=type(self))
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 
@@ -4236,8 +4234,7 @@ class SimulationService:
 
     def run_live(self, on_progress: Callable[[ResultSet | None, float], None],
                  live_step_s: float | None = None,
-                 should_cancel: Callable[[], bool] | None = None,
-                 partials: str = PARTIALS_EVERY) -> ResultSet:
+                 should_cancel: Callable[[], bool] | None = None) -> ResultSet:
         """Same as :meth:`run`, except the simulation is executed in small
         time chunks and ``on_progress(partial_result, fraction_complete)``
         is called after each one, so a caller (SpaceMissionStudio's GUI) can
@@ -4289,17 +4286,14 @@ class SimulationService:
                 already does for plot-update smoothness. ``None`` (the
                 default) means never cancel, matching every existing
                 caller's behavior unchanged.
-            partials: ``PARTIALS_EVERY`` gives ``on_progress`` the results
-                so far with every chunk. ``PARTIALS_PACED`` gives ``None``
-                with a chunk that comes too soon: reading the results then
-                takes at most ``_PARTIALS_SHARE`` of the run's time.
-                ``PARTIALS_NONE`` always gives ``None``. The run and the
-                results it returns are the same with each of them.
+
+        :attr:`partials` says what ``on_progress`` gets with each chunk. The
+        run and the results it returns are the same with each choice.
 
         Longer than ``SimSettings._MAX_SINGLE_RUN_DAYS``: as :meth:`run`.
         """
         if self.scSim is None and long_run.needs_segments(self.scenario):
-            return self._run_segmented(on_progress, should_cancel, partials)
+            return self._run_segmented(on_progress, should_cancel)
         if self.scSim is None:
             self.build()
 
@@ -4353,7 +4347,8 @@ class SimulationService:
             ended = next_stop_ns >= stop_time_ns or not finished
             partial_result = None
             # The end of a paced run comes at once, with the full results.
-            if partials == PARTIALS_EVERY or (partials == PARTIALS_PACED and not ended and time.monotonic() >= next_read):
+            if self.partials == long_run.PARTIALS_EVERY or (self.partials == long_run.PARTIALS_PACED and not ended
+                                                   and time.monotonic() >= next_read):
                 started = time.monotonic()  # [s]
                 partial_result = self._extract_results()
                 now = time.monotonic()  # [s]

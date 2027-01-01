@@ -242,7 +242,8 @@ class Host:
 
     def _results(self, service, scenario, request: dict, on_progress, on_step) -> tuple[object, bool]:
         from .engine.mission_engine import MissionEngine, MissionEngineCancelled
-        from .engine.service import PARTIALS_NONE, PARTIALS_PACED, SimulationCancelled
+        from .engine import long_run
+        from .engine.service import SimulationCancelled
         from .schema.command import runs_sequence
 
         try:
@@ -251,8 +252,8 @@ class Host:
                                                  allow_scripts=bool(request.get("allow_scripts")),
                                                  on_step=on_step).run()
             else:
-                result = service.run_live(on_progress, should_cancel=self._cancel.is_set,
-                                          partials=PARTIALS_PACED if request.get("live") else PARTIALS_NONE)
+                service.partials = long_run.PARTIALS_EVERY if request.get("live") else long_run.PARTIALS_NONE
+                result = service.run_live(on_progress, should_cancel=self._cancel.is_set)
         except (SimulationCancelled, MissionEngineCancelled) as exc:
             return exc.partial_result, True
         return result, False

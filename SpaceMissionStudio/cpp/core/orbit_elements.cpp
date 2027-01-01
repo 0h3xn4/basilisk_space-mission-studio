@@ -26,7 +26,6 @@ namespace sms::orbit {
 
 namespace {
 
-using steps::dot;
 using steps::modulo;
 using steps::pi;
 using steps::Vector;
@@ -327,11 +326,14 @@ bandedMean(double req, double j2, const Elements& source)
 } // namespace
 
 std::optional<Elements>
-fromState(double mu, const std::array<double, 3>& position, const std::array<double, 3>& velocity)
+fromState(double mu, const std::array<double, 3>& position, const std::array<double, 3>& velocity, bool fused)
 {
     if (!finite({mu, position[0], position[1], position[2], velocity[0], velocity[1], velocity[2]}) || mu <= 0.0) {
         return std::nullopt;
     }
+    const auto dot = [fused](const Vector& a, const Vector& b) {
+        return fused ? steps::dot(a, b) : a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    };
     const double radius = steps::hypot(position);
     const double speedScale = std::sqrt(mu / radius);
     if (!(radius > 0.0) || !finite({radius, speedScale}) || speedScale == 0.0) {

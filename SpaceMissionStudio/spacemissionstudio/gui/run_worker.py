@@ -93,6 +93,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from ..cfs.errors import CfsError
+from ..engine.long_run import PARTIALS_NONE, PARTIALS_PACED
 from ..ground_link.model import GroundLinkError
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
@@ -313,7 +314,7 @@ class RunWorker(QThread):
         try:
             with FIRST_IMPORTS:  # not with a start-up warm-up's imports (SRelD K-44)
                 from ..engine import build_journal
-                from ..engine.service import PARTIALS_NONE, PARTIALS_PACED, SimulationCancelled, SimulationService
+                from ..engine.service import SimulationCancelled, SimulationService
         except ImportError as exc:
             self.failed.emit(
                 f"Basilisk is not installed/built ({exc}) – cannot run a simulation until it is. "
@@ -366,12 +367,12 @@ class RunWorker(QThread):
             else:
                 def on_progress(partial, fraction):
                     self._report(fraction, "Propagating")
-                    if partial is not None:
+                    if self.live and partial is not None:
                         self.progress.emit(partial, fraction)
 
                 try:
-                    result = service.run_live(on_progress, should_cancel=self._should_cancel,
-                                              partials=PARTIALS_PACED if self.live else PARTIALS_NONE)
+                    service.partials = PARTIALS_PACED if self.live else PARTIALS_NONE
+                    result = service.run_live(on_progress, should_cancel=self._should_cancel)
                 except SimulationCancelled as exc:
                     self._end_link(exc.partial_result)
                     self.cancelled.emit(self._marked(exc.partial_result, case_record), None)
@@ -419,7 +420,6 @@ class RunWorker(QThread):
     def _run_sil(self) -> None:
         from ..sil.contract import SilError
         from ..engine.monte_carlo import MonteCarloCaseRefused
-        from ..engine.service import PARTIALS_NONE, PARTIALS_PACED
         from ..sil.runner import SilCancelled, SilRunError, run_sil
 
         name, options = self.sil
@@ -444,7 +444,7 @@ class RunWorker(QThread):
 
         def on_progress(partial, fraction):
             self._report(fraction, doing[0])
-            if partial is not None:
+            if self.live and partial is not None:
                 self.progress.emit(partial, fraction)
 
         try:

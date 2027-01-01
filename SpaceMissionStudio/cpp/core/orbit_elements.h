@@ -40,9 +40,10 @@ struct Elements
 
 /// The elements of an ellipse or a hyperbola from the position [m] and the velocity [m/s] about a body of `mu`
 /// [m^3/s^2], as `orbitalMotion.rv2elem` gives them. Nothing for a state that needs that function's special cases
-/// (straight or parabolic motion, numbers that are not finite): the Python code takes those.
+/// (straight or parabolic motion, numbers that are not finite): the Python code takes those. `fused`: the scalar
+/// products round once per step, as numpy's do on a processor with AVX-512, and not once per product and per sum.
 std::optional<Elements>
-fromState(double mu, const std::array<double, 3>& position, const std::array<double, 3>& velocity);
+fromState(double mu, const std::array<double, 3>& position, const std::array<double, 3>& velocity, bool fused);
 
 /// The mean elements of osculating ones, as engine/service.py `_mean_elements` makes them: without the first-order
 /// periodic terms of `j2` [-] about a body of the equatorial radius `req_m`. Nothing for elements that the map

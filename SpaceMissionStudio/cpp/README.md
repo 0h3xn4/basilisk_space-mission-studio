@@ -5,7 +5,8 @@ that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-12 
 together (`docs/DECISIONS.md`).
 
 **What the app uses today:** the installers for Linux and Windows hold `sms_core`. The Python app runs its ray tracing and its
-thermal solver there (`spacemissionstudio/native.py`, decision CPP-7). An install from source uses the numpy
+thermal solver there (`spacemissionstudio/native.py`, decision CPP-7). The orbital elements of a run's results
+(decision FAST-2) and the rows of its CSV files (FAST-5) come from there too. An install from source uses the Python
 code, with the same results. To use your own build, name it in `SMS_CORE_LIBRARY`.
 
 They also hold `sms_plots`. It draws the plots of Results, Compare runs and the Monte Carlo

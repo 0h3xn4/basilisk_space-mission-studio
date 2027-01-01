@@ -45,7 +45,7 @@ _INTEGERS = POINTER(c_int64)
 
 _SIGNATURES = {
     "sms_display_indices": (c_int, [_DOUBLES, c_int64, c_int64, _INTEGERS, _INTEGERS]),
-    "sms_orbit_elements": (c_int, [c_double, _DOUBLES, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
+    "sms_orbit_elements": (c_int, [c_double, _DOUBLES, _DOUBLES, c_int64, c_int, _DOUBLES, POINTER(c_uint8)]),
     "sms_mean_elements": (c_int, [c_double, c_double, _DOUBLES, c_int64, _DOUBLES, POINTER(c_uint8)]),
     "sms_csv_rows": (c_int64, [_DOUBLES, _DOUBLES, c_int64, c_int64, c_char_p, c_int64]),
     "sms_scene_new": (c_void_p, [c_double]),
@@ -123,14 +123,22 @@ def _elements(call, count: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
     return {name: values[k].copy() for k, name in enumerate(_ELEMENTS)}, np.flatnonzero(done == 0)
 
 
+@lru_cache(maxsize=1)
+def _numpy_fuses() -> bool:
+    """Whether numpy's product of three numbers each rounds once per step (``fma``): with AVX-512 it does, on other
+    processors each product and each sum is rounded. The last digit of this square shows it."""
+    a = [0.1, 0.1, 0.4]
+    return float(np.dot(a, a)) != a[0] * a[0] + a[1] * a[1] + a[2] * a[2]
+
+
 def orbit_elements(mu: float, r_m, v_m_s) -> tuple[dict[str, np.ndarray], np.ndarray]:
     """``orbitalMotion.rv2elem`` of each position and velocity (``(n, 3)``
     arrays) in C++ (decision FAST-2), and the numbers of the samples it
     leaves to the Python code."""
     r, r_address = _doubles(r_m)
     v, v_address = _doubles(v_m_s)
-    return _elements(lambda values, done: core().sms_orbit_elements(mu, r_address, v_address, len(r), values, done),
-                     len(r))
+    return _elements(lambda values, done: core().sms_orbit_elements(mu, r_address, v_address, len(r), _numpy_fuses(),
+                                                                    values, done), len(r))
 
 
 def mean_elements(req_m: float, j2: float, osculating: dict) -> tuple[dict[str, np.ndarray], np.ndarray]:

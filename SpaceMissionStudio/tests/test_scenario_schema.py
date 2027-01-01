@@ -19,6 +19,7 @@
 import copy
 import json
 
+import numpy as np
 import pytest
 
 from spacemissionstudio.schema import (
@@ -3324,3 +3325,36 @@ def test_inclination_warning_at_and_beside_0_and_180_deg(inclination_deg, warned
     scenario.spacecraft[0].orbit.inclination_deg = inclination_deg
     scenario.validate()
     assert any("inclination" in text.lower() and "180" in text for text in plausibility_warnings(scenario)) is warned
+
+
+def test_a_plain_copy_of_a_scenario_is_the_one_of_dataclasses():
+    """``plain_dict`` gives what ``dataclasses.asdict`` gives, with the same
+    types and order, and shares no list with the scenario (decision FAST-4)."""
+    import collections
+    import copy
+    import dataclasses
+
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+    from spacemissionstudio.schema.plain_dict import plain_copy, plain_dict
+
+    for number in ("23", "48", "53", "56"):
+        scenario = load_scenario(next(TEMPLATES_DIR.glob(f"{number}_*.json")))
+        assert repr(plain_dict(scenario)) == repr(dataclasses.asdict(scenario))
+    changed = plain_dict(scenario)
+    changed["spacecraft"][0]["orbit"]["position_km"] = "changed"
+    changed["spacecraft"].clear()
+    assert scenario.spacecraft and scenario.spacecraft[0].orbit.position_km != "changed"
+
+    Pair = collections.namedtuple("Pair", "a b")
+
+    @dataclasses.dataclass
+    class Odd:
+        value: object
+
+    for value in ((1, [2, {"a": (3.5, None)}]), Pair([1], "x"), {"k": {1, 2}}, [[1, 2], [3.0, "4"]], np.arange(3)):
+        assert repr(plain_dict(Odd(value))) == repr(dataclasses.asdict(Odd(value)))
+    nested = {"a": [1, [2, 3], {"b": None}], "c": (4, [5])}
+    copied = plain_copy(nested)
+    assert copied == copy.deepcopy(nested) and copied["a"][1] is not nested["a"][1]
+    with pytest.raises(TypeError):
+        plain_dict({"not": "a record"})

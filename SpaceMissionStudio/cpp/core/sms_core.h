@@ -46,10 +46,12 @@ extern "C"
     /// The orbital elements of `count` states about a body of `mu` [m^3/s^2]: `position` [m] and `velocity` [m/s] are
     /// three numbers each. `elements` takes a, e, i, the node, the perigee and the true anomaly of each state, one list
     /// after the other ([m], [-], [rad]); `done` is 0 for a state that the caller has to work out (sms::orbit).
+    /// `fused`: 1 to round the scalar products as numpy does with AVX-512, 0 as it does elsewhere.
     SMS_CORE_API int sms_orbit_elements(double mu,
                                         const double* position,
                                         const double* velocity,
                                         int64_t count,
+                                        int fused,
                                         double* elements,
                                         uint8_t* done);
     /// The mean elements (sms::orbit::meanOf) of `count` osculating ones, both as sms_orbit_elements gives them.

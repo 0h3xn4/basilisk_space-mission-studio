@@ -54,6 +54,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import output_provenance
+from ..engine.long_run import PARTIALS_EVERY, PARTIALS_NONE
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from . import native
 from .bridge import make_classes, port_specs
@@ -444,10 +445,10 @@ class SilLoop:
 
     def fly(self, service, on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
             on_started: Callable[[int, str], None] | None = None,
-            on_live: Callable[[LiveState], None] | None = None, partials: str = "every"):
+            on_live: Callable[[LiveState], None] | None = None, partials: str = PARTIALS_EVERY):
         """The programs started and the run flown to its end, as
         :func:`run_sil` says. No program is left running."""
-        from ..engine.service import PARTIALS_NONE, SimulationCancelled
+        from ..engine.service import SimulationCancelled
 
         flights, main = self.flights, self.flights[0]
         cancel = should_cancel or (lambda: False)
@@ -464,8 +465,8 @@ class SilLoop:
                                       main.expected_steps, self.options.stop_above)
                 try:
                     try:
-                        result = service.run_live(progress, should_cancel=should_cancel,
-                                                  partials=partials if on_progress is not None else PARTIALS_NONE)
+                        service.partials = partials if on_progress is not None else PARTIALS_NONE
+                        result = service.run_live(progress, should_cancel=should_cancel)
                     finally:
                         for each in flights:
                             each.bridge.collect()
@@ -514,7 +515,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
             on_started: Callable[[int, str], None] | None = None, on_live: Callable[[LiveState], None] | None = None,
             wheel_loop: WheelLoop | None = None, case: tuple[str | Path, int] | None = None,
-            partials: str = "every"):
+            partials: str = PARTIALS_EVERY):
     """Runs ``scenario`` with ``spacecraft_name``'s flight software in
     ``options.binary`` (``model_base_dir`` as for ``SimulationService``). Returns ``(ResultSet, SilReport)``; raises
     :class:`SilRunError` (with the report so far and a :class:`SilFailure`) when the run fails, and
@@ -527,7 +528,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
     place in the step. The report is the first program's; its ``others`` are theirs, in the same order.
     ``on_live`` tells the first program's state.
 
-    ``partials`` is the one of ``SimulationService.run_live``, for ``on_progress``.
+    ``partials`` says what ``on_progress`` gets (``engine.long_run``).
 
     ``case``, ``(batch folder, case number)``: that case of a Monte Carlo batch, with its drawn values
     (slice SW-24); ``MonteCarloCaseRefused`` as ``engine.monte_carlo.prepare_case`` says."""
