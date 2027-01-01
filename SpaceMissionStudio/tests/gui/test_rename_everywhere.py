@@ -152,3 +152,19 @@ def test_contact_studies_follow_a_renamed_part(editor):
     model_editor._on_ok()
     after = next(item for item in editor.to_scenario().contact_studies if item.name == study.name)
     assert after.parts_1 == ["new-part", *study.parts_1[1:]]
+
+
+def test_the_path_in_the_top_bar_follows_a_new_name(qtbot, tmp_path, monkeypatch):
+    """Scenario › Spacecraft › sat-1 › Orbit kept the old name until another
+    page was opened (E2E-26)."""
+    from spacemissionstudio.gui import autosave
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(autosave, "_AUTOSAVE_DIR", tmp_path / "autosave")
+    monkeypatch.setattr(autosave, "_RECOVERY_FILE", tmp_path / "autosave" / "recovery.json")
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    window.open_path(next(_TEMPLATES.glob("46_*.json")))
+    _rename_in_its_page(window.scenario_editor, "spacecraft", 0, "new-name")
+    assert "› new-name" in window.top_bar.breadcrumb_label.text()
+    window._mark_clean()

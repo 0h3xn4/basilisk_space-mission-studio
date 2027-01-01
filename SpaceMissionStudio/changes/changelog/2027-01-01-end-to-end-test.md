@@ -29,6 +29,8 @@
   run until you corrected each one (decision E2E-D7).
 - **A part renamed in the 3D model editor** is renamed in the thermal
   model's nodes and faces and in the contact studies too.
+- **The path in the top bar** shows the new name of a renamed spacecraft at
+  once.
 - **The CCSDS OEM of a long run is written and opened in seconds.** The
   check of the file read its whole text again for each state. The 60,000
   states of template 35 took 18 minutes, and now take under one second.
