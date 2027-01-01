@@ -38,18 +38,21 @@ def stored() -> dict:
 
 
 def test_the_pages_are_what_the_stored_results_give(stored):
+    """Nobody changed the pages by hand, and nobody forgot to make them again."""
     for path, text in report.pages(stored).items():
         assert path.read_text(encoding="utf-8") == text, (
             f"{path.name} is out of date: run python compliance/tools/build_validation_report.py")
 
 
 def test_each_case_has_a_result_and_each_result_a_case(stored):
+    """The catalogue has the same cases as the stored results."""
     listed = [case for cases in report.catalogue.AREAS.values() for case in cases]
     assert len(listed) == len(set(listed))
     assert set(listed) == set(report.by_case(stored))
 
 
 def test_each_difference_is_inside_its_limit(stored):
+    """The page says so, so it must hold for each stored difference."""
     assert [row for row in stored["measured"] if row["difference"] > row["tolerance"]] == []
 
 
@@ -72,6 +75,7 @@ def test_each_setting_of_a_scenario_has_an_answer(stored):
 
 
 def test_a_setting_without_an_answer_is_named(stored):
+    """The error names the setting, so its author knows what to add."""
     settings = {**report.settings_of_the_scenario(), "NewConfig": ["new_setting"]}
     with pytest.raises(ValueError, match=r"NewConfig\.new_setting has no answer"):
         report.registry.answers(settings, stored["settings"]["program"], stored["settings"]["published"])
@@ -88,6 +92,7 @@ def test_each_requirement_has_a_feature_and_each_feature_known_cases():
 
 
 def test_each_outside_program_is_credited_with_its_licence_and_used(stored):
+    """Each program that made a reference is on the page with its makers and licence, and none is there unused."""
     used = {program for row in stored["measured"] for program in row["programs"]} | set(report._versions())
     assert used == set(report.catalogue.TOOLS)
     for what, licence, home in report.catalogue.TOOLS.values():
@@ -95,6 +100,7 @@ def test_each_outside_program_is_credited_with_its_licence_and_used(stored):
 
 
 def test_the_largest_difference_of_a_repeated_comparison_is_kept(tmp_path, monkeypatch):
+    """Of two runs of a comparison, the page shows the worse one."""
     lines = [{"program": "GMAT R2026a", "test": "tests/validation/test_a.py::test_b[1]"},
              {"case": "ORB-01", "quantity": "position", "difference": 1.0, "tolerance": 10.0, "unit": "m",
               "test": "tests/validation/test_a.py::test_b[1]"},

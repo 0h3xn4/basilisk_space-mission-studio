@@ -177,7 +177,9 @@ def test_vtk_reads_the_model_files(model, name, tmp_path):
     """FIL-04."""
     built = model[1].parts
     mesh_files.write_mesh(tmp_path / name, [ObjGroup(part.name, part.mesh, part.color) for part in built])
-    assert (tmp_path / name).read_bytes() == (FOLDER / name).read_bytes(), "write the files again (app_files.py)"
+    ours, kept = ((folder / name).read_bytes().replace(b"\r\n", b"\n") if name.endswith(".obj") else (folder / name).read_bytes()
+                  for folder in (tmp_path, FOLDER))  # on Windows the app writes a text file with its line ends
+    assert ours == kept, "write the files again (app_files.py)"
     rows = np.array(reference("vtk_model")["results"][name])
     meshes = [(np.asarray(part.mesh.vertices), np.asarray(part.mesh.triangles)) for part in built]
 

@@ -192,6 +192,7 @@ def test_a_speed_loop_on_the_bench_settles(programs, tmp_path):
 
 
 def test_a_motor_has_the_temperature_of_its_settings(programs, tmp_path):
+    """A case that gives no temperature runs the motor at the one of its settings."""
     from spacemissionstudio.fil.bench import run_bench
 
     drive = DriveParameters(current_noise_A=0.0, current_step_A=0.0, temperature_degC=55.0)
