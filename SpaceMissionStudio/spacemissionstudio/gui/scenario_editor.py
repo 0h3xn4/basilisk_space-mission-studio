@@ -594,6 +594,7 @@ class ScenarioEditorWidget(QWidget):
         self.spacecraft_list.value_marks_made.connect(self._on_value_marks_made)  # before its changed
         self.spacecraft_list.preset_used.connect(self._on_preset_used)
         self.spacecraft_list.import_recorded.connect(self._on_import_recorded)
+        self.spacecraft_list.parts_renamed.connect(self._on_parts_renamed)
         self.spacecraft_list.set_imports_provider(lambda: self._imports)
         self.spacecraft_list.changed.connect(self.changed)
         self.spacecraft_list.changed.connect(self._refresh_monte_carlo_spacecraft_names)
@@ -658,6 +659,14 @@ class ScenarioEditorWidget(QWidget):
 
         studies = self.contact_list.to_list()
         if contact_schema.rename(studies, key, old_name, new_name):
+            self.contact_list.from_list(studies)
+
+    def _on_parts_renamed(self, spacecraft: str, names: dict) -> None:
+        """Parts renamed in a 3D model editor: the contact studies that name them follow."""
+        from ..schema import contact as contact_schema
+
+        studies = self.contact_list.to_list()
+        if contact_schema.follow_part_names(studies, self.docking_list.to_list(), spacecraft, names):
             self.contact_list.from_list(studies)
 
     def _refresh_link_choices(self) -> None:

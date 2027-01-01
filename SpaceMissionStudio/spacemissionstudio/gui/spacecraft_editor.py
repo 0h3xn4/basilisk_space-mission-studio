@@ -3782,6 +3782,8 @@ class SpacecraftListWidget(QWidget):
     preset_used = Signal(object)
     # An IDM-CIC import record made through a 3D model editor opened from here (see SpacecraftEditorDialog).
     import_recorded = Signal(object)
+    # Parts renamed in a 3D model editor: the spacecraft's name and {old name: new name}. Contact studies name parts.
+    parts_renamed = Signal(str, dict)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -4186,6 +4188,7 @@ class SpacecraftListWidget(QWidget):
         """The 3D model editor's OK: the model, the mounts and what the model
         applies, into the spacecraft as it is now."""
         from ..model3d import model as model3d
+        from ..schema import references
         from .model_editor_dialog import apply_device_mounts
 
         row = next((i for i, config in enumerate(self._configs) if config.name == editor.spacecraft_name), None)
@@ -4206,6 +4209,10 @@ class SpacecraftListWidget(QWidget):
                 self.import_recorded.emit(dataclasses.replace(previous,
                                                               values=shift_record_values(previous.values, shift)))
         apply_device_mounts(new_config, editor.devices())
+        names = editor.renamed_parts()
+        if names:
+            references.follow_part_names(new_config, names)
+            self.parts_renamed.emit(new_config.name, names)
         orbit_only = self._simulation_mode() == "orbit_only"
         device_message = ""
         if editor.device_import() is not None and not orbit_only:

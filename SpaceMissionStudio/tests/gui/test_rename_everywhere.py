@@ -93,3 +93,62 @@ def test_an_edit_that_waits_in_another_page_survives_a_rename(editor):
     chief.debounce.flush()
     assert [sc.name for sc in editor.to_scenario().spacecraft] == ["lead", "wing"]
     assert editor.to_scenario().spacecraft[1].phasing_keeping.chief_spacecraft == "lead"
+
+
+def _rename_part(editor, model_editor, old: str, new: str) -> None:
+    model_editor.parts_list.setCurrentRow([part.name for part in model_editor._model.parts].index(old))
+    model_editor.part_widgets["name"].setText(new)
+    model_editor._on_name_edited()
+
+
+def test_a_part_renamed_in_the_3d_model_editor_is_renamed_in_the_thermal_model(editor):
+    """Template 48: two parts exchange their names, and one goes through a
+    name in between, before OK (E2E-25)."""
+    from spacemissionstudio.schema import load_scenario
+
+    editor.from_scenario(load_scenario(next(_TEMPLATES.glob("48_*.json"))))
+    before = {node.name: node.parts for node in editor.to_scenario().spacecraft[0].thermal.nodes if node.parts}
+    first, second = [parts[0] for parts in before.values()][:2]
+    model_editor = editor.spacecraft_list.open_model_editor(0)
+    _rename_part(editor, model_editor, first, "between")
+    _rename_part(editor, model_editor, second, first)
+    _rename_part(editor, model_editor, "between", second)
+    assert model_editor.renamed_parts() == {first: second, second: first}
+    model_editor._on_ok()
+    renamed = editor.to_scenario()
+    renamed.validate()
+    swap = {first: second, second: first}
+    assert {node.name: node.parts for node in renamed.spacecraft[0].thermal.nodes if node.parts} == \
+        {name: [swap.get(part, part) for part in parts] for name, parts in before.items()}
+
+
+def test_a_rename_taken_back_in_the_3d_model_editor_renames_nothing(editor):
+    """Undo in the editor takes the kept name back too."""
+    from spacemissionstudio.schema import load_scenario
+
+    editor.from_scenario(load_scenario(next(_TEMPLATES.glob("48_*.json"))))
+    part = next(node.parts[0] for node in editor.to_scenario().spacecraft[0].thermal.nodes if node.parts)
+    model_editor = editor.spacecraft_list.open_model_editor(0)
+    _rename_part(editor, model_editor, part, "other")
+    model_editor.recompute_now()
+    assert model_editor.renamed_parts() == {part: "other"}
+    model_editor.undo()
+    assert model_editor.renamed_parts() == {}
+    model_editor.discard()
+
+
+def test_contact_studies_follow_a_renamed_part(editor):
+    """Template 54: a study names the parts that can touch."""
+    from spacemissionstudio.schema import load_scenario
+
+    editor.from_scenario(load_scenario(next(_TEMPLATES.glob("54_*.json"))))
+    scenario = editor.to_scenario()
+    study = next(item for item in scenario.contact_studies if item.parts_1)
+    docking = next((item for item in scenario.dockings if item.name == study.docking), None)
+    owner = docking.spacecraft_1 if docking is not None else study.spacecraft
+    row = [sc.name for sc in scenario.spacecraft].index(owner)
+    model_editor = editor.spacecraft_list.open_model_editor(row)
+    _rename_part(editor, model_editor, study.parts_1[0], "new-part")
+    model_editor._on_ok()
+    after = next(item for item in editor.to_scenario().contact_studies if item.name == study.name)
+    assert after.parts_1 == ["new-part", *study.parts_1[1:]]

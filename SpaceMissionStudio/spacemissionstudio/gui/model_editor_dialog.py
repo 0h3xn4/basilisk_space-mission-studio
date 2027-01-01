@@ -413,7 +413,8 @@ class ModelEditorDialog(QDialog):
                                                                                          None)),
             # Read only: the Joints tab takes a hinge line from one (slice S13); OK writes none back.
             solar_arrays=copy.deepcopy(list(getattr(devices, "solar_arrays", None) or [])),
-            power=copy.deepcopy(getattr(devices, "power", None)))  # read only: the STK export's panel efficiency
+            power=copy.deepcopy(getattr(devices, "power", None)),  # read only: the STK export's panel efficiency
+            part_names={})  # the parts renamed here, old name to new: renamed_parts()
         self._simulation_mode = simulation_mode
         self.setWindowTitle(f"3D model: {spacecraft_name}")
         self.resize(1280, 820)
@@ -1531,11 +1532,30 @@ class ModelEditorDialog(QDialog):
         old = part.name
         if name != part.name:  # the mounts, stowed pose and face properties that name it follow
             references.rename_part(self._holder(), part.name, name)
+            self._keep_rename(old, name)
         self._refresh_parts_list()
         self.equipment_tab.refresh()
         self.stowed_tab.show_part(part)
         self.joints_tab.refresh()  # what a joint carries names the part
         self._edited(f"Rename {old} to {name}")
+
+    def _keep_rename(self, old: str, name: str) -> None:
+        """Remember what a part that the window opened with is called now:
+        the thermal model and the contact studies name parts too."""
+        if self._devices is None:
+            return
+        names = self._devices.part_names
+        first = next((known for known, now in names.items() if now == old), None)
+        if first is None and any(part.name == old for part in self._original[0].parts):
+            first = old
+        if first is not None:
+            self._devices.part_names = {known: now for known, now in {**names, first: name}.items() if known != now}
+
+    def renamed_parts(self) -> dict:
+        """``{old name: new name}`` of the parts renamed here that the model
+        still has, for :func:`schema.references.follow_part_names`."""
+        kept = {part.name for part in self._model.parts}
+        return {old: new for old, new in getattr(self._devices, "part_names", {}).items() if new in kept}
 
     # -- placement (review slice S5, ME-06) -------------------------------------------------------------------
 

@@ -41,7 +41,7 @@ import difflib
 import json
 from dataclasses import dataclass
 
-from ..schema import fields, references
+from ..schema import contact, fields, references
 from ..schema.scenario import name_error, parse_scenario_text, scenario_text
 from . import json_assist, json_positions
 
@@ -154,7 +154,10 @@ def rename(text: str, target: NameAt, new_name: str) -> tuple[str, int]:
         else:
             if target.spacecraft is None or not 0 <= target.spacecraft < len(scenario.spacecraft):
                 raise ValueError(f"no spacecraft holds the part {target.name!r}")
-            count = references.rename_part(scenario.spacecraft[target.spacecraft], target.name, new_name)
+            owner = scenario.spacecraft[target.spacecraft]
+            count = references.rename_part(owner, target.name, new_name)
+            count += contact.follow_part_names(scenario.contact_studies, scenario.dockings, owner.name,
+                                               {target.name: new_name})
     except references.ReferenceError as exc:
         raise ValueError(str(exc)) from None
     return scenario_text(scenario), count

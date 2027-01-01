@@ -27,6 +27,8 @@
   Carlo batch, formations, pointing targets, export records and firmware
   projects too. Before, these kept the old name and the scenario could not
   run until you corrected each one (decision E2E-D7).
+- **A part renamed in the 3D model editor** is renamed in the thermal
+  model's nodes and faces and in the contact studies too.
 - **The CCSDS OEM of a long run is written and opened in seconds.** The
   check of the file read its whole text again for each state. The 60,000
   states of template 35 took 18 minutes, and now take under one second.

@@ -476,6 +476,13 @@ def _part_reference_sites(sc):
         sites.append(("rf_link.antenna_mount.part", sc.rf_link.antenna_mount, "part"))
     if sc.model is not None:
         sites += _model_part_sites(sc.model)
+    return sites + _thermal_part_sites(sc)
+
+
+def _thermal_part_sites(sc) -> list:
+    """The places in the thermal model that name a part of the 3D model:
+    the parts of a node and the faces."""
+    sites = []
     thermal = getattr(sc, "thermal", None)  # the model editor passes a stand-in with the model only
     if thermal is not None:
         for node in thermal.nodes:
@@ -548,6 +555,19 @@ def rename_part(sc, old_name: str, new_name: str) -> int:
             setattr(holder, attribute, new_name)
             updated += 1
     target.name = new_name
+    return updated
+
+
+def follow_part_names(sc, names: dict) -> int:
+    """The thermal model of ``sc`` names the parts of its 3D model:
+    ``names`` gives the new name of each renamed part. Returns how many
+    places changed. (The 3D model editor renames what is in the model.)"""
+    updated = 0
+    for _path, holder, attribute in _thermal_part_sites(sc):
+        new_name = names.get(getattr(holder, attribute))
+        if new_name is not None:
+            setattr(holder, attribute, new_name)
+            updated += 1
     return updated
 
 
