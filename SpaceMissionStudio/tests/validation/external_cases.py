@@ -256,3 +256,22 @@ BIAS = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_s"
 
 #: SEN-01: samples of each axis of a noisy sensor, and the chance [-] that a right sensor fails one check.
 NOISE = {"samples": 3000, "chance": 1e-5, "levels": tuple(k / 10 for k in range(1, 10))}
+
+#: CTL-01: the filters of a designed controller [kind, settings] at a step of 0.1 s.
+FILTERS = {"low_pass": {"kind": "low_pass", "frequency_hz": 1.0},
+           "low_pass_2": {"kind": "low_pass_2", "frequency_hz": 1.5, "damping": 0.6},
+           "notch": {"kind": "notch", "frequency_hz": 2.0, "damping": 0.2, "depth": 0.05},
+           "lead": {"kind": "lead_lag", "frequency_hz": 0.3, "pole_hz": 2.0},
+           "lag": {"kind": "lead_lag", "frequency_hz": 1.0, "pole_hz": 0.2}}
+#: CTL-02: loops about three axes of a rigid body, sampled at step_s.
+LOOPS = {"pd": {"kp": (1.0, 2.0, 0.5), "kd": (8.0, 12.0, 5.0), "ki": (0.0, 0.0, 0.0), "filters": (), "step_s": 0.1},
+         "pid_filtered": {"kp": (1.0, 2.0, 0.5), "kd": (8.0, 12.0, 5.0), "ki": (0.02, 0.05, 0.01),
+                          "filters": ("low_pass_2", "notch"), "step_s": 0.1},
+         "slow_step": {"kp": (1.0, 2.0, 0.5), "kd": (8.0, 12.0, 5.0), "ki": (0.0, 0.0, 0.0), "filters": ("low_pass",),
+                       "step_s": 0.3}}
+LOOP_INERTIA = (10.0, 15.0, 6.0)  # [kg m^2]
+#: CTL-03: K and P of the MRP feedback of a run, whose margins the app finds in the time domain.
+MARGIN_RUN = {"K": 4.0, "P": 10.0, "inertia_kg_m2": 10.0, "step_s": 0.5}
+#: CTL-04: a wheel with an imbalance on a free body.
+IMBALANCE = {"mass_kg": 60.0, "inertia_kg_m2": (8.0, 0.4, 0, 0.4, 10.0, 0, 0, 0, 6.0), "wheel_position_m": (0.3, -0.1, 0.2),
+             "wheel_axis": (0.0, 0.6, 0.8), "wheel_mass_kg": 2.0, "static_kg_m": 2e-6, "dynamic_kg_m2": 1.5e-7, "speed_rpm": 3000.0}

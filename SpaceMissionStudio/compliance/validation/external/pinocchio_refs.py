@@ -472,7 +472,56 @@ def detumble() -> None:
         case["output_s"])}, "rows: time [s], quaternion body to inertial (x, y, z, w), body rate [rad/s]")
 
 
-JOBS = {"control": control, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
+def jitter() -> None:
+    """CTL-04: a wheel whose mass is off its axis (static) and whose principal axis is tilted (dynamic), on a free
+    body. The swing is that of the body's axes about their mean over the last twenty turns."""
+    case = cases.IMBALANCE
+    axis, place = np.array(case["wheel_axis"]), np.array(case["wheel_position_m"])
+    first = np.cross(axis, [1.0, 0.0, 0.0])
+    first /= np.linalg.norm(first)
+    second, mass = np.cross(axis, first), case["wheel_mass_kg"]
+    rotor = 1e-3 * (np.outer(axis, axis) + 0.5 * np.outer(first, first) + 0.5 * np.outer(second, second)) \
+        + case["dynamic_kg_m2"] * (np.outer(axis, first) + np.outer(first, axis))
+    whole = np.array(case["inertia_kg_m2"]).reshape(3, 3)  # with the wheel, as the app's inertia is
+    results = {}
+    for name, off, product in (("static", case["static_kg_m"] / mass, False), ("dynamic", 0.0, True)):
+        model = pin.Model()
+        model.gravity = pin.Motion.Zero()
+        body = model.addJoint(0, pin.JointModelFreeFlyer(), pin.SE3.Identity(), "body")
+        wheel = model.addJoint(body, pin.JointModelRevoluteUnaligned(axis), pin.SE3(np.eye(3), place), "wheel")
+        spun = rotor if product else rotor - case["dynamic_kg_m2"] * (np.outer(axis, first) + np.outer(first, axis))
+        model.appendBodyToJoint(wheel, body_inertia(mass, off * first, spun), pin.SE3.Identity())
+        rest = case["mass_kg"] - mass
+        centre = -mass * place / rest  # the whole spacecraft's centre of mass is the origin
+        steiner = lambda m, r: m * ((r @ r) * np.eye(3) - np.outer(r, r))  # noqa: E731
+        model.appendBodyToJoint(body, body_inertia(rest, centre, whole - rotor - steiner(mass, place) - steiner(rest, centre)),
+                                pin.SE3.Identity())
+        data, speed = model.createData(), case["speed_rpm"] * 2.0 * math.pi / 60.0
+        # Free of torque, the wheel's momentum would turn the body: the axis starts at the spin that keeps the body still.
+        state = np.concatenate([np.zeros(6), [1.0, 0.0], np.zeros(6), [speed]])
+
+        def rates(_t, y, model=model, data=data):
+            q, v = y[:8].copy(), y[8:]
+            q[3:7] /= np.linalg.norm(q[3:7])
+            x, y_, z, w = q[3:7]
+            a, b, c = v[3:6]
+            spin = 0.5 * np.array([w * a + y_ * c - z * b, w * b + z * a - x * c, w * c + x * b - y_ * a,
+                                   -x * a - y_ * b - z * c])
+            return np.concatenate([pin.Quaternion(q[3:7]).toRotationMatrix() @ v[:3], spin, v[6:],
+                                   pin.aba(model, data, q, v, np.zeros(7))])
+
+        turn = 2.0 * math.pi / speed
+        times = np.arange(0.0, 40.0 * turn, turn / 48.0)
+        run = solve_ivp(rates, (0.0, times[-1]), state, "DOP853", rtol=1e-12, atol=1e-16, t_eval=times, max_step=turn / 20.0)
+        angles = 2.0 * run.y[3:6].T
+        phase = speed * run.t
+        fit = np.column_stack([np.ones_like(run.t), run.t, run.t ** 2, run.t ** 3, np.cos(phase), np.sin(phase)])
+        found = np.linalg.lstsq(fit, angles, rcond=None)[0]
+        results[name] = np.hypot(found[4], found[5])
+    reference_file.write("pinocchio_jitter", PROGRAM, MADE_WITH, case, results, "swing about each body axis [rad]")
+
+
+JOBS = {"control": control, "jitter": jitter, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
 
 
 def main() -> None:
