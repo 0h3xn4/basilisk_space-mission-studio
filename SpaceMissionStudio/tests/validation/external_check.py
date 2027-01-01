@@ -58,7 +58,8 @@ def agrees(case: str, quantity: str, difference: float, tolerance: float, unit: 
     if path:
         with open(path, "a", encoding="utf-8") as out:
             out.write(json.dumps({"case": case, "quantity": quantity, "difference": difference,
-                                  "tolerance": tolerance, "unit": unit}) + "\n")
+                                  "tolerance": tolerance, "unit": unit,
+                                  "test": os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" ", 1)[0]}) + "\n")
     print(f"{case} {quantity}: {difference:.4g} {unit} (tolerance {tolerance:g} {unit})")
     assert difference <= tolerance, f"{case}: {quantity} is {difference:.4g} {unit} off, more than {tolerance:g} {unit}"
 

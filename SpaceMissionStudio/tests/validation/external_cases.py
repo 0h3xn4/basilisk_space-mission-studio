@@ -393,3 +393,15 @@ LYAPUNOVS = {"sun_earth L1": (1.0e-3,), "sun_earth L2": (1.0e-3,), "earth_moon L
 STANDARD_KM = (0.0, 5.0, 20.0, 50.0, 80.0, 100.0, 150.0, 300.0, 500.0, 800.0)
 #: REE-01: parts that fall from 78 km without melting: mass [kg] and whole surface [m2].
 FALLS = {"light_panel": (0.5, 0.5), "box": (20.0, 1.5), "dense_wheel": (8.0, 0.12)}
+#: SKP-01: a year over 10 deg east, held by the app, and left alone in Orekit; SKP-02: 14 days at 400 km against drag.
+#: The orbit of SKP-02 starts with the mean axis that the app holds at that altitude.
+GEO_YEAR = {"epoch_utc": "2030-01-01T00:00:00", "longitude_deg": 10.0, "days": 365.0, "fit_days": 20.0}
+HOLD = {"epoch_utc": "2022-01-15T00:00:00", "altitude_km": 400.0, "axis_km": 6784.4,
+        "inclination_deg": 97.03, "node_deg": 30.0, "days": 14.0,
+        "mass_kg": 120.0, "drag_coeff": 2.2, "area_m2": 1.5}
+#: FIL-05: the coil of a torque rod and the winding of a wheel motor, driven by steps of voltage [V] of 1 ms.
+CIRCUITS = {"coil": {"ohm": 30.0, "henry": 0.012, "volts": (14.0, 14.0, -7.0, 0.0, 20.0)},
+            "motor": {"ohm": 2.5, "henry": 0.0008, "ke": 0.03, "rad_s": 150.0, "volts": (10.0, 10.0, 2.0, 12.0, -3.0)},
+            "period_s": 0.001}
+#: PNT-01: probabilities, and lengths of a window in periods of a sinusoid.
+POINTING = {"probabilities": (0.6827, 0.9, 0.95, 0.9973), "windows": (0.1, 0.3, 0.5, 0.8, 1.0, 1.3, 2.5)}

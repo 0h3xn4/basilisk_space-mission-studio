@@ -110,6 +110,34 @@ def network() -> None:
                          f"time [s], temperature [K] of {', '.join(case['boxes'])}")
 
 
+def circuits() -> None:
+    """FIL-05: a coil and a motor's winding, each a resistor and an inductor (and the voltage that the turning motor makes)."""
+    case, results = cases.CIRCUITS, {}
+    period = case["period_s"]
+    for name in ("coil", "motor"):
+        part, points = case[name], []
+        for k, volts in enumerate(part["volts"]):  # 1 ns to go from one voltage to the next
+            points += [f"{k * period + (1e-9 if k else 0.0):.12g} {volts}", f"{(k + 1) * period:.12g} {volts}"]
+        seconds = len(part["volts"]) * period
+        lines = [f"* {name}", f"V1 a 0 PWL({' '.join(points)})", f"R1 a b {part['ohm']}", f"L1 b c {part['henry']} IC=0",
+                 f"V2 c 0 {part.get('ke', 0.0) * part.get('rad_s', 0.0)}", "Ci q 0 1 IC=0", "Bq 0 q I=I(V2)",
+                 ".options reltol=1e-7 abstol=1e-12", f".tran 1e-7 {seconds} 0 1e-6 uic", ".control", "set wr_singlescale",
+                 "set numdgt=12", "run", "wrdata out.txt i(v2) v(q)", ".endc", ".end"]
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "c.cir").write_text("\n".join(lines) + "\n")
+            said = run("ngspice", "-b", "c.cir", folder=Path(folder))
+            if not (Path(folder) / "out.txt").exists():
+                raise RuntimeError(said[-3000:])
+            table = np.loadtxt(Path(folder) / "out.txt")
+            of = re.search(r"ngspice-(\d+)", said + run("ngspice", "--version", folder=Path(folder)))
+        ends = (np.arange(len(part["volts"])) + 1) * period
+        charge = np.interp(ends, table[:, 0], table[:, 2])
+        results[name] = {"end_a": np.interp(ends, table[:, 0], table[:, 1]),
+                         "mean_a": np.diff(np.concatenate([[0.0], charge])) / period}
+    reference_file.write("ngspice_circuits", f"ngspice {of.group(1)}", MADE_WITH, case, results,
+                         "current [A] at the end of each step, and its mean over the step")
+
+
 # -- CalculiX ---------------------------------------------------------------------------------------------------
 
 #: The corners of a brick's faces in CalculiX, with the outward direction of each (axis, side).
@@ -302,7 +330,7 @@ def clipped(corners: np.ndarray, above: np.ndarray) -> np.ndarray:
     return found[np.linalg.norm(found - np.roll(found, 1, axis=0), axis=1) > 1e-12]
 
 
-JOBS = {"exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
+JOBS = {"circuits": circuits, "exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
 
 
 def main() -> None:

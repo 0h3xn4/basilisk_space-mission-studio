@@ -722,16 +722,17 @@ def lyapunovs() -> None:
     write("orekit_lyapunovs", cases.LYAPUNOVS, results, "as in orekit_halos.json")
 
 
-def zonals(degree: int):
-    """EGM96's terms of order zero (GMAT's file EGM96.cof, put beside Orekit's data)."""
+def zonals(degree: int, order: int = 0):
+    """EGM96's terms up to ``degree`` and ``order`` (GMAT's file EGM96.cof, put beside Orekit's data)."""
     from jpype import JArray, JDouble
     from org.orekit.forces.gravity.potential import GravityFieldFactory, TideSystem
 
     c, s = ([[0.0] * (n + 1) for n in range(degree + 1)] for _ in range(2))
     c[0][0] = 1.0
     for line in (DATA / "EGM96.cof").read_text(encoding="latin-1").splitlines():
-        if line.startswith("RECOEF") and int(line[6:11]) <= degree and int(line[11:14]) == 0:
-            c[int(line[6:11])][0] = float(line[14:38])
+        if line.startswith("RECOEF") and int(line[6:11]) <= degree and int(line[11:14]) <= order:
+            n, m = int(line[6:11]), int(line[11:14])
+            c[n][m], s[n][m] = float(line[14:38]), float(line[38:59] or 0.0) if m else 0.0
         elif line.startswith("POTFIELD"):
             gm, radius = (float(x) for x in line.split()[2:4])
     make = JArray(JArray(JDouble))
@@ -894,6 +895,68 @@ def knowledge() -> None:
           "tracking and at the end")
 
 
+def keeping() -> None:
+    """SKP-01: how far a geostationary orbit that is left alone turns in a year, and how its longitude speeds up;
+    SKP-02: the drag along an orbit that stays at its height."""
+    import numpy as np
+    from org.orekit.forces.gravity import HolmesFeatherstoneAttractionModel, ThirdBodyAttraction
+    from org.orekit.models.earth.atmosphere import NRLMSISE00
+    from org.orekit.models.earth.atmosphere.data import CssiSpaceWeatherData
+    from org.orekit.data import DataSource
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    def flown(axis_m: float, inclination: float, node: float, along: float, frame, epoch: str, field, bodies):
+        path = NumericalPropagator(DormandPrince853Integrator(1e-3, 900.0, 1e-3, 1e-6))
+        path.setOrbitType(OrbitType.CARTESIAN)
+        path.addForceModel(HolmesFeatherstoneAttractionModel(itrf(), field))
+        for body in bodies:
+            path.addForceModel(ThirdBodyAttraction(body))
+        first = KeplerianOrbit(axis_m, 0.0, inclination, 0.0, node, along, PositionAngleType.TRUE, frame, date(epoch),
+                               GM_EARTH)
+        path.setInitialState(SpacecraftState(CartesianOrbit(first.getPVCoordinates(eme2000()), eme2000(), GM_EARTH)))
+        return path
+
+    case, start = cases.GEO_YEAR, date(cases.GEO_YEAR["epoch_utc"])
+    equator = FramesFactory.getTOD(IERSConventions.IERS_2010, True)
+    turn = itrf().getStaticTransformTo(equator, start).transformVector(Vector3D.PLUS_I)
+    there = math.radians(case["longitude_deg"]) + math.atan2(turn.getY(), turn.getX())
+    bodies = [CelestialBodyFactory.getSun(), CelestialBodyFactory.getMoon()]
+    path = flown(42166.2e3, 0.0, 0.0, there, equator, case["epoch_utc"], zonals(8, 8), bodies)
+    days, longitudes, poles = np.arange(0.0, case["days"] + 0.1, 0.25), [], []
+    for day in days:
+        pv = path.propagate(start.shiftedBy(float(day) * 86400.0))
+        place = np.array(numbers(pv.getPVCoordinates(itrf()).getPosition()))
+        longitudes.append(math.atan2(place[1], place[0]))
+        momentum = pv.getPVCoordinates(equator).getMomentum().normalize()
+        poles.append([momentum.getX(), momentum.getY()])
+    poles, near = np.array(poles), days <= case["fit_days"]
+    # A parabola, and the daily and half-daily swing.
+    day, angle = days[near], np.unwrap(longitudes)[near]
+    terms = np.column_stack([np.ones_like(day), day, day ** 2 / 2.0, *(f(2.0 * math.pi * k * day) for k in (1, 2)
+                                                                       for f in (np.sin, np.cos))])
+    speeding = float(np.linalg.lstsq(terms, angle, rcond=None)[0][2])  # [rad/day^2]
+    monthly = poles[::120]  # each 30 days
+    results = {"turned_deg": math.degrees(float(np.hypot(*(poles[-1] - poles[0])))),
+               "turned_by_months_deg": math.degrees(float(np.linalg.norm(np.diff(monthly, axis=0), axis=1).sum())),
+               "speeding_deg_day2": math.degrees(speeding)}
+
+    hold = cases.HOLD
+    path = flown(hold["axis_km"] * 1e3, math.radians(hold["inclination_deg"]), math.radians(hold["node_deg"]), 0.0, eme2000(),
+                 hold["epoch_utc"], zonals(2), [])
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    air = NRLMSISE00(CssiSpaceWeatherData(DataSource(str(observed_weather()))), CelestialBodyFactory.getSun(), earth)
+    start, step, total = date(hold["epoch_utc"]), 120.0, 0.0
+    for k in range(round(hold["days"] * 86400.0 / step)):
+        state = path.propagate(start.shiftedBy(k * step))
+        pv, when = state.getPVCoordinates(), state.getDate()
+        through = air.getVelocity(when, pv.getPosition(), eme2000()).subtract(pv.getVelocity()).negate()
+        density = air.getDensity(when, pv.getPosition(), eme2000())
+        total += step * density * through.getNorm() * through.dotProduct(pv.getVelocity().normalize())
+    results["hold_m_s"] = 0.5 * hold["drag_coeff"] * hold["area_m2"] / hold["mass_kg"] * float(total)
+    write("orekit_keeping", {"year": case, "hold": hold}, results, "turn of the orbit's pole in a year, its acceleration in "
+          "longitude, and the speed that drag takes at a constant height")
+
+
 def refound() -> None:
     """ORB-33: the path of two lines."""
     from org.orekit.propagation.analytical.tle import TLE, TLEPropagator
@@ -907,7 +970,7 @@ def refound() -> None:
     write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
 
 
-JOBS = {"kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+JOBS = {"keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

@@ -89,7 +89,23 @@ def statistics() -> None:
                          "Clopper-Pearson bound for each count and confidence; fewest runs that show a probability")
 
 
-JOBS = {"noise": noise, "statistics": statistics}
+def pointing() -> None:
+    """PNT-01: the factors of a pointing budget."""
+    case = cases.POINTING
+    levels, lengths = (", ".join(map(str, case[k])) for k in ("probabilities", "windows"))
+    one, cone, share = run(f"""
+        p <- c({levels}); cat(qnorm((1 + p)/2), "\\n"); cat(sqrt(qchisq(p, 2)), "\\n")
+        # the largest distance of a sinusoid from its mean in a window, over the window's phase
+        far <- function(r) {{ w <- 2*pi*r; x <- seq(0, 1, length.out=2001)*w
+          away <- function(s) {{ m <- integrate(sin, s, s + w, rel.tol=1e-11)$value/w; max(abs(sin(s + x) - m)) }}
+          starts <- seq(0, 2*pi, length.out=721); max(sapply(starts, away)) }}
+        cat(sapply(c({lengths}), far), "\\n")""")
+    reference_file.write("r_pointing", program(), MADE_WITH, case, {"one_axis": one, "cone": cone, "relative": share},
+                         "the normal and the circular factor of each probability; a sinusoid's largest distance from the "
+                         "mean of a window")
+
+
+JOBS = {"noise": noise, "pointing": pointing, "statistics": statistics}
 
 
 def main() -> None:

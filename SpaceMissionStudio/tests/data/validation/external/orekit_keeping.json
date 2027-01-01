@@ -1,0 +1,17 @@
+{
+ "reference": "orekit_keeping",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "turn of the orbit's pole in a year, its acceleration in longitude, and the speed that drag takes at a constant height",
+ "inputs": {
+  "year": {"epoch_utc": "2030-01-01T00:00:00", "longitude_deg": 10.0, "days": 365.0, "fit_days": 20.0},
+  "hold": {"epoch_utc": "2022-01-15T00:00:00", "altitude_km": 400.0, "axis_km": 6784.4, "inclination_deg": 97.03, "node_deg": 30.0, "days": 14.0, "mass_kg": 120.0, "drag_coeff": 2.2, "area_m2": 1.5}
+ },
+ "results": {
+  "turned_deg": 0.84338880306,
+  "turned_by_months_deg": 0.8666244977,
+  "speeding_deg_day2": 0.00129806183025,
+  "hold_m_s": 1.45314731619
+ }
+}
