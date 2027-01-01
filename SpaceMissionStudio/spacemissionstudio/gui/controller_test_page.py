@@ -166,7 +166,7 @@ class ControllerTestPage(QWidget):
                                     "settle, from its gains and its largest rate.")
         body.addWidget(flow_row(labelled("Spacecraft", self.spacecraft_combo), labelled("Turn", self.turn_spin),
                                 labelled("About", self.axis_combo), labelled("Settled within", self.band_spin),
-                                labelled("Length of a run", self.length_spin)))
+                                labelled("Length of a run", self.length_spin), spacing=SPACE["lg"]))
         self.compare_checks: dict[str, QCheckBox] = {}
         for controller in controllers.COMPARED:
             check = QCheckBox(controller.short)
@@ -174,10 +174,10 @@ class ControllerTestPage(QWidget):
             check.setToolTip(f"{controller.title}. {controller.summary}")
             check.toggled.connect(lambda _on: self._show_result())
             self.compare_checks[controller.code] = check
-        body.addWidget(flow_row(QLabel("Compare with"), *self.compare_checks.values()))
+        body.addWidget(flow_row(QLabel("Compare with"), *self.compare_checks.values(), spacing=SPACE["md"]))
         self.program_checks: dict[str, QCheckBox] = {}  # by the firmware project's id
         self._programs_ticked: set[str] = set()
-        self.programs_row = flow_row(QLabel("Your programs"))
+        self.programs_row = flow_row(QLabel("Your programs"), spacing=SPACE["md"])
         self.law_button = QPushButton("Control law in C...")
         self.law_button.setToolTip("Write the law yourself: the app gives you a C file with a law that works, and you "
                                    "change it. The app keeps the pointing and the commands to the actuators.")

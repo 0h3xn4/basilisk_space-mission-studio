@@ -76,7 +76,7 @@ class GroundLinkSection(QWidget):
         self._repeat: list[tuple[str, str]] = []  # (spacecraft, record)
         self._worker: LinkWorker | None = None
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, SPACE["md"], 0, 0)  # as a section of the Run page (LK-15)
         layout.setSpacing(SPACE["sm"])
         layout.addWidget(set_role(QLabel("Ground link"), role="section-title"))
         note = set_role(QLabel("Sends the run's telemetry to a ground tool on this computer, such as Yamcs or AIT, and "

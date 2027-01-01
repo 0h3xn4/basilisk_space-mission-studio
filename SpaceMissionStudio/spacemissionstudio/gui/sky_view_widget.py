@@ -51,7 +51,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStackedWidget, QToolTip, QVBoxLayout, QWidget
 
@@ -102,6 +102,7 @@ class SkyCanvas(QWidget):
         self.style = sky_view_style(current_theme())
         self._static: QImage | None = None
         self._static_key = None
+        self._placed: list[QRectF] = []  # the labels of the static image, kept clear by the ones over it
         self._grid = None  # (key, directions (h, w, 3) float32, inside (h, w) bool)
         self._paths: dict = {}  # body key -> (indices, x, y) on the map, for the centre
         self._paths_key = None
@@ -179,7 +180,9 @@ class SkyCanvas(QWidget):
                 self._static = self._paint_static(ratio)
                 self._static_key = key
             painter.drawImage(QPointF(0.0, 0.0), self._static)
+            labels = list(self._placed)
             self._paint_now(painter)
+            self._placed = labels
         finally:
             painter.end()
 
@@ -188,13 +191,37 @@ class SkyCanvas(QWidget):
         path.addEllipse(self.map_rect())
         painter.setClipPath(path)
 
-    def _text(self, painter: QPainter, point: QPointF, text: str) -> None:
-        """``text`` at ``point``: in the sky's light ink on the sky, in the theme's text beside it."""
-        rect = self.map_rect()
-        dx = (point.x() - rect.center().x()) / max(rect.width() / 2.0, 1.0)
-        dy = (point.y() - rect.center().y()) / max(rect.height() / 2.0, 1.0)
-        painter.setPen(QColor(self.style["sky_text"] if dx * dx + dy * dy < 1.0 else self.style["text"]))
-        painter.drawText(point, text)
+    def _text(self, painter: QPainter, point: QPointF, away: float, text: str) -> None:
+        """``text`` beside ``point``, ``away`` [px] from it, on a plate of the
+        sky's colour (LK-12): at the first of its places around it that is in the
+        widget and clear of the labels so far, or else at the one that covers
+        them least. The plate keeps it readable over a path, over a field of
+        view, and where the map's edge cuts it."""
+        pad = self.style["pad_px"] / 2.0
+        size = painter.fontMetrics().size(0, text).toSizeF() + QSizeF(2.0 * pad, 0.0)
+        w, h, gap = size.width(), size.height(), away + pad
+        left, right, above, below = -gap - w, gap, -gap - h, gap
+        room = QRectF(self.rect())
+        best, best_cover = None, math.inf
+        for dx, dy in ((right, above), (right, below), (left, above), (left, below),
+                       (right, -h / 2.0), (left, -h / 2.0), (-w / 2.0, above), (-w / 2.0, below),
+                       (right, above - h), (right, below + h), (left, above - h), (left, below + h)):
+            plate = QRectF(QPointF(point.x() + dx, point.y() + dy), size)
+            plate.moveLeft(min(max(plate.left(), room.left()), room.right() - w))
+            plate.moveTop(min(max(plate.top(), room.top()), room.bottom() - h))
+            covers = (plate.intersected(other) for other in self._placed)
+            cover = sum(shared.width() * shared.height() for shared in covers)
+            if cover < best_cover:
+                best, best_cover = plate, cover
+            if cover == 0.0:
+                break
+        self._placed.append(best)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_colour(self.style["sky"], self.style["plate_alpha"]))
+        painter.drawRoundedRect(best, pad, pad)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QColor(self.style["sky_text"]))
+        painter.drawText(best, int(Qt.AlignmentFlag.AlignCenter), text)
 
     def _polyline(self, painter: QPainter, x, y) -> None:
         px, py = self.to_pixels(x, y)
@@ -207,6 +234,7 @@ class SkyCanvas(QWidget):
         image.setDevicePixelRatio(ratio)
         image.fill(QColor(style["margin"]))
         painter = QPainter(image)
+        self._placed = []
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -304,7 +332,7 @@ class SkyCanvas(QWidget):
                 qx, qy = float(np.ravel(qx)[0]), float(np.ravel(qy)[0])
                 painter.setPen(QColor(style["sky_text"]))
                 painter.drawEllipse(QPointF(qx, qy), 1.5, 1.5)
-                self._text(painter, QPointF(qx + style["pad_px"], qy - style["pad_px"]), name)
+                self._text(painter, QPointF(qx, qy), 1.5, name)
 
     def _paint_boresight(self, painter: QPainter, item, colour: str) -> None:
         style = self.style
@@ -315,7 +343,7 @@ class SkyCanvas(QWidget):
         painter.drawLine(QPointF(px - half, py), QPointF(px + half, py))
         painter.drawLine(QPointF(px, py - half), QPointF(px, py + half))
         painter.setFont(ui_font("caption"))
-        self._text(painter, QPointF(px + half + style["pad_px"], py + half + style["pad_px"]), item.name)
+        self._text(painter, QPointF(px, py), half, item.name)
 
     def _paint_now(self, painter: QPainter) -> None:
         """The bodies at the time shown, over the static image."""
@@ -353,7 +381,7 @@ class SkyCanvas(QWidget):
                 painter.setPen(QPen(colour, 2.0))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(QPointF(px, py), radius, radius)
-            self._text(painter, QPointF(px + radius + style["pad_px"], py - radius), body.label)
+            self._text(painter, QPointF(px, py), radius, body.label)
 
     # -- the mouse --------------------------------------------------------------
 
@@ -412,9 +440,9 @@ class SkyViewWidget(QWidget):
     empty state's Run."""
 
     run_requested = Signal()
-    COLUMNS = ("Item", "Kind", "Field of view [deg]", "Sun exclusion [deg]", "{central} exclusion [deg]",
-               "Moon exclusion [deg]", "Blinded by Sun [%]", "Blinded by {central} [%]", "Blinded by Moon [%]",
-               "Blinded [%]", "Lit Sun in view [%]", "At the time shown")
+    COLUMNS = ("Item", "Kind", "Field of\nview [deg]", "Sun exclusion\n[deg]", "{central} exclusion\n[deg]",
+               "Moon exclusion\n[deg]", "Blinded by\nSun [%]", "Blinded by\n{central} [%]", "Blinded by\nMoon [%]",
+               "Blinded\n[%]", "Lit Sun in\nview [%]", "At the time\nshown")
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

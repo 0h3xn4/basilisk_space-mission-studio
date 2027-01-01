@@ -55,6 +55,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QSc
 from ..operations.new_target import unique_name
 from ..schema import operations as schema
 from .data_table import DataTable, Row
+from .flow_layout import CappedColumn
 from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
 from .field_paths import scope, tag
 from .field_text import labelled
@@ -78,7 +79,7 @@ def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
     content, ``shell.inset_page``) holding a column no wider than
     ``CONTENT_MAX_WIDTH_PX``; returns the area and the column's layout."""
     holder = QWidget()
-    outer = QVBoxLayout(holder)
+    outer = CappedColumn(CONTENT_MAX_WIDTH_PX, holder)
     outer.setContentsMargins(0, 0, 0, 0)
     column = QWidget()
     column.setMaximumWidth(CONTENT_MAX_WIDTH_PX)

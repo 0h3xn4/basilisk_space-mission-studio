@@ -73,6 +73,7 @@ from the table (`tokens.tokens(mode)`).
 | `accent` | `#2563EB` | `#4C8DFF` | `#6FA0F7` | the primary action, selection and focus only (the brief) |
 | `bg.selected` | `#E9EFFD` | `#1A273D` | `#2D384A` | selected rows: the accent at 10 % (light) or 16 % (dark) over bg.surface |
 | `bg.field` | `#FFFFFF` | `#111418` | `#212429` | inputs: bg.surface |
+| `bg.picture` | `#FFFFFF` | `#44474B` | `#43474C` | the ground under a satellite's picture: text.primary over bg.surface (24 % dark, 20 % dim), so that near-black solar arrays show (LK-10) |
 | `border.focus` | `#2563EB` | `#4C8DFF` | `#6FA0F7` | the 2 px focus ring: the accent |
 | `border.control` | `#88898C` | `#6B6D71` | `#797C82` | the border of a field, a check box and a radio button: text.primary over the surface (51 % light, 42 % dark), 3:1 against every background a control sits on (WCAG 1.4.11; audit G7) |
 | `text.disabled` | `#88898C` | `#6B6D71` | `#797C82` | disabled text: text.primary at 38 % |
@@ -299,6 +300,9 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   short for the names (a 720 px window with the Problems panel open) shows
   icons only until there is room again; the tooltips and accessible names
   keep the names (decision B-19).
+
+  Where even the icons do not fit (1280 x 720 px), they stand closer
+  together before the rail scrolls (LK-11).
 - **Workspaces** (`gui/workspace_area.py`): Attitude (slice A-1), Thermal
   and Software are an area each with a side list of pages, the Scenario area's tree
   (`gui/page_tree.py`). A tabbed view can also be in other areas (the
@@ -780,6 +784,8 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 | Form label column | one per page, at most 224 px (a longer label wraps) | `theme.LABEL_COLUMN_MAX_PX`, `widgets.FormGrid` |
 | Scenario tree | as wide as its longest node, 170 to 340 px; 220 px to start | `theme.PAGE_TREE_WIDTH`, `gui/page_tree.py` |
 | Results plot list | 16 % of the pane, 250 to 400 px, until the user drags the divider | `gui/results_widget.py` |
+| Form group's title | 12 px under what is above it, its own fields follow with no more room than between two rows; 33 px in all, and a group that is off is only that | `theme.GROUP_TITLE_HEIGHT` |
+| Icon and text of a button | 8 px apart | `theme/style.py`, `cpp/style/sheet_style.cpp` |
 | Toast | as wide as its text on one line, at most 360 px; 16 px from the work area's edge, 8 px apart | `theme.TOAST`, `gui/feedback.py` |
 | Inspector | 320 px; a new window under 1440 px starts without it | `theme.INSPECTOR_WIDTH`, `theme.INSPECTOR_MIN_WINDOW_PX` |
 | A small dialog (About) | 480 px wide | `theme.DIALOG_WIDTH["small"]` |
@@ -788,7 +794,9 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 
 **What keeps the full width:** plots, tables, the event timeline, the
 JSON view, Compare and the model editor. A form keeps the left edge, and
-the Scenario form sits at the top of its page.
+the Scenario form sits at the top of its page. A page holds a narrower
+form with `flow_layout.CappedColumn`. With a maximum width in a plain
+column, Qt cuts the last line of a wrapped text (LK-13).
 
 **Fields:** a 1 px `border.strong` edge on `bg.field`, 6 px corners; hover
 darkens the edge, focus draws the 2 px accent ring; an error or warning

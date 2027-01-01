@@ -240,8 +240,8 @@ def test_the_recent_list_says_its_rule_and_follows_an_open_or_a_save_at_once(win
 
 def test_a_card_is_as_tall_as_its_title_and_kind_and_has_no_buttons(window, qtbot):
     """A card holds its title and its kind, no buttons (the details hold
-    them): no row of the grid is taller than its tallest card's text and
-    the card's margins, so no card has a blank lower third."""
+    them): no row of the grid is taller than its tallest card's text or
+    picture and the card's margins, so no card has a blank lower third."""
     from PySide6.QtWidgets import QAbstractButton
 
     window.shell.show_area("home")
@@ -254,10 +254,10 @@ def test_a_card_is_as_tall_as_its_title_and_kind_and_has_no_buttons(window, qtbo
         rows.setdefault(card.y(), []).append(card)
     for row in rows.values():
         margins = row[0].layout().contentsMargins()
-        needed = max(margins.top() + margins.bottom() + row[0].layout().spacing()
-                     + card.title_label.heightForWidth(card.title_label.width())
-                     + card.type_label.heightForWidth(card.type_label.width())
-                     + 2 * card.frameWidth() for card in row)
+        needed = max(margins.top() + margins.bottom() + 2 * card.frameWidth()
+                     + max(card.picture.height(), row[0].layout().spacing()
+                           + card.title_label.heightForWidth(card.title_label.width())
+                           + card.type_label.heightForWidth(card.type_label.width())) for card in row)
         assert max(card.height() for card in row) <= needed + 2 * 2  # [px] the focus ring's margin
 
 

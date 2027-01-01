@@ -115,12 +115,12 @@ def test_the_window_fits_the_screen_at_150_and_200_percent(window, screen):
 
 
 def test_a_page_larger_than_the_window_scrolls(window):
-    """The Timeline's row of filters is wider than a 853 px window: the
+    """The table of Orbit and lifetime is wider than a 853 px window: the
     page scrolls sideways instead of making the window wider."""
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
 
     assert window.open_path(TEMPLATES_DIR / _TEMPLATE)
-    window.shell.show_area("timeline")
+    window.shell.show_area("orbit")
     page = window.areas.currentWidget()
     window.resize(853, 416)  # [px]
     _minimum(window)

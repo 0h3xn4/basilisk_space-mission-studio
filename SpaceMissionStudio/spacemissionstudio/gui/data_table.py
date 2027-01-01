@@ -66,16 +66,16 @@ from collections.abc import Sequence as SequenceABC
 from PySide6.QtCore import QAbstractTableModel, QEvent, QObject, QRect, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QLabel, QMenu, QPushButton,
-                               QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableView,
-                               QToolTip, QVBoxLayout, QWidget)
+                               QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionHeader, QStyleOptionViewItem,
+                               QTableView, QToolTip, QVBoxLayout, QWidget)
 
 from . import units
-from .theme import ROW_HEIGHT, TOKENS, icon, mono_font, numeric_font, set_role, ui_font
+from .theme import ROW_HEIGHT, SPACE, TOKENS, icon, mono_font, numeric_font, set_role, ui_font
 
 _SORT_ROLE = Qt.ItemDataRole.UserRole  # a cell's sort key (Row.keys)
 NOTE_ROLE = Qt.ItemDataRole.UserRole + 1  # a cell's muted second line (Row.notes)
 _SIZED_ROWS = 200  # rows a column's width is measured from
-_CELL_PAD_PX = 16  # [px] beside a cell's text (the style sheet's padding and the grid)
+_CELL_PAD_PX = 18  # [px] beside a cell's text: the style sheet's padding, Qt's own 3 px and 1 px of rounding a side
 _HEADER_PAD_PX = 28  # [px] beside a heading (its padding and the sort indicator)
 _SORT_MARK_PX = 12  # [px] of _HEADER_PAD_PX: the sort indicator, which only a sortable table shows
 _ICON_PAD_PX = 24  # [px] a status icon (16 px) and its gap, before a marked cell's text
@@ -433,6 +433,42 @@ class _View(QTableView):
         super().keyPressEvent(event)
 
 
+class _Header(QHeaderView):
+    """The headings. Qt draws the sort arrow at the right edge, over the end
+    of a right-aligned heading (a number's): such a heading has it at its
+    left edge (LK-20)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self.setSectionsClickable(True)  # as QTableView's own header
+        self.setHighlightSections(True)
+
+    def _sorted_number(self, section: int) -> bool:
+        if not self.isSortIndicatorShown() or section != self.sortIndicatorSection():
+            return False
+        at = self.model().headerData(section, self.orientation(), Qt.ItemDataRole.TextAlignmentRole)
+        return bool(int(at or 0) & int(Qt.AlignmentFlag.AlignRight))
+
+    def initStyleOptionForIndex(self, option, section: int) -> None:  # noqa: N802 -- Qt API name
+        super().initStyleOptionForIndex(option, section)
+        if self._sorted_number(section):
+            option.sortIndicator = QStyleOptionHeader.SortIndicator.None_
+
+    def paintSection(self, painter, rect, section: int) -> None:  # noqa: N802 -- Qt API name
+        super().paintSection(painter, rect, section)
+        if not self._sorted_number(section):
+            return
+        option = QStyleOptionHeader()
+        self.initStyleOption(option)
+        # Ascending is Qt's SortDown, as QHeaderView sets it.
+        option.sortIndicator = (QStyleOptionHeader.SortIndicator.SortDown
+                                if self.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder
+                                else QStyleOptionHeader.SortIndicator.SortUp)
+        side = SPACE["sm"]  # [px]
+        option.rect = QRect(rect.left() + SPACE["xs"], rect.center().y() - side // 2 + 1, side, side)
+        self.style().drawPrimitive(QStyle.PrimitiveElement.PE_IndicatorHeaderArrow, option, painter, self)
+
+
 class DataTable(QWidget):
     """A table of values (see the module docstring). ``action_requested``:
     the empty state's action."""
@@ -470,6 +506,7 @@ class DataTable(QWidget):
             self.proxy.setSourceModel(self.model)
             self.proxy.setSortRole(_SORT_ROLE)
         self.view = _View()
+        self.view.setHorizontalHeader(_Header(self.view))
         self.view.setModel(self.model if direct else self.proxy)
         self.view.verticalHeader().setVisible(False)
         self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

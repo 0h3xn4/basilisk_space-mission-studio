@@ -57,7 +57,7 @@ from .ground_link_section import GroundLinkSection
 from .ground_link_view import GroundLinkLive
 from .page_tree import embed_dialog
 from .shell import INSET_INSIDE
-from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, set_role
+from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, SPACE, set_role
 from .widgets import ComboBox, NumberField, finish_form, set_off_reason
 
 _LIVE_VIEW_KEY = "run/live_3d"  # QSettings: Show in 3D View while running
@@ -69,6 +69,8 @@ def _settings() -> QSettings:
 
 
 def _section(title: str, layout: QVBoxLayout) -> None:
+    if layout.count():
+        layout.addSpacing(SPACE["md"])  # a section is further from the one before than its own rows are (LK-15)
     layout.addWidget(set_role(QLabel(title), role="section-title"))
 
 
@@ -380,6 +382,7 @@ class RunPage(QWidget):
         buttons: the window owns them, their shortcuts and when they work."""
         for action in actions:
             button = QToolButton()
+            set_role(button, variant="secondary")  # a command with its frame, as in an area's header (UI-11)
             button.setDefaultAction(action)
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             self.debug_controls.addWidget(button)

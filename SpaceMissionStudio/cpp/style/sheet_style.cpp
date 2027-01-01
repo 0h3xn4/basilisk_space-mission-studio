@@ -100,8 +100,41 @@ leastHandle(const Look& look, bool flat)
 }
 
 constexpr int kMenuGap = 8;     ///< [px] between a menu entry's icon, words and shortcut
+constexpr int kIconSide = 16;   ///< [px] a button's icon
+constexpr int kIconGap = 4;     ///< [px] beside Qt's own 4 px between a button's icon and its text
+constexpr int kOneLineField = 40; ///< [px] a field at most this tall holds one line of text
 constexpr int kSpinButton = 16; ///< [px] room that Fusion keeps for a spin box's buttons, beside the sheet's own
 constexpr int kSpinFrame = 3;   ///< [px] and for its frame
+
+/// Keeps 8 px between a button's icon and its text, where Qt keeps 4: the icons draw themselves at the left of a wider
+/// place. As theme.style.space_icon in Python. A size that the app chose itself stays.
+void
+spaceIcon(QAbstractButton* button)
+{
+    const auto* tool = qobject_cast<const QToolButton*>(button);
+    const bool beside = tool != nullptr ? tool->toolButtonStyle() == Qt::ToolButtonTextBesideIcon
+                                        : qobject_cast<const QPushButton*>(button) != nullptr && !button->text().isEmpty();
+    if (beside && button->iconSize() == QSize(kIconSide, kIconSide)) {
+        button->setIconSize(QSize(kIconSide + kIconGap, kIconSide));
+    }
+}
+
+/// Puts a form label's text on the line of its field's: a form lays a label out at most 7/4 of its own height tall, so
+/// its text stood 3 px above the value. A label of 4/7 of its one-line field's height gets the whole height of the row,
+/// and never makes a row taller. As theme.style.level_label in Python.
+void
+levelLabel(QLabel* label)
+{
+    const QWidget* field = label->buddy();
+    if (field == nullptr || label->wordWrap()) {
+        return;
+    }
+    const int tall = field->sizeHint().height();
+    const int least = (tall * 4 + 6) / 7;
+    if (label->minimumHeight() < least && tall <= kOneLineField) {
+        label->setMinimumHeight(least);
+    }
+}
 
 QSize
 sizeOf(const Box& box, QSize otherwise = { 0, 0 })
@@ -189,6 +222,11 @@ SheetStyle::polish(QWidget* widget)
         QEvent changed(QEvent::StyleChange);
         QCoreApplication::sendEvent(widget, &changed);
         widget->updateGeometry();
+    }
+    if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
+        spaceIcon(button);
+    } else if (auto* label = qobject_cast<QLabel*>(widget)) {
+        levelLabel(label);
     }
     const char kind = qobject_cast<QComboBox*>(widget) != nullptr ? 'c'
                       : qobject_cast<QDialog*>(widget) != nullptr ? 'd'
@@ -584,7 +622,11 @@ SheetStyle::drawControl(ControlElement element, const QStyleOption* option, QPai
             if (const auto* button = qstyleoption_cast<const QStyleOptionButton*>(option)) {
                 state |= button->features & QStyleOptionButton::DefaultButton ? Default : 0U;
                 drawBox(look->box(Part::Widget, state), painter, option->rect);
-                if (button->features & QStyleOptionButton::HasMenu) {
+                if (button->features & QStyleOptionButton::HasMenu && look->has(Part::MenuIndicator)) {
+                    const Box& mark = look->box(Part::MenuIndicator, state);
+                    const QRect area = look->box(Part::Widget).paddingRect(option->rect);
+                    drawImage(mark, painter, placed(mark, area, sizeOf(mark), Qt::AlignRight | Qt::AlignVCenter, option->direction));
+                } else if (button->features & QStyleOptionButton::HasMenu) {
                     QStyleOptionButton arrow = *button;
                     const int side = proxy()->pixelMetric(PM_MenuButtonIndicator, button, widget);
                     const QRect inside = look->box(Part::Widget).contents(option->rect);
@@ -1396,6 +1438,11 @@ SheetStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const QW
         case PM_MessageBoxIconSize:
             if (box.iconSize > 0) {
                 return box.iconSize;
+            }
+            break;
+        case PM_MenuButtonIndicator: // a tool button's lies in its padding
+            if (look->has(Part::MenuIndicator) && qobject_cast<const QPushButton*>(widget) != nullptr) {
+                return sizeOf(look->box(Part::MenuIndicator, state)).width();
             }
             break;
         case PM_ButtonMargin:

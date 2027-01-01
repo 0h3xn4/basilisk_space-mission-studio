@@ -146,12 +146,14 @@ Form::optional(const QString& path, const QString& title, const QString& tip)
     auto* body = new QWidget(group);
     outer->addWidget(body);
     body->hide();
+    group->setMaximumHeight(kGroupTitle); // Qt counts a title twice, in the margin and in the least height
     m_group = body;
     group->setProperty(kPath, path);
     m_fields.insert(path, group);
     m_bound.push_back({ path, [group](const QJsonValue& value) { group->setChecked(value.isObject()); }, {} });
-    connect(group, &QGroupBox::toggled, this, [this, path, body](bool on) {
+    connect(group, &QGroupBox::toggled, this, [this, path, group, body](bool on) {
         body->setVisible(on);
+        group->setMaximumHeight(on ? QWIDGETSIZE_MAX : kGroupTitle);
         if (m_loading)
             return;
         if (!on)

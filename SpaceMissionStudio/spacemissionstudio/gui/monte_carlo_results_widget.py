@@ -85,7 +85,10 @@ def _number_text(value: float) -> str:
     return "" if math.isnan(value) else f"{value:.6g}"
 
 
-_km = mcr.format_km
+def _km(value_m: float) -> str:
+    """A spread's tile: metres below 10 m, where "0.000774 km" was hard to read (LK-22)."""
+    return f"{value_m:.3g} m" if 1e-3 <= abs(value_m) < 10.0 else mcr.format_km(value_m)
+
 
 # A requirement's verdict: its words behind a status icon, never the colour alone.
 _VERDICT_MARKS = {

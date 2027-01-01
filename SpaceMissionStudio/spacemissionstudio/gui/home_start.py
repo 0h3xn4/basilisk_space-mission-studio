@@ -86,6 +86,7 @@ class StartCard(QFrame):
             layout.addWidget(label)
         layout.addSpacing(SPACE["xs"])
         self.button = QPushButton()
+        self._icon, self._primary = "", True
         self.button.clicked.connect(self._on_clicked)
         self.button.installEventFilter(self)  # Enter clicks it (not autoDefault: that makes it a default button)
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -102,7 +103,7 @@ class StartCard(QFrame):
         self.set_summary(summary)
         self.hint_label.setVisible(False)
         self.button.setText("Continue")
-        self.button.setIcon(icon("history", "text.on_accent"))
+        self._show_icon("history")
         self.button.setToolTip(f"Open {self.path} again (Enter on Home, {CONTINUE_KEYS} anywhere)")
         self.button.setAccessibleName(f"Continue with {self.path.name}")
 
@@ -116,7 +117,7 @@ class StartCard(QFrame):
         self.hint_label.setText(STARTER_HINT)
         self.hint_label.setVisible(True)
         self.button.setText("Open the starter mission")
-        self.button.setIcon(icon("rocket", "text.on_accent"))
+        self._show_icon("rocket")
         self.button.setToolTip(f"Open '{name}' (Enter on Home)")
         self.button.setAccessibleName("Open the starter mission")
 
@@ -125,7 +126,16 @@ class StartCard(QFrame):
         self.summary_label.setVisible(bool(summary))
 
     def set_primary(self, primary: bool) -> None:
+        self._primary = primary
         set_role(self.button, variant="primary" if primary else "secondary")
+        self._show_icon(self._icon)
+
+    def _show_icon(self, name: str) -> None:
+        """The button's icon, in the colour of its text: white on white, it was not to be seen once a scenario was
+        open (LK-9)."""
+        self._icon = name
+        if name:
+            self.button.setIcon(icon(name, "text.on_accent" if self._primary else "text.primary"))
 
     def _on_clicked(self) -> None:
         if self.path is not None:
