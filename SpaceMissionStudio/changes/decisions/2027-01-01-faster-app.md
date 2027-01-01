@@ -9,15 +9,19 @@ drawn screen. Basilisk stays as it is, and the results stay the same.
   soon. It read all results after each part and once more at the end: 61
   times. `SimulationService.partials` now says what the caller needs: the
   results with every part (as before, and the default), never, or "paced".
+
   A paced run reads them again only when the last reading was at most a
   fifth of the time since. The window uses "paced" with the Live plot on and
   "never" with it off. A cancelled run still gives what it has computed.
 - **FAST-2. The orbital elements of a run's samples are calculated in
   C++** (`cpp/core/orbit_elements.cpp`): Basilisk's `rv2elem` and
-  `clMeanOscMap`, term by term. Sources: the Python module `orbitalMotion`
-  of Basilisk (AVS Laboratory, University of Colorado Boulder, ISC licence)
-  and H. Schaub and J. L. Junkins, *Analytical Mechanics of Space Systems*,
-  appendix F. Checked with 240,000 states: every number is the same to the
+  `clMeanOscMap`, term by term. The first source is the Python module
+  `orbitalMotion` of Basilisk (AVS Laboratory, University of Colorado
+  Boulder, ISC licence). The file keeps its notice. The second source is
+  H. Schaub and J. L. Junkins, *Analytical Mechanics of Space Systems*,
+  appendix F.
+
+  Checked with 240,000 states: every number is the same to the
   last bit. numpy multiplies three numbers in one of two ways, by the
   processor, and the last digit depends on it. `native.orbit_elements` asks
   numpy which way it takes and does the same. Python still calculates the
