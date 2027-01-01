@@ -241,7 +241,7 @@ def test_the_pointing_modes_point_where_orekit_says(name, real_earth_orientation
             theirs = np.column_stack([r1, r2, r3]) if name == "hillPoint" else np.column_stack([np.cross(r1, r3), r1, r3])
             off.append(turn_deg(ours, theirs))
         else:
-            target = row[19:].reshape(3, 3)[["sun", "moon", "station"].index(name)]
+            target = row[19:28].reshape(3, 3)[["sun", "moon", "station"].index(name)]
             off.append(math.degrees(math.atan2(np.linalg.norm(np.cross(ours[:, 2], target)), ours[:, 2] @ target)))
     agrees(f"ATT-17 pointing {name}", "direction", max(off), 0.05, "deg")
 

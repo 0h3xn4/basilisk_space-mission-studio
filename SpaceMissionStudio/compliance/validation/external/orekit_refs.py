@@ -478,9 +478,10 @@ def guidance() -> None:
         own = pv.getPosition()
         for target in (CelestialBodyFactory.getSun(), CelestialBodyFactory.getMoon(), station):
             row += numbers(target.getPosition(when, eme2000()).subtract(own).normalize())
+        row.append(CelestialBodyFactory.getSun().getPosition(when, eme2000()).subtract(own).getNorm() / AU)
         rows.append(row)
     write("orekit_guidance", case, {"rows": rows}, "time [s], axes of the radial frame (QSW) and of the frame along the "
-          "velocity (TNW), unit vectors to the Sun, the Moon and the station, all in EME2000")
+          "velocity (TNW), unit vectors to the Sun, the Moon and the station, all in EME2000; the Sun's distance [au]")
 
 
 def faces() -> None:

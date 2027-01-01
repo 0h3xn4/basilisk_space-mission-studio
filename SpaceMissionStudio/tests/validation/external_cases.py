@@ -253,3 +253,6 @@ BIAS = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_s"
         "orbit_rate_rad_s": 1.078007605030e-03, "mass_kg": 100.0, "inertia_kg_m2": (12.0, 0, 0, 0, 15.0, 0, 0, 0, 10.0),
         "wheel_axis": (0.0, 1.0, 0.0), "wheel_inertia": 9.56e-3, "wheel_speed_rpm": 4000.0, "pitch_time_s": 60.0,
         "tilt_deg": (1.0, 20.0, -1.5), "step_s": 0.2, "seconds": 1800.0, "output_s": 60.0}
+
+#: SEN-01: samples of each axis of a noisy sensor, and the chance [-] that a right sensor fails one check.
+NOISE = {"samples": 3000, "chance": 1e-5, "levels": tuple(k / 10 for k in range(1, 10))}
