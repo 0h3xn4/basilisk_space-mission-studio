@@ -1536,6 +1536,15 @@ change a little (`docs/changes.md`), and the owner accepted the list before
 `packaging/releases_without_windows.txt` lists no version. The pictures in
 `docs/images/` are new, because #686 changed the look.
 
+2.40.0 was published on 2027-01-01 for Linux and Windows. Its release pull
+request #688 was merged at 20:10:57 UTC as `5fed5df`. CI on that commit
+([run 53193037752](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53193037752)) passed at 21:13. The tag
+workflow ([run 53200723428](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53200723428)) passed the release check and tagged
+`5fed5df` at 21:17:29. The release workflow
+([run 53201031865](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53201031865)) passed, attached the 11 files and
+published the release at 22:20:55. The record of the publication sets the
+front-page `README.md` to 2.40.0.
+
 <!-- check-writing: on -->
 
 ---
