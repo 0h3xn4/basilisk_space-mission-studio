@@ -43,6 +43,25 @@ extern "C"
     SMS_CORE_API int
     sms_display_indices(const double* values, int64_t count, int64_t max_points, int64_t* indices, int64_t* kept);
 
+    /// The orbital elements of `count` states about a body of `mu` [m^3/s^2]: `position` [m] and `velocity` [m/s] are
+    /// three numbers each. `elements` takes a, e, i, the node, the perigee and the true anomaly of each state, one list
+    /// after the other ([m], [-], [rad]); `done` is 0 for a state that the caller has to work out (sms::orbit).
+    /// `fused`: 1 to round the scalar products as numpy does with AVX-512, 0 as it does elsewhere.
+    SMS_CORE_API int sms_orbit_elements(double mu,
+                                        const double* position,
+                                        const double* velocity,
+                                        int64_t count,
+                                        int fused,
+                                        double* elements,
+                                        uint8_t* done);
+    /// The mean elements (sms::orbit::meanOf) of `count` osculating ones, both as sms_orbit_elements gives them.
+    SMS_CORE_API int sms_mean_elements(double req_m,
+                                       double j2,
+                                       const double* osculating,
+                                       int64_t count,
+                                       double* mean,
+                                       uint8_t* done);
+
     /// The parts of a 3D model, ready for rays (sms::Scene). Parts count from 0 in the order they are added; a
     /// rotation is nine numbers row by row, bounds are the body-frame corners. A scene that rays meet does not
     /// change, so several threads may ask it at once.
@@ -136,6 +155,11 @@ extern "C"
                                            uint8_t* heater_on,
                                            uint8_t* pipe_on,
                                            int64_t* step);
+
+    /// sms::csvRows: the text of `rows` rows with a time and `columns` values into `to`, which has `room` characters
+    /// (18 for each number). Returns the number of characters, or -1.
+    SMS_CORE_API int64_t
+    sms_csv_rows(const double* time_s, const double* values, int64_t rows, int64_t columns, char* to, int64_t room);
 
 #ifdef __cplusplus
 }

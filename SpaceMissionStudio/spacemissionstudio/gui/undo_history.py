@@ -27,7 +27,7 @@ are labelled with what they change back (:meth:`ScenarioHistory.undo_label`).
 
 from __future__ import annotations
 
-import copy
+from ..schema.plain_dict import plain_copy
 
 MAX_STEPS = 100  # undo steps kept
 
@@ -42,7 +42,7 @@ class ScenarioHistory:
 
     def reset(self, state: dict | None) -> None:
         """Start again from ``state`` (or from nothing)."""
-        self._states = [copy.deepcopy(state)] if state is not None else []
+        self._states = [plain_copy(state)] if state is not None else []
         self._index = len(self._states) - 1
 
     def record(self, state: dict) -> bool:
@@ -51,7 +51,7 @@ class ScenarioHistory:
         if self._index >= 0 and self._states[self._index] == state:
             return False
         del self._states[self._index + 1:]
-        self._states.append(copy.deepcopy(state))
+        self._states.append(plain_copy(state))
         if len(self._states) > self._max_steps + 1:
             del self._states[0]
         self._index = len(self._states) - 1
@@ -63,7 +63,7 @@ class ScenarioHistory:
         if self._index < 0:
             self.reset(state)
         else:
-            self._states[self._index] = copy.deepcopy(state)
+            self._states[self._index] = plain_copy(state)
 
     def can_undo(self) -> bool:
         return self._index > 0
@@ -75,13 +75,13 @@ class ScenarioHistory:
         if not self.can_undo():
             return None
         self._index -= 1
-        return copy.deepcopy(self._states[self._index])
+        return plain_copy(self._states[self._index])
 
     def redo(self) -> dict | None:
         if not self.can_redo():
             return None
         self._index += 1
-        return copy.deepcopy(self._states[self._index])
+        return plain_copy(self._states[self._index])
 
     def undo_label(self) -> tuple[str, str] | None:
         """``(short, long)`` naming what :meth:`undo` would change back

@@ -13,7 +13,9 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 
+#include "csv_rows.h"
 #include "decimation.h"
+#include "orbit_elements.h"
 #include "sms_core.h"
 
 #include <QTest>
@@ -21,6 +23,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <string_view>
 
 class TestCore : public QObject
 {
@@ -62,6 +66,31 @@ class TestCore : public QObject
         QVERIFY(!std::binary_search(keep.begin(), keep.end(), 501));
     }
 
+    void theRowsOfASeriesAreThoseOfPython()
+    {
+        constexpr double none = std::numeric_limits<double>::quiet_NaN();
+        const std::vector<double> times{0.5, 1.0e9};
+        const std::vector<double> values{1.0, -none, -0.0, 1.23456789012e-5};
+        std::vector<char> text(6 * sms::CSV_NUMBER);
+        const std::size_t written = sms::csvRows(times, values, text);
+        QVERIFY(std::string_view(text.data(), written) == "0.5,1,nan\r\n1e+09,-0,1.23456789e-05\r\n");
+        text.resize(10);
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, sms::csvRows(times, values, text));
+    }
+
+    void aCircularOrbitHasItsRadiusAsItsAxis()
+    {
+        constexpr double mu = 3.986004418e14; // [m^3/s^2]
+        constexpr double radius = 7.0e6;      // [m]
+        for (const bool fused : {false, true}) {
+            const auto made = sms::orbit::fromState(mu, {radius, 0.0, 0.0}, {0.0, std::sqrt(mu / radius), 0.0}, fused);
+            QVERIFY(made.has_value());
+            QVERIFY(std::abs(made->a - radius) < 1.0e-6);
+            QVERIFY(made->e < 1.0e-12);
+            QVERIFY(!sms::orbit::fromState(mu, {radius, 0.0, std::nan("")}, {0.0, 1.0, 0.0}, fused).has_value());
+        }
+    }
+
     void theCInterfaceRefusesWrongArguments()
     {
         QCOMPARE(sms_core_abi(), 1);
@@ -69,6 +98,8 @@ class TestCore : public QObject
         QCOMPARE(sms_display_indices(nullptr, 3, 10, nullptr, &kept), -1);
         QCOMPARE(sms_display_indices(nullptr, 0, 10, nullptr, &kept), 0);
         QCOMPARE(kept, 0);
+        QCOMPARE(sms_csv_rows(nullptr, nullptr, 1, 1, nullptr, 0), -1);
+        QCOMPARE(sms_orbit_elements(1.0, nullptr, nullptr, 1, 0, nullptr, nullptr), -1);
     }
 };
 

@@ -1776,3 +1776,22 @@ def test_a_run_from_an_unchanged_file_records_the_file_and_an_edited_one_does_no
         "mine.json", hashlib.sha256(path.read_bytes()).hexdigest())
     window._mark_dirty()
     assert finished_run().scenario_file == ""
+
+
+def test_opening_and_undo_update_the_views_once(window, qtbot, monkeypatch):
+    """Each field that is filled in is a change, but the views follow once,
+    when the whole scenario is in (decision FAST-6)."""
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    updates = []
+    explainer = window.scenario_explainer_widget
+    request = explainer.request
+    monkeypatch.setattr(explainer, "request", lambda scenario: updates.append(scenario) or request(scenario))
+    assert window.open_path(next(TEMPLATES_DIR.glob("23_*.json")))
+    assert [scenario.name for scenario in updates] == [window.scenario_editor.name_edit.text()]
+    first = window.scenario_editor.name_edit.text()
+    window.scenario_editor.name_edit.setText("another name")
+    window._record_history()
+    updates.clear()
+    window.on_undo()
+    assert [scenario.name for scenario in updates] == [first]

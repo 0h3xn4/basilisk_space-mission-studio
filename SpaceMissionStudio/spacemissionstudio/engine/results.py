@@ -39,6 +39,8 @@ from typing import Any
 
 import numpy as np
 
+from .. import native
+
 # The first line of every export of a run whose scenario differs from the
 # editor's (``ResultSet.scenario_matches_editor`` False, audit HF-05 (b)):
 # the image footer, the OEM's COMMENT lines and each CSV's ``# `` lines
@@ -289,6 +291,9 @@ class TimeSeries:
             writer = csv.writer(f)
             header = ["time_s"] + [f"{c}" + (f"_{self.units}" if self.units else "") for c in self.columns]
             writer.writerow(header)
+            if native.core() is not None:  # the same text, about seven times faster
+                f.write(native.csv_rows(self.time_s, self.data).decode("ascii"))
+                return path
             for t, row in zip(self.time_s, self.data):
                 writer.writerow([f"{t:.9g}"] + [f"{v:.9g}" for v in row])
         return path

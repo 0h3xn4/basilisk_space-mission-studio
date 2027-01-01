@@ -197,6 +197,9 @@ def test_a_generated_constellation_is_marked_computed(qtbot, monkeypatch):
         def inclination_source(self):
             return "Sun-synchronous inclination at a = 6928.14 km, e = 0 (engine.orbit_design)"
 
+        def deleteLater(self):
+            pass
+
     monkeypatch.setattr(constellation_dialog, "WalkerConstellationDialog", _Dialog)
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)

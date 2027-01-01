@@ -19,16 +19,25 @@
 Phase 3): :mod:`.registry` declares and serves the values, :mod:`.files`
 reads and writes the YAML files."""
 
+from types import ModuleType
+
 from . import models, registry
 
 
 def _declare() -> None:
     """The app's parameters (declared when ``parameters`` is imported) and,
-    once, the installed plugins' parameters, rules and models (Phase 6c)."""
-    from . import parameters as _declared  # noqa: F401 -- declares them on first use
-    from .. import plugins
+    once, the installed plugins' parameters, rules and models (Phase 6c).
+    Each read of a parameter comes here, so the imports are made once."""
+    global _plugins
+    if _plugins is None:
+        from . import parameters as _declared  # noqa: F401 -- declares them on first use
+        from .. import plugins
 
-    plugins.load()
+        _plugins = plugins
+    _plugins.load()
+
+
+_plugins: ModuleType | None = None  # set when the app's parameters are declared
 
 
 # The wiring of the registry and the models lives here, so that neither of them

@@ -41,7 +41,6 @@ from typing import Any
 
 import numpy as np
 
-from . import step_modules
 from .run_summary import DELTA_V_CONTROLLERS
 from .series_names import burning_spacecraft
 
@@ -90,6 +89,8 @@ def address(source, name: str) -> int | None:
     if hasattr(source, "deltaVAddress"):
         return int(source.propellantAddress() if name == "propellant" else source.deltaVAddress())
     if name == "storageLevel" and type(source).__name__ == "DataStorageStatusMsg":
+        from . import step_modules  # it imports Basilisk: only in a run, not when the window starts (FAST-3)
+
         extension: Any = step_modules.extension()
         return int(extension.storageLevelAddress(source.getPayloadAddress()))
     return None

@@ -18,6 +18,7 @@
 CPP-7). Run it with the built library in ``SMS_CORE_LIBRARY``."""
 
 import copy
+import sys
 
 import numpy as np
 import pytest
@@ -35,6 +36,9 @@ SHAPES = [
     ("cone", {"base_diameter": 1.5, "height": 1.0}, {}),
     ("sphere", {"diameter": 1.2}, {}),
 ]
+
+
+MU_M3_S2, RADIUS_M, J2 = 3.986004418e14, 6378136.6, 1.08263e-3  # [m^3/s^2], [m], [-] the Earth
 
 
 @pytest.fixture(autouse=True)
@@ -195,3 +199,79 @@ def test_a_node_that_nothing_holds_stops_the_solver_with_the_same_words(sparse, 
             solver.integrate(network, loads, np.array([0.0, 50.0, 100.0]), np.full(40, 280.0))
         said.append(str(stopped.value))
     assert said[0] == said[1] and "t = 50 s" in said[0]
+
+
+def _states(count, seed):
+    """Positions [m] and velocities [m/s] about the Earth: general, near circular, near equatorial and near the critical
+    inclination, a quarter each."""
+    from Basilisk.utilities import orbitalMotion
+
+    rng = np.random.default_rng(seed)
+    kind = np.arange(count) % 4
+    eccentricity = np.where(kind == 1, 10.0 ** rng.uniform(-14.0, -2.0, count), rng.uniform(0.0, 0.8, count))
+    inclination = np.select([kind == 2, kind == 3], [10.0 ** rng.uniform(-14.0, -2.0, count),
+                                                     np.radians(rng.uniform(62.0, 65.0, count))],
+                            rng.uniform(0.0, np.pi, count))  # [rad]
+    r, v = np.empty((count, 3)), np.empty((count, 3))
+    elements = orbitalMotion.ClassicElements()
+    for k in range(count):
+        elements.a, elements.e, elements.i = rng.uniform(6.6e6, 5.0e7), eccentricity[k], inclination[k]  # [m], [-], [rad]
+        elements.Omega, elements.omega, elements.f = rng.uniform(0.0, 2.0 * np.pi, 3)  # [rad]
+        r[k], v[k] = orbitalMotion.elem2rv(MU_M3_S2, elements)
+    return r, v
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_the_orbital_elements_are_those_of_basilisk(seed, monkeypatch):
+    """The osculating and the mean elements in C++ against ``orbitalMotion.rv2elem`` and ``clMeanOscMap`` (FAST-2)."""
+    from spacemissionstudio.engine import service
+
+    r, v = _states(1200, seed)
+    osculating = service._osculating_elements(MU_M3_S2, r, v)
+    mean = service._mean_elements(osculating, RADIUS_M, J2)
+    assert len(native.orbit_elements(MU_M3_S2, r, v)[1]) == 0, "samples were left to the Python code"
+    monkeypatch.setattr(native, "core", lambda: None)
+    expected = service._osculating_elements(MU_M3_S2, r, v)
+    expected_mean = service._mean_elements(osculating, RADIUS_M, J2)
+    sure = np.isin(np.arange(len(r)) % 4, (0, 3))  # not the near circular and the near equatorial states
+    for found, wanted in ((osculating, expected), (mean, expected_mean)):
+        for name, values in wanted.items():
+            if sys.platform == "linux":  # both use the same C library
+                assert np.array_equal(found[name], values), name
+            else:  # near a circle or the equator, the last digit of a sine turns the perigee and the node
+                np.testing.assert_allclose(found[name][sure], values[sure], rtol=1.0e-9, atol=1.0e-9, err_msg=name)
+
+
+def test_a_state_that_is_not_finite_is_refused_with_the_same_words(monkeypatch):
+    """The C++ calculation leaves such a sample to the Python code, which names it."""
+    from spacemissionstudio.engine import service
+
+    r, v = _states(8, 3)
+    r[5, 1] = np.nan
+    words = []
+    for library in (native.core(), None):
+        monkeypatch.setattr(native, "core", lambda found=library: found)
+        with pytest.raises(service.SimulationServiceError) as refused:
+            service._osculating_elements(MU_M3_S2, r, v, first_sample_index=100)
+        words.append(str(refused.value))
+    assert words[0] == words[1] and "105" in words[0]
+
+
+def test_an_exported_series_is_the_same_file(tmp_path, monkeypatch):
+    """A CSV written in C++ has the bytes of the one that Python writes (FAST-5): numbers of every size, the smallest
+    and the largest, NaN with either sign, infinity and -0."""
+    from spacemissionstudio.engine.results import TimeSeries
+
+    rng = np.random.default_rng(5)
+    special = [0.0, -0.0, np.nan, -np.nan, np.inf, -np.inf, 5.0e-324, 1.7976931348623157e308, 999999999.5, 1.0e9,
+               1.0e-4, 9.9999999995e-5]
+    values = np.concatenate([special, np.frombuffer(rng.bytes(8 * 3000)),
+                             rng.normal(size=3000) * 10.0 ** rng.integers(-12, 12, 3000)]).reshape(-1, 4)
+    series = TimeSeries("sat-1.position_N", values[:, 0], ("x", "y", "z"), values[:, 1:], units="m")
+    empty = TimeSeries("sat-1.none", np.zeros(0), ("x", "y"), np.zeros((0, 2)))
+    files = {}
+    for library in (native.core(), None):
+        monkeypatch.setattr(native, "core", lambda found=library: found)
+        files[library] = [each.to_csv(tmp_path / "series.csv", comments=["a run"]).read_bytes()
+                          for each in (series, empty)]
+    assert len(files) == 2 and len({tuple(each) for each in files.values()}) == 1

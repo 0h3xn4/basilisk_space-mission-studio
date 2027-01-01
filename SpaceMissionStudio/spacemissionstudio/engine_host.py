@@ -226,7 +226,7 @@ class Host:
         sent: dict[str, int] = {}
 
         def on_progress(partial, fraction: float) -> None:
-            listed, parts = series_parts(partial, sent, live) if live else ([], [])
+            listed, parts = series_parts(partial, sent, live) if partial is not None else ([], [])
             for entry in listed:
                 sent[entry["name"]] = entry["from"] + entry["rows"]
             self._send({"event": "progress", "id": run_id, "fraction": float(fraction), "series": listed}, parts)
@@ -242,6 +242,7 @@ class Host:
 
     def _results(self, service, scenario, request: dict, on_progress, on_step) -> tuple[object, bool]:
         from .engine.mission_engine import MissionEngine, MissionEngineCancelled
+        from .engine import long_run
         from .engine.service import SimulationCancelled
         from .schema.command import runs_sequence
 
@@ -251,6 +252,7 @@ class Host:
                                                  allow_scripts=bool(request.get("allow_scripts")),
                                                  on_step=on_step).run()
             else:
+                service.partials = long_run.PARTIALS_EVERY if request.get("live") else long_run.PARTIALS_NONE
                 result = service.run_live(on_progress, should_cancel=self._cancel.is_set)
         except (SimulationCancelled, MissionEngineCancelled) as exc:
             return exc.partial_result, True

@@ -554,6 +554,7 @@ class ThermalWidget(QWidget):
         self._scenario = self._result = self._base_dir = None
         self._run_name = ""  # "Run 4": the status line names the run solved on
         self._run_sha = None  # output_provenance.scenario_sha256_except_thermal of the run's scenario
+        self._run_whole_sha: str | None = None  # output_provenance.scenario_sha256 of it, None until asked
         # The editor's scenario (set_scenario): None while it does not validate; _NO_EDITOR when no editor
         # feeds the page (a test, a script), and then the run's own scenario is solved.
         self._editor = _NO_EDITOR
@@ -1438,6 +1439,7 @@ class ThermalWidget(QWidget):
         self._scenario, self._result, self._base_dir = scenario, result, base_dir
         self._run_name = run_name if scenario is not None else ""
         self._run_sha = output_provenance.scenario_sha256_except_thermal(scenario) if scenario is not None else None
+        self._run_whole_sha = None
         self._compare()
         self._fill_spacecraft(self._names())
         self._clear()
@@ -1476,8 +1478,9 @@ class ThermalWidget(QWidget):
             return
         if output_provenance.scenario_sha256_except_thermal(self._editor) == self._run_sha:
             self._solvable = self._editor
-            self._edited = (output_provenance.scenario_sha256(self._editor)
-                            != output_provenance.scenario_sha256(self._scenario))
+            if self._run_whole_sha is None:
+                self._run_whole_sha = output_provenance.scenario_sha256(self._scenario)
+            self._edited = output_provenance.scenario_sha256(self._editor) != self._run_whole_sha
             return
         self._solvable = None
         with_model = [[sc.name for sc in s.spacecraft if sc.thermal is not None] for s in (self._scenario, self._editor)]
