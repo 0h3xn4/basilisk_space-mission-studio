@@ -58,12 +58,18 @@ Then activate the environment again.
 
 ### Linux: `ImportError: libEGL.so.1` (or another `.so`) when the GUI starts
 
-A minimal system does not have the Qt libraries. On Debian or Ubuntu,
-install them:
+This concerns an installation from source. The `.deb` installs these
+libraries itself. A minimal system does not have the libraries that Qt
+needs. On Debian or Ubuntu, install them:
 
 ```bash
-sudo apt-get install libegl1 libopengl0 libxcb-cursor0 libgl1 libxkbcommon0
+sudo apt-get install libegl1 libopengl0 libgl1 libfontconfig1 libdbus-1-3 \
+  libxkbcommon0 libxkbcommon-x11-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 \
+  libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+  libxcb-shape0 libxcb-xfixes0 libxcb-xkb1
 ```
+
+The same command helps for `Could not load the Qt platform plugin "xcb"`.
 
 ### The Results plot stays blank
 
@@ -264,6 +270,7 @@ reason.
 | `INFO matplotlib.font_manager: ... generated new fontManager` | The first run makes a font cache, one time. |
 | `WARNING: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap` | The run is after the end of the observed space weather, so the drag uses NASA MSFC's prediction. |
 | `WARNING: past 2041-10 MSFC's last 132 months repeat (ESA AD10 Sec. 5.9)` | A long lifetime estimate goes past the end of MSFC's prediction. The app repeats its last solar cycle. |
+| `no convergence in 30 svdcmp iterations` | Basilisk prints this in a run with magnetic torque rods. At one step, its calculation of the rod commands did not reach its precision. The rods then get a less exact command for that step. The command stays within their limits, and the next step is normal. |
 | `N: Download is performed unsandboxed as root, as file '.../spacemissionstudio_<version>_amd64.deb' couldn't be accessed by user '_apt'` | apt shows this notice when its user `_apt` cannot read the folder of the `.deb`, for example your home folder. The installation is correct. To prevent the notice, copy the `.deb` to `/tmp` and install it from there. |
 
 ## Reporting a problem

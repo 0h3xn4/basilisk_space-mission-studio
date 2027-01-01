@@ -1,0 +1,31 @@
+### Added
+
+- **New warnings before a run that cannot work** (decision E2E-D1): Sun
+  pointing or a coarse sun sensor without the Sun among the third bodies,
+  actuators without an attitude mode, and attitude gains K and P that are
+  too strong for the step of the flight software.
+
+### Changed
+
+- **Save as proposes a file name**, made from the scenario's name.
+- **A run without reference data shows what to do.** If you chose "Not now"
+  at the first start, **Run** now opens Home with the download, not the Log.
+- **The Sun-synchronous inclination helper says what it leaves out.** Orbit ›
+  Orbit design includes the motion of the Earth's axis since 2000.
+- **`thermal --sweep` and `--sensitivity` without `--case`** take the case
+  "nominal", or the model's first case when none has that name.
+
+### Fixed
+
+- **Results › Output names the Sun, the Moon and the planets.** Before, the
+  Sun and the Earth had the same label.
+- **A run that fails because its state became non-physical** says what to
+  change, attitude gains included.
+- **CelesTrak's text file (`SW-All.txt`) can be imported** as well as the
+  CSV file. A space-weather file that cannot be read is named; before, the
+  app said that no data was installed.
+- **`compare` and `make-tle` say which input they take** when they get a
+  folder or a scenario file.
+- **Undo names an item as you wrote it** ("gs-1", not "Gs-1"), and the plot
+  list shows "Access timeline", not "@access_timeline".
+- **The install guide for a source checkout lists all system libraries.**

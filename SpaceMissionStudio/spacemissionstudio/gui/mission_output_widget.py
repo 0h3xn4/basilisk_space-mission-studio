@@ -248,7 +248,7 @@ class MissionOutputWidget(QWidget):
         names: list = []
         for report in reports:
             names += [name for name in report.values if name not in names]
-        spacecraft = {name.split(".", 1)[0] for name in names}
+        spacecraft = {name.split(".", 1)[0] for name in names} - {"ephemeris"}
         show_change = len(reports) == 2
 
         grouped: dict = {}  # group -> [(label, code name, unit, [raw value or None per report])]

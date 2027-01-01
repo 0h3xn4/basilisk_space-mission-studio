@@ -32,6 +32,7 @@ import hashlib
 import logging
 import time
 
+from .. import network
 from .. import output_provenance
 from . import main_window_cfs, main_window_ground_link
 from ..engine import monte_carlo_results
@@ -950,6 +951,12 @@ class RunMixin:
             self.flight_software_widget.set_sil_running(None)
             self.software_workspace.sil_runs_page.run_ended()
             self.show_view(self.software_workspace.sil_runs_page)
+        elif getattr(self._run_worker, "missing_reference_data", False) and not network.policy().offline:
+            # Home's card offers the download, where the user can act on it (E2E-16).
+            self._ask_reference_data_now()
+            self.show_view(self.load_scenario_widget)
+            show_toast(self, "This run needs reference data that is not on this computer yet. Fetch it here, then run "
+                             "again.", kind="warning", duration_ms=10000)
         else:
             self._show_log_errors()
 

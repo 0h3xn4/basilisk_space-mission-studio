@@ -184,6 +184,15 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     fields (UI audit B10); "As recorded" shows them in rad/s
     (:func:`shown`). Torque and the other series keep Basilisk's units.
     """
+    if name.startswith("ephemeris."):  # the Sun, the Moon or a planet: named by the body, not by a spacecraft
+        body, _sep, leaf = name.partition(".")[2].rpartition(".")
+        if leaf == "position_N":
+            return SeriesDisplay(f"{body.capitalize()} Inertial Position (EME2000)", "Position", "m", 1.0,
+                                 dict(_XYZ_LABELS), standalone_title=True)
+        if leaf == "dcm_PN":
+            return SeriesDisplay(f"{body.capitalize()} Rotation Matrix (EME2000 to Body-Fixed)", "Matrix element",
+                                 "-", standalone_title=True)
+        return None
     if name.endswith(".position_N"):
         return SeriesDisplay("Inertial Position (EME2000)", "Position", "m", 1.0, dict(_XYZ_LABELS))
     if name.endswith(".velocity_N"):
@@ -901,7 +910,8 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
         return group, None, None, label[:1] + label[1:].lower()
     if name.startswith("ephemeris."):
         body = name.split(".")[1]
-        return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (EME2000)"
+        what = "rotation matrix" if name.endswith(".dcm_PN") else "position (EME2000)"
+        return group, None, "Sun, Moon and planets", f"{body.capitalize()} {what}"
     link = parse_link(name)
     if link is not None:  # a link's plots, grouped by link (engine.links)
         return group, None, f"Link {link[0]}", _LINK_DISPLAYS[link[1]][0][:1] + _LINK_DISPLAYS[link[1]][0][1:].lower()
