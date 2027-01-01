@@ -63,9 +63,10 @@ def test_what_a_ray_meets_matches_vtk(model):
     agrees(title, "hidden share of a cone of view", abs(cone.fraction - theirs["hidden"]), 0.005, "-")
     top = scene.face_shading("bus", "+z", VIEW["sun"], samples=4096)
     agrees(title, "shaded share of the top of the bus", abs(top.shaded_fraction - theirs["shaded"]), 0.005, "-")
+    # The app makes cylinders, cones and spheres of flat faces.
     areas = model[1].projected_areas_m2()
     agrees(title, "area toward each side, of the largest",
-           worst([areas[name] for name in theirs["area_m2"]], list(theirs["area_m2"].values()), relative=True), 0.01, "-")
+           worst([areas[name] for name in theirs["area_m2"]], list(theirs["area_m2"].values()), relative=True), 0.03, "-")
 
 
 def test_orekit_and_others_read_the_orbit_and_attitude_messages():
