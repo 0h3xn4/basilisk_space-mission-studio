@@ -1527,6 +1527,15 @@ workflow ([run 52941200555](https://github.com/0h3xn4/basilisk_space-mission-stu
 published the release at 10:50:59. The record of the publication sets the
 front-page `README.md` to 2.39.0.
 
+2.40.0 was prepared on 2027-01-01 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.39.0 tag,
+#682 to #687. It is a minor release because it adds features. The
+scenario file stays at schema version 49. The results of every scenario
+change a little (`docs/changes.md`), and the owner accepted the list before
+#683 was merged. It is for Linux and Windows:
+`packaging/releases_without_windows.txt` lists no version. The pictures in
+`docs/images/` are new, because #686 changed the look.
+
 <!-- check-writing: on -->
 
 ---
