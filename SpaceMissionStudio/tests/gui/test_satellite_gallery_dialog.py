@@ -126,6 +126,19 @@ def test_a_new_spacecraft_in_a_blank_scenario_works_as_it_is(editor, accepts):
     assert scenario.presets[0].preset == "Earth observation satellite, 150 kg"
 
 
+def test_the_gallery_is_freed_after_its_use(editor, accepts, qtbot):
+    """The satellite is added first, then the dialog goes (decision FAST-8)."""
+    from PySide6.QtCore import QTimer
+
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+
+    spacecraft = editor.spacecraft_list
+    accepts("earth-observation-150")
+    QTimer.singleShot(0, spacecraft.choose_satellite_button.click)
+    qtbot.waitUntil(lambda: spacecraft.list_widget.count() == 1
+                    and not spacecraft.findChildren(SatelliteGalleryDialog))
+
+
 def test_what_is_not_ticked_stays_as_it_was(qtbot):
     """Without the attitude, the satellite has no devices and needs no
     short step; without the Sun, the dialog says what is then wrong."""

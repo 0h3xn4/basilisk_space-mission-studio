@@ -48,3 +48,7 @@ drawn screen. Basilisk stays as it is, and the results stay the same.
   the same for all. The check for an impact on a small body tested each
   sample against each facet of its shape. Now it does so only for the samples
   inside the box around the shape.
+- **FAST-8. A closed dialog gives its memory back.** The template wizard
+  kept about 9 MB each time it was used, and the satellite gallery 5 MB,
+  until the app ended. So did the formation, constellation and firmware
+  dialogs, with less. Now each is deleted after its last use.

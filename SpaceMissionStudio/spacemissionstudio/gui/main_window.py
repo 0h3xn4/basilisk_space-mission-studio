@@ -2162,6 +2162,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         """The wizard's new project once it is in the scenario, else None."""
         accepted = self.exec_firmware_wizard(wizard)
         wizard.wait()
+        wizard.deleteLater()  # once this click is done (decision FAST-8)
         if not accepted or wizard.section is None:
             return None
         self.scenario_editor.set_firmware(wizard.section)

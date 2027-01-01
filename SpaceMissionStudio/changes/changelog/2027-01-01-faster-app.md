@@ -16,3 +16,6 @@
   and FAST-6).
 - **CSV files are written about ten times faster**, with the same bytes
   (decision FAST-5).
+- **Dialogs give their memory back when they close.** The template wizard
+  kept about 9 MB for each use, and the satellite gallery 5 MB (decision
+  FAST-8).

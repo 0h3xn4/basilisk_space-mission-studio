@@ -4025,7 +4025,9 @@ class SpacecraftListWidget(QWidget):
         dialog = SatelliteGalleryDialog(
             setup, None if row is None else self._configs[row], {c.name for c in self._configs}, parent=self,
             problem_of=(lambda spacecraft, wanted: problem_of(row, spacecraft, wanted)) if problem_of else None)
-        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.result_spacecraft is None:
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()  # once this click is done: the caller still reads it (decision FAST-8)
+        if not accepted or dialog.result_spacecraft is None:
             return None
         if provider and dialog.result_setup() != setup:
             self._setup_setter(dialog.result_setup())
@@ -4260,7 +4262,9 @@ class SpacecraftListWidget(QWidget):
         dialog = WalkerConstellationDialog([c.name for c in self._configs], central_body=central_body, parent=self,
                                            with_station_keeping=[c.name for c in self._configs
                                                                  if c.station_keeping is not None])
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()  # once this click is done: its values are read below (decision FAST-8)
+        if not accepted:
             return
 
         request = dialog.to_request()
@@ -4310,7 +4314,9 @@ class SpacecraftListWidget(QWidget):
         central_body = self._central_body_provider() if self._central_body_provider else "earth"
         dialog = PhasingFormationDialog([c.name for c in self._configs], central_body=central_body, parent=self,
                                         spacecraft=self._configs)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()  # once this click is done: its values are read below (decision FAST-8)
+        if not accepted:
             return
 
         request = dialog.to_request()
@@ -4355,7 +4361,9 @@ class SpacecraftListWidget(QWidget):
         central_body = self._central_body_provider() if self._central_body_provider else "earth"
         dialog = RoeFormationDialog([c.name for c in self._configs], central_body=central_body, parent=self,
                                     spacecraft=self._configs)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()  # once this click is done: its values are read below (decision FAST-8)
+        if not accepted:
             return
 
         chief = next(c for c in self._configs if c.name == dialog.selected_chief_name())
