@@ -47,6 +47,7 @@ from .badges import MUTED, SUCCESS, WARNING, set_badge
 from .feedback import report
 from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
+from .flow_layout import CappedColumn
 from .lifetime_sweep_section import nice_ticks as _nice_ticks
 from .scenario_explainer_widget import _clear_layout, _stat_tile
 from .theme import CONTENT_MAX_WIDTH_PX, PALETTE, SERIES_COLORS, set_role
@@ -274,7 +275,7 @@ class LifetimeWidget(QWidget):
         form.setContentsMargins(0, 0, 0, 0)
         settings.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         inputs = QWidget()
-        inputs_layout = QVBoxLayout(inputs)
+        inputs_layout = CappedColumn(CONTENT_MAX_WIDTH_PX, inputs)
         inputs_layout.setContentsMargins(0, 0, 0, 0)
         inputs_layout.addWidget(settings)
         # What the estimate takes from the last run, before it computes (Phase 8b).

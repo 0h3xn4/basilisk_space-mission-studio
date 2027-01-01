@@ -16,6 +16,10 @@
 
 #include <QWidget>
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 namespace sms {
 
 FlowLayout::FlowLayout(QWidget* parent, int gap)
@@ -86,20 +90,28 @@ FlowLayout::arrange(const QRect& rect, bool place) const
     int x = area.x();
     int y = area.y();
     int line = 0; // [px] the height of this one
+    std::vector<std::pair<QLayoutItem*, QRect>> here; // the items of this line and their places
+    const auto putDown = [&here, &line, place] {
+        for (const auto& [item, where] : here) // at the middle of the line, as gui/flow_layout.py
+            if (place)
+                item->setGeometry(where.translated(0, (line - where.height()) / 2));
+        here.clear();
+    };
     for (QLayoutItem* item : m_items) {
         if (item->isEmpty())
             continue;
         const QSize size = item->sizeHint();
         if (x > area.x() && x + size.width() > area.right() + 1) {
+            putDown();
             x = area.x();
             y += line + m_gap;
             line = 0;
         }
-        if (place)
-            item->setGeometry(QRect(QPoint(x, y), size));
+        here.emplace_back(item, QRect(QPoint(x, y), size));
         x += size.width() + m_gap;
         line = std::max(line, size.height());
     }
+    putDown();
     return y + line - rect.y() + contentsMargins().bottom();
 }
 

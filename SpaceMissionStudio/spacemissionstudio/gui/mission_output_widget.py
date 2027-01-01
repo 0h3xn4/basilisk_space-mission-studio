@@ -60,7 +60,9 @@ def _format_time(t_s: float) -> str:
 
 
 def _format_value(value: float) -> str:
-    if not np.isfinite(value):
+    if np.isnan(value):
+        return _MISSING  # the run has no value for it
+    if np.isinf(value):
         return str(value)
     if abs(value) >= 1.0e4:
         return f"{value:,.1f}"
@@ -70,6 +72,8 @@ def _format_value(value: float) -> str:
 def _format_change(change: float, shown: list) -> str:
     """``after - before`` to the precision the two values are shown at,
     so a change below that precision reads "0", not "+1.7e-05"."""
+    if not np.isfinite(change):
+        return _MISSING
     decimals = [len(text.split(".", 1)[1]) if "." in text else 0 for text in shown if "e" not in text]
     if len(decimals) != len(shown):
         return f"{change:+.3g}"

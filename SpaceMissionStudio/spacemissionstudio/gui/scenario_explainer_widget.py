@@ -79,7 +79,7 @@ from .formation_diagram_widget import FormationDiagramWidget
 from .roe_diagram_widget import RoeDiagramWidget
 from . import trace_affordance, units
 from .shell import INSET_INSIDE
-from .theme import PAGE_INSET, SPACE, set_role
+from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import set_table_look
 from .workspace_panels import window_path
@@ -114,8 +114,9 @@ def _clear_layout(layout) -> None:
 
 
 def _stat_tile(label: str, value: str, unit: str = "") -> QFrame:
-    """A tile: one value, its unit beside it in the secondary tone, its
-    label under it (never a sentence of numbers, UI audit UI-14)."""
+    """A tile: its label, and under it one value with its unit beside it in
+    the secondary tone (never a sentence of numbers, UI audit UI-14), as a
+    card of Results › Overview."""
     frame = QFrame()
     frame.setObjectName("statTile")
     frame.setFrameShape(QFrame.Shape.NoFrame)
@@ -137,7 +138,8 @@ def _stat_tile(label: str, value: str, unit: str = "") -> QFrame:
     label_label = QLabel(label)
     set_role(label_label, role="caption")
     layout.addLayout(row)
-    layout.addWidget(label_label)
+    layout.insertWidget(0, label_label)
+    layout.addStretch(1)  # a tile made taller by its neighbour keeps its text at the top
     return frame
 
 
@@ -251,6 +253,8 @@ class ScenarioExplainerWidget(QWidget):
         outer_layout.addWidget(scroll)
 
         content = QWidget()
+        # The text at its widest, and the scroll bar at the window's edge, not in the middle of the page (LK-7).
+        content.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         self._content_layout = QVBoxLayout(content)
         self._content_layout.setContentsMargins(PAGE_INSET, PAGE_INSET, PAGE_INSET, PAGE_INSET)
         scroll.setWidget(content)
@@ -269,7 +273,7 @@ class ScenarioExplainerWidget(QWidget):
         self._content_layout.addWidget(self._headline_label)
 
         tiles_box = QWidget()
-        self._tiles_row = FlowLayout(tiles_box, spacing=8)
+        self._tiles_row = FlowLayout(tiles_box, spacing=SPACE["sm"], level=True)
         self._content_layout.addWidget(tiles_box)
 
         # The start values nobody changed (audit 2026-12 HF-16), above the sections.

@@ -80,7 +80,7 @@ from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox,
                                QColorDialog, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
-                               QScrollArea, QSplitter, QStyle, QToolButton, QVBoxLayout, QWidget)
+                               QScrollArea, QSizePolicy, QSplitter, QStyle, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from . import export_log, model_part_form, native_pages
@@ -105,7 +105,7 @@ from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, Materia
 from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
 from .model_worker import SerialWorker
-from .theme import SPACE, TOKENS, icon, set_role
+from .theme import ROW_HEIGHT, SPACE, TOKENS, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive, finish_form,
@@ -726,7 +726,7 @@ class ModelEditorDialog(QDialog):
         self.parts_filter.setToolTip("Shows only the parts whose name, shape or group holds this text.")
         self.parts_filter.setClearButtonEnabled(True)
         self.parts_filter.textChanged.connect(self._filter_parts)
-        header.addWidget(self.parts_filter, 1)
+        layout.addWidget(self.parts_filter)  # a line of its own: beside the buttons it read "Filt..." (LK-18)
         self.bulk_button = QToolButton()
         self.bulk_button.setIcon(icon("sliders-horizontal"))
         self.bulk_button.setText("Selected parts")
@@ -748,14 +748,18 @@ class ModelEditorDialog(QDialog):
         for button in (self.bulk_button, self.undo_button, self.redo_button):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             header.addWidget(button)
+        header.addStretch(1)
         layout.addLayout(header)
         self.parts_list = QListWidget()
+        self.parts_list.setMinimumHeight(ROW_HEIGHT)  # one row: the window fits a 480 px high screen
         # Ctrl or Shift click selects more parts, for the Selected menu and New group (review ME-11).
         self.parts_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.parts_list.currentRowChanged.connect(self._on_part_selected)
         self.parts_list.itemSelectionChanged.connect(self._update_part_actions)
         layout.addWidget(self.parts_list)
         self.add_button = QToolButton()
+        set_role(self.add_button, tertiary=True)  # framed, as the buttons beside it
+        self.add_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.add_button.setText("Add")
         self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.add_button)

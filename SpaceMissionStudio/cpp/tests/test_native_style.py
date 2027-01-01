@@ -71,6 +71,18 @@ def _button(text="Compute", kind=QPushButton, on=True, name="", **properties):
     return set_role(button, **properties)
 
 
+def _with_icon(button):
+    button.setIcon(icon("play"))
+    if isinstance(button, QToolButton):
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    return button
+
+
+def _with_menu(button):
+    button.setMenu(QMenu(button))
+    return button
+
+
 def _checked(widget):
     widget.setCheckable(True)
     widget.setChecked(True)
@@ -179,6 +191,10 @@ CONTROLS = {
     "button ghost": lambda: _button(variant="ghost"),
     "button danger": lambda: _button(variant="danger"),
     "button chip": lambda: _checked(_button(role="chip")),
+    "button with an icon": lambda: _with_icon(_button()),
+    "button with a menu": lambda: _with_menu(_button("Export...")),
+    "button with both": lambda: _with_menu(_with_icon(_button("Export...", variant="ghost"))),
+    "tool button with an icon": lambda: _with_icon(_button(kind=QToolButton, variant="secondary")),
     "tool button": lambda: _button(kind=QToolButton),
     "tool button checked": lambda: _checked(_button(kind=QToolButton)),
     "tool button secondary": lambda: _button(kind=QToolButton, variant="secondary"),
@@ -203,6 +219,7 @@ CONTROLS = {
     "radio on": lambda: _checked(QRadioButton("Drag")),
     "group": _group,
     "group with a longer title": lambda: _group("Solar pressure"),
+    "group to tick": lambda: _checked(_group("Solar pressure")),
     "tabs": _tabs,
     "progress": _progress,
     "scroll bar": _scrolled,

@@ -26,7 +26,11 @@ style sheet:
 - every :class:`QDialog`: as tall as its wrapped text needs, so nothing
   is cut off (theme/dialogs.py);
 - Qt's tooltip label: a long plain text wraps like a rich one
-  (theme/tooltips.py).
+  (theme/tooltips.py);
+- a form's label: on the line of its field (:func:`level_label`; the C++
+  style does it itself);
+- every button with an icon beside its text: 8 px between the two
+  (:func:`space_icon`; the C++ style does it itself).
 
 and it gives a message box the theme's status icons (UI audit UI-48):
 a confirmation (Qt's question box) shows the caution sign, the theme's
@@ -47,11 +51,12 @@ Set by :func:`theme.apply_theme`; the style sheet goes on top of it.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QProxyStyle, QStyle
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QProxyStyle, QPushButton, QStyle, QToolButton
 
 from . import combo, dialogs, tooltips
 from .icons import icon
-from .typography import MESSAGE_ICON_PX  # noqa: F401 -- the size the icons are drawn at, set in the style sheet
+from .typography import BUTTON_ICON, ICON_SIZE, MESSAGE_ICON_PX, ONE_LINE_FIELD  # noqa: F401 -- the size the icons are drawn at, set in the style sheet
 
 # A message box's icon: (Lucide name, token). A confirmation names what it does and its
 # consequence (docs/DESIGN.md, "Messages"): it is a caution, not a question mark.
@@ -61,6 +66,29 @@ MESSAGE_ICONS = {
     QStyle.StandardPixmap.SP_MessageBoxCritical: ("octagon-alert", "status.critical"),
     QStyle.StandardPixmap.SP_MessageBoxInformation: ("info", "text.secondary"),
 }
+
+
+def space_icon(button: QPushButton | QToolButton) -> None:
+    """Keep 8 px between a button's icon and its text, where Qt keeps 4 (LK-4).
+    A size that the app chose itself stays."""
+    beside = (button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+              if isinstance(button, QToolButton) else bool(button.text()))
+    if beside and button.iconSize() == QSize(ICON_SIZE["ui"], ICON_SIZE["ui"]):
+        button.setIconSize(QSize(*BUTTON_ICON))
+
+
+def level_label(label: QLabel) -> None:
+    """Put a form label's text on the line of its field's (LK-2): a form lays
+    a label out at most 7/4 of its own height tall, so its text stood 3 px
+    above the value. A label of 4/7 of its one-line field's height gets the
+    whole height of the row, and its text stands in the middle, as the
+    field's does. It never makes a row taller."""
+    field = label.buddy()
+    if field is not None and not label.wordWrap():
+        tall = field.sizeHint().height()  # [px]
+        least = -(-tall * 4 // 7)  # [px] rounded up
+        if label.minimumHeight() < least and tall <= ONE_LINE_FIELD:
+            label.setMinimumHeight(least)
 
 
 class AppStyle(QProxyStyle):
@@ -77,6 +105,9 @@ class AppStyle(QProxyStyle):
             dialogs.prepare(arg)
         elif isinstance(arg, QLabel):
             tooltips.prepare(arg)
+            level_label(arg)
+        elif isinstance(arg, (QPushButton, QToolButton)):
+            space_icon(arg)
         return result
 
     def standardIcon(self, standard_icon, option=None, widget=None):  # noqa: N802 -- Qt's name

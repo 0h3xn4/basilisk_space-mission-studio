@@ -59,7 +59,8 @@ from ..engine.results import ResultSet
 from .calculation_panel import Explanation
 from .data_table import DataTable, LazyRows, Row
 from .feedback import report
-from .theme import PALETTE, SERIES_COLORS, TOKENS, set_role
+from .flow_layout import FlowLayout
+from .theme import PALETTE, SERIES_COLORS, SPACE, TOKENS, set_role
 from .time_cursor import TimeCursor, describe
 from .value_sheet import NoteList
 from .widgets import EmptyState, least_size_changed
@@ -512,13 +513,16 @@ class EventTimelineWidget(QWidget):
         layout = QVBoxLayout(self)
 
         controls = QHBoxLayout()
+        # The kinds wrap onto further lines: in one line they made the page scroll sideways (LK-8).
+        kinds_box = QWidget(self)
+        kinds = FlowLayout(kinds_box, spacing=SPACE["md"])
         self.kind_boxes: dict[str, QCheckBox] = {}
         for kind in event_model.KINDS:
             box = QCheckBox(_plural(kind, 2)[2:].capitalize())
             box.setChecked(True)
             set_role(box, series=str(KIND_SLOTS[kind]))  # a swatch of the kind's colour
             box.toggled.connect(self._apply_filter)
-            controls.addWidget(box)
+            kinds.addWidget(box)
             self.kind_boxes[kind] = box
         # The model analyses' events (blinding, obstruction, visible), shown only in a run that has them.
         box = QCheckBox("Model analyses")
@@ -526,7 +530,7 @@ class EventTimelineWidget(QWidget):
         box.setToolTip("Sensor blinding, antenna obstruction and visibility from the ground (model analyses)")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
-        controls.addWidget(box)
+        kinds.addWidget(box)
         self.kind_boxes[MODEL_ANALYSES_BOX] = box
         # A thermal analysis's limit violations (Run › Thermal), shown once one is solved.
         box = QCheckBox("Thermal limits")
@@ -534,7 +538,7 @@ class EventTimelineWidget(QWidget):
         box.setToolTip("Spans a thermal node is outside its operating or survival range (Thermal › Results)")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
-        controls.addWidget(box)
+        kinds.addWidget(box)
         self.kind_boxes[THERMAL_BOX] = box
         # The operations plan's activities (Run › Plan), shown once a plan is made or opened.
         box = QCheckBox("Planned activities")
@@ -542,7 +546,7 @@ class EventTimelineWidget(QWidget):
         box.setToolTip("The activities of the operations plan (Run › Plan): acquisitions, contacts, calibrations")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
-        controls.addWidget(box)
+        kinds.addWidget(box)
         self.kind_boxes[PLAN_BOX] = box
         # The targets that the cameras had in view (3D View), shown once there are some.
         box = QCheckBox("Targets in view")
@@ -550,7 +554,7 @@ class EventTimelineWidget(QWidget):
         box.setToolTip("When a camera had a target of Scenario › Operations in its field of view, as the run flew")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
-        controls.addWidget(box)
+        kinds.addWidget(box)
         self.kind_boxes[TARGETS_BOX] = box
         # What came from the NASA cFS of the run (Results › cFS).
         box = QCheckBox("cFS")
@@ -558,23 +562,23 @@ class EventTimelineWidget(QWidget):
         box.setToolTip("The commands for the flight software and the events of the apps, from the cFS of the run")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
-        controls.addWidget(box)
+        kinds.addWidget(box)
         self.kind_boxes[CFS_BOX] = box
-        controls.addStretch(1)
+        controls.addWidget(kinds_box, 1)
         self.fit_button = QPushButton("Fit")
         self.fit_button.setToolTip("Show the whole run (0). The wheel or +/- zooms the timeline; Shift+wheel, the "
                                    "arrow keys or a right-button drag move it.")
-        controls.addWidget(self.fit_button)
+        controls.addWidget(self.fit_button, 0, Qt.AlignmentFlag.AlignTop)
         self.calculation_button = QPushButton("Show calculation")
         self.calculation_button.setToolTip("How the selected event was found: the series and its rule, the "
                                            "samples it starts and ends on, and how its values were read")
         self.calculation_button.setEnabled(False)
         self.calculation_button.clicked.connect(self.show_calculation)
-        controls.addWidget(self.calculation_button)
+        controls.addWidget(self.calculation_button, 0, Qt.AlignmentFlag.AlignTop)
         self.export_button = QPushButton("Export CSV...")
         self.export_button.setToolTip("The events shown in the table, with a provenance file beside them.")
         self.export_button.clicked.connect(self._on_export)
-        controls.addWidget(self.export_button)
+        controls.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(controls)  # parent it first: shown parentless it would be a window
         for kind in event_model.KINDS:
             self.kind_boxes[kind].setVisible(self._shows(kind))

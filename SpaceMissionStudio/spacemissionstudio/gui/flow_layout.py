@@ -23,12 +23,42 @@ built-in one; this follows Qt's own "Flow Layout" example)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtWidgets import QLayout, QWidgetItem
+from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidgetItem
+
+
+class CappedColumn(QVBoxLayout):
+    """A column no wider than ``width`` [px] inside its margins, at the
+    left of a wider page. A widget with a maximum width in a plain
+    ``QVBoxLayout`` is not the same: Qt asks for its height at the page's
+    width, where its texts wrap onto fewer lines, and then cuts their last
+    lines off (LK-13)."""
+
+    def __init__(self, width: int, parent=None):
+        super().__init__(parent)
+        self._width = width
+
+    def _inside(self, width: int) -> int:
+        margins = self.contentsMargins()
+        return min(width, self._width + margins.left() + margins.right())
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802 -- Qt API name
+        return super().heightForWidth(self._inside(width))
+
+    def minimumHeightForWidth(self, width: int) -> int:  # noqa: N802 -- Qt API name
+        return super().minimumHeightForWidth(self._inside(width))
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802 -- Qt API name
+        super().setGeometry(QRect(rect.x(), rect.y(), self._inside(rect.width()), rect.height()))
 
 
 class FlowLayout(QLayout):
-    def __init__(self, parent=None, spacing: int = 6):
+    """The widgets of a line stand at its middle, so that a label reads at
+    the level of the button beside it (LK-2). ``level``: every widget of a
+    line as tall as the tallest one in it (a row of cards)."""
+
+    def __init__(self, parent=None, spacing: int = 6, level: bool = False):
         super().__init__(parent)
+        self._level = level
         self._items: list = []
         self._spacing = spacing  # [px]
         # width -> height [px]: Qt asks again and again while it lays out a
@@ -89,15 +119,26 @@ class FlowLayout(QLayout):
         margins = self.contentsMargins()
         area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
         x, y, line_height = area.x(), area.y(), 0
+        line: list = []  # (item, its place) of the line being filled
+
+        def place() -> None:
+            for item, rect in line if apply else ():
+                if self._level:
+                    item.setGeometry(QRect(rect.topLeft(), QSize(rect.width(), line_height)))
+                else:
+                    item.setGeometry(rect.translated(0, (line_height - rect.height()) // 2))
+            line.clear()
+
         for item in self._items:
             if item.widget() is not None and not item.widget().isVisible() and item.widget().isHidden():
                 continue
             hint = item.sizeHint()
             if x > area.x() and x + hint.width() > area.right() + 1:
+                place()
                 x, y = area.x(), y + line_height + self._spacing
                 line_height = 0
-            if apply:
-                item.setGeometry(QRect(QPoint(x, y), hint))
+            line.append((item, QRect(QPoint(x, y), hint)))
             x += hint.width() + self._spacing
             line_height = max(line_height, hint.height())
+        place()
         return y + line_height - rect.y() + margins.bottom()

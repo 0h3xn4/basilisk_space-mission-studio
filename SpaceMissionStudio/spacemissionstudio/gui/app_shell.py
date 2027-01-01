@@ -29,6 +29,7 @@ visible" and "Target layout"; docs/ux-audit.md U-04, U-06, U-07):
   estimate of the time left, and **Cancel** (Esc).
 * :class:`StatusChip` -- the run state in the status bar (idle, running
   43 %, done, failed, cancelled).
+* :class:`MessageBar` -- the status bar itself, its message elided.
 * :class:`StatusBarItems` -- permanent status-bar entries: the problem
   count (clicking it opens the Problems panel), the Basilisk version, the
   reference data (clicking it opens the Reference data window), the Earth
@@ -49,10 +50,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QPainter
-from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QElapsedTimer, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QPainter, QPalette
+from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizeGrip,
+                               QSizePolicy, QStatusBar, QStyle, QStyleOption, QStylePainter, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from .theme import (CONTROL_HEIGHT, DOCK_TITLE_HEIGHT, ICON_SIZE, SPACE, TOP_BAR_COMPACT_BELOW, icon, reduce_motion,
                     set_role)
@@ -91,6 +93,29 @@ def clock_text(seconds: float) -> str:
     seconds = int(max(seconds, 0.0))
     hours, rest = divmod(seconds, 3600)
     return f"{hours}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60}:{rest % 60:02d}"
+
+
+class MessageBar(QStatusBar):
+    """The window's status bar. A message longer than the room beside the
+    permanent entries ends in "…" (LK-17): Qt draws it under them, so a
+    run's progress cut it in the middle of a word."""
+
+    def paintEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        message = self.currentMessage()
+        entries = [child.x() for child in self.children()
+                   if isinstance(child, QWidget) and child.isVisible() and not isinstance(child, QSizeGrip)]
+        room = min(entries, default=self.width()) - 2 * SPACE["sm"]  # [px]
+        if self.fontMetrics().horizontalAdvance(message) <= room:
+            super().paintEvent(event)
+            return
+        painter = QStylePainter(self)
+        option = QStyleOption()
+        option.initFrom(self)
+        painter.drawPrimitive(QStyle.PrimitiveElement.PE_PanelStatusBar, option)
+        painter.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        painter.drawText(QRect(SPACE["sm"] - 2, 0, max(room, 0), self.height()),
+                         int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+                         self.fontMetrics().elidedText(message, Qt.TextElideMode.ElideRight, max(room, 0)))
 
 
 class ElidedLabel(QLabel):

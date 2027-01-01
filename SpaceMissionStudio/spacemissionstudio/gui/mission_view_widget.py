@@ -556,6 +556,7 @@ class MissionViewWidget(QWidget):
         controls.addWidget(self.live_button)
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setToolTip("The time shown; it moves the time cursor on the plots and the Timeline")
+        self.slider.setMinimumWidth(3 * SPACE["xxl"])  # [px] still a slider in a narrow window (LK-11)
         self.slider.valueChanged.connect(self._on_slider)
         controls.addWidget(self.slider, 1)
         self.time_label = QLabel()

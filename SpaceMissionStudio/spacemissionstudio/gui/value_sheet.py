@@ -235,7 +235,10 @@ class ValueTable(QWidget):
 
     def wrap_column(self, index: int) -> None:
         """Let the values of column ``index`` wrap onto more lines, so a
-        long text (a model's description) does not widen a narrow pane."""
+        long text (a model's description) does not widen a narrow pane. The
+        column takes the width that the others leave."""
+        self.grid.setColumnStretch(len(self.headers), 0)
+        self.grid.setColumnStretch(index, 1)
         for row in range(1, self.grid.rowCount()):
             widget = layout_item_widget(self.grid, row, index)
             if isinstance(widget, QLabel):

@@ -901,12 +901,13 @@ class SpacecraftEditorDialog(QDialog):
         """The Sensors and actuators section."""
         config = self._init_config
         sensors_layout = QVBoxLayout(sensors_tab)
-        sensors_layout.addWidget(QLabel("Sensors"))
+        sensors_layout.addWidget(set_role(QLabel("Sensors"), role="heading"))
         self.sensor_list = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
         sensors_layout.addWidget(self.sensor_list)
-        sensors_layout.addWidget(QLabel("Actuators"))
+        sensors_layout.addWidget(set_role(QLabel("Actuators"), role="heading"))
         self.actuator_list = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
         sensors_layout.addWidget(self.actuator_list)
+        sensors_layout.addStretch(1)  # the lists at their height, each near its heading
         if config is not None:
             self.sensor_list.from_list(config.sensors)
             self.actuator_list.from_list(config.actuators)
@@ -2199,7 +2200,7 @@ class SpacecraftEditorDialog(QDialog):
         form.addRow("System modes", self.budgets_modes)
         form.addRow("Buses", self.budgets_buses)
         form.addRow("Section version", self.budgets_version)
-        form.addRow(set_role(QLabel("Edit the section in the Budgets area (Ctrl+5). The run does not use it."),
+        form.addRow(set_role(QLabel("Edit it under Model › Equipment list (Ctrl+5). The run does not use it."),
                              tone="secondary"))
         layout.addWidget(self.budgets_group)  # parent it first: shown parentless it would be a window
         self.budgets_group.setVisible(budgets is not None)
