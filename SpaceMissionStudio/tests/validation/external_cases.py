@@ -358,3 +358,26 @@ FILES = {"epoch_utc": "2026-03-01T01:02:03.456789", "step_s": 60.0, "name": "SAT
          "v_km_s": ((0.001234567, 7.5, 0.5), (-0.49, 7.48, 0.499), (-0.98, 7.43, 0.495), (-1.46, 7.34, 0.489)),
          "sigma": ((0.1, -0.2, 0.3), (0.12, -0.2, 0.28), (0.15, -0.21, 0.25), (0.9, 0.05, -0.02)),
          "mass_kg": 123.5, "drag": (2.5, 2.2), "srp": (3.5, 1.3), "tle": TLES["low"][:2]}
+#: ORB-30: orbits whose track repeats [revolutions, nodal days, inclination or None for Sun-synchronous]: those of
+#: Sentinel-2, Landsat 8, Envisat and Jason-3; and the frozen eccentricity at the height and inclination of four missions.
+DESIGNS = {"repeat": ((143, 10, None), (233, 16, None), (501, 35, None), (127, 10, 66.04)),
+           "frozen": ((786.0, 98.6), (705.0, 98.2), (1336.0, 66.04), (500.0, 40.0))}
+#: ORB-31: orbits that decay: state [km, km/s], drag area times coefficient over mass [m2/kg], and the air.
+DECAYS = {"circular": {"epoch_utc": "2026-03-01T00:00:00", "r_km": (6678.137, 0.0, 0.0), "v_km_s": (0.0, 4.798, 6.054),
+                       "area_m2_kg": 0.03, "air": "exponential"},
+          "eccentric": {"epoch_utc": "2026-03-01T00:00:00", "r_km": (6608.137, 0.0, 0.0), "v_km_s": (0.0, 6.9, 3.92),
+                        "area_m2_kg": 0.03, "air": "exponential"},
+          "observed_sun": {"epoch_utc": "2022-01-15T00:00:00", "r_km": (6698.137, 0.0, 0.0), "v_km_s": (0.0, 0.94, 7.656),
+                           "area_m2_kg": 0.02, "air": "nrlmsise00"}}
+#: The density [kg/m3] at a height [m], and the height [m] over which it falls by e.
+AIR = {"density": 2.0e-11, "height_m": 300e3, "scale_m": 45e3}
+#: ORB-32: what measures an orbit: one standard deviation of the range and of its bias [m], the range rate [m/s], two
+#: angles [deg] or a satellite navigation receiver [m], each minute for a day; then six hours without.
+KNOWLEDGE = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (6928.0, 0.0, 0.0), "v_km_s": (0.0, 2.6, 7.13),
+             "tracked_s": 86400.0, "seconds": 108000.0, "step_s": 60.0, "position_m": 1000.0, "velocity_m_s": 1.0,
+             "stations": (("svalbard", 78.23, 15.39, 450.0), ("santiago", -33.15, -70.67, 730.0), ("perth", -31.8, 115.89, 20.0)),
+             "lowest_deg": 10.0,
+             "tracking": {"range and rate": {"range_m": 10.0, "range_bias_m": 5.0, "range_rate_m_s": 0.001},
+                          "angles": {"angle_deg": 0.05}, "gnss": {"gnss_m": 5.0}}}
+#: ORB-33: two lines that the app finds again from a path of SGP4.
+REFOUND = {"tle": "low", "seconds": 129600.0, "step_s": 300.0}

@@ -692,7 +692,192 @@ def files() -> None:
           "what Orekit read: times, positions [m], velocities [m/s]; for the attitude, the columns of [BN]")
 
 
-JOBS = {"files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def zonals(degree: int):
+    """EGM96's terms of order zero (GMAT's file EGM96.cof, put beside Orekit's data)."""
+    from jpype import JArray, JDouble
+    from org.orekit.forces.gravity.potential import GravityFieldFactory, TideSystem
+
+    c, s = ([[0.0] * (n + 1) for n in range(degree + 1)] for _ in range(2))
+    c[0][0] = 1.0
+    for line in (DATA / "EGM96.cof").read_text(encoding="latin-1").splitlines():
+        if line.startswith("RECOEF") and int(line[6:11]) <= degree and int(line[11:14]) == 0:
+            c[int(line[6:11])][0] = float(line[14:38])
+        elif line.startswith("POTFIELD"):
+            gm, radius = (float(x) for x in line.split()[2:4])
+    make = JArray(JArray(JDouble))
+    return GravityFieldFactory.getNormalizedProvider(radius, gm, TideSystem.UNKNOWN, make(c), make(s))
+
+
+def design() -> None:
+    """ORB-30: the semianalytical theory DSST with the zonal terms J2 to J20 and J2 squared: the axis and inclination at
+    which a track repeats, and the eccentricity at which the perigee stays at 90 deg."""
+    from org.orekit.forces.gravity.potential import GravityFieldFactory
+    from org.orekit.propagation import PropagationType
+    from org.orekit.propagation.semianalytical.dsst.forces import DSSTJ2SquaredClosedForm, DSSTZonal, ZeisModel
+    from org.orekit.propagation.semianalytical.dsst.utilities import AuxiliaryElements
+
+    field = GravityFieldFactory.getUnnormalizedProvider(zonals(20))
+    forces, gm = [DSSTZonal(field), DSSTJ2SquaredClosedForm(ZeisModel(), field)], field.getMu()
+    when, turn = date("2026-03-01T00:00:00"), 7.292115e-5  # [rad/s] of the Earth
+    sun = 2.0 * math.pi / (365.2421897 * 86400.0)  # [rad/s] of the mean Sun
+
+    def rates(axis: float, e: float, i: float) -> tuple[float, float, float]:
+        """Of the node, of the perigee, and of the angle from the node [rad/s], with the perigee at 90 deg."""
+        path = KeplerianOrbit(axis, e, i, math.pi / 2.0, 0.0, 0.0, PositionAngleType.MEAN, FramesFactory.getGCRF(), when, gm)
+        state, total = SpacecraftState(path), [0.0] * 6
+        for force in forces:
+            auxiliary = AuxiliaryElements(state.getOrbit(), 1)
+            values = force.getParameters(when)
+            force.initializeShortPeriodTerms(auxiliary, PropagationType.MEAN, values)
+            total = [x + float(y) for x, y in zip(total, force.getMeanElementRate(state, auxiliary, values), strict=True)]
+        k, h, q, p = path.getEquinoctialEx(), path.getEquinoctialEy(), path.getHx(), path.getHy()
+        node = (q * total[4] - p * total[3]) / (q * q + p * p)
+        perigee = (k * total[2] - h * total[1]) / (k * k + h * h) - node
+        return node, perigee, math.sqrt(gm / axis ** 3) + total[5] - node
+
+    def root(value, low: float, high: float) -> float:
+        below = value(low)
+        for _ in range(60):
+            middle = (low + high) / 2.0
+            low, high = (middle, high) if (value(middle) > 0) == (below > 0) else (low, middle)
+        return (low + high) / 2.0
+
+    repeats, still = [], 1e-5
+    for revolutions, days, inclination in cases.DESIGNS["repeat"]:
+        def inclined(axis: float, given=inclination) -> float:
+            return math.radians(given) if given else root(lambda i: rates(axis, still, i)[0] - sun, 1.6, 1.9)
+
+        def miss(axis: float, wanted=revolutions / days) -> float:
+            node, _, along = rates(axis, still, inclined(axis))
+            return along / (turn - node) - wanted
+
+        axis = root(miss, 6.6e6, 8.2e6)
+        repeats.append([axis / 1e3, math.degrees(inclined(axis))])
+    frozen = [root(lambda e, a=6378136.3 + height * 1e3, i=inclination: rates(a, e, math.radians(i))[1], 1e-5, 5e-3)
+              for height, inclination in cases.DESIGNS["frozen"]]
+    write("orekit_design", cases.DESIGNS, {"repeat": repeats, "frozen": frozen},
+          "mean semi-major axis [km] and inclination [deg]; mean eccentricity")
+
+
+def j2_field():
+    from org.orekit.forces.gravity import HolmesFeatherstoneAttractionModel
+
+    return HolmesFeatherstoneAttractionModel(itrf(), zonals(2))
+
+
+def decay() -> None:
+    """ORB-31: orbits that are integrated in full down to a height of 120 km: J2 and the air, which turns with the Earth."""
+    from org.orekit.data import DataSource
+    from org.orekit.forces.drag import DragForce, IsotropicDrag
+    from org.orekit.models.earth.atmosphere import NRLMSISE00, SimpleExponentialAtmosphere
+    from org.orekit.models.earth.atmosphere.data import CssiSpaceWeatherData
+    from org.orekit.propagation.events import AltitudeDetector
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    results, earth = {}, OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    for name, case in cases.DECAYS.items():
+        air = SimpleExponentialAtmosphere(earth, cases.AIR["density"], cases.AIR["height_m"], cases.AIR["scale_m"]) \
+            if case["air"] == "exponential" else \
+            NRLMSISE00(CssiSpaceWeatherData(DataSource(str(observed_weather()))), CelestialBodyFactory.getSun(), earth)
+        path = NumericalPropagator(DormandPrince853Integrator(1e-3, 120.0, 1e-3, 1e-6))
+        path.setOrbitType(OrbitType.CARTESIAN)
+        path.addForceModel(j2_field())
+        path.addForceModel(DragForce(air, IsotropicDrag(1000.0 * case["area_m2_kg"], 1.0)))
+        path.setInitialState(SpacecraftState(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])).withMass(1000.0))
+        path.addEventDetector(AltitudeDetector(120e3, earth))
+        start = date(case["epoch_utc"])
+        results[name] = float(path.propagate(start.shiftedBy(400 * 86400.0)).getDate().durationFrom(start)) / 86400.0
+        print(name, results[name])
+    write("orekit_decay", {"cases": cases.DECAYS, "air": cases.AIR}, results, "days to a height of 120 km")
+
+
+def knowledge() -> None:
+    """ORB-32: the covariance of a least-squares orbit from Orekit's own derivatives of the state and of each measurement."""
+    import numpy as np
+    from org.orekit.estimation.measurements import (AngularAzEl, GroundStation, ObservableSatellite, Range, RangeRate)
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    case = cases.KNOWLEDGE
+    path = NumericalPropagator(DormandPrince853Integrator(1e-3, 120.0, 1e-4, 1e-7))
+    path.setOrbitType(OrbitType.CARTESIAN)
+    path.addForceModel(j2_field())
+    path.setInitialState(SpacecraftState(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])))
+    derivatives = path.setupMatricesComputation("of the state", None, None)
+    earth, one = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf()), ObservableSatellite(0)
+    stations = [GroundStation(TopocentricFrame(earth, GeodeticPoint(math.radians(lat), math.radians(lon), height), name))
+                for name, lat, lon, height in case["stations"]]
+    start, steps, states = date(case["epoch_utc"]), round(case["seconds"] / case["step_s"]), []
+    for station in stations:  # the axes of the Earth are not estimated, but Orekit wants a date for them
+        for part in ("PrimeMeridianOffset", "PolarOffsetX", "PolarOffsetY"):
+            getattr(station, f"get{part}Driver")().setReferenceDate(start)
+    for k in range(steps + 1):
+        state = path.propagate(start.shiftedBy(k * case["step_s"])) if k else path.getInitialState()
+        since = np.eye(6) if not k else np.array([list(row) for row in derivatives.getStateTransitionMatrix(state).getData()])
+        states.append((k * case["step_s"], state, since))
+
+    def rows(measured, state) -> "np.ndarray":
+        return np.array([list(row) for row in measured.estimate(0, 0, [state]).getStateDerivatives(0)])
+
+    results = {}
+    for name, tracking in case["tracking"].items():
+        count = 6 + len(stations)
+        known = np.diag([case["position_m"] ** -2] * 3 + [case["velocity_m_s"] ** -2] * 3 +
+                        [tracking.get("range_bias_m", 1.0) ** -2] * len(stations))
+        for seconds, state, since in states:
+            if seconds > case["tracked_s"]:
+                break
+            when = state.getDate()
+            if "gnss_m" in tracking:
+                part = np.hstack([since[:3], np.zeros((3, len(stations)))])
+                known += part.T @ part / tracking["gnss_m"] ** 2
+                continue
+            for number, station in enumerate(stations):
+                position = state.getPVCoordinates().getPosition()
+                elevation = station.getBaseFrame().getTrackingCoordinates(position, state.getFrame(), when).getElevation()
+                if elevation < math.radians(case["lowest_deg"]):
+                    continue
+                if "range_m" in tracking:
+                    part = np.zeros((1, count))
+                    part[:, :6] = rows(Range(station, False, when, 1e6, 1.0, 1.0, one), state) @ since
+                    part[0, 6 + number] = 1.0
+                    known += part.T @ part / tracking["range_m"] ** 2
+                    part = np.zeros((1, count))
+                    part[:, :6] = rows(RangeRate(station, when, 0.0, 1.0, 1.0, False, one), state) @ since
+                    known += part.T @ part / tracking["range_rate_m_s"] ** 2
+                else:
+                    angles = rows(AngularAzEl(station, when, [0.0, 0.0], [1.0, 1.0], [1.0, 1.0], one), state) @ since
+                    angles[0] *= math.cos(elevation)  # across the line of sight
+                    part = np.hstack([angles, np.zeros((2, len(stations)))])
+                    known += part.T @ part / math.radians(tracking["angle_deg"]) ** 2
+        first = np.linalg.inv(known)[:6, :6]
+        found = []
+        for seconds, state, since in states:
+            if seconds not in (case["tracked_s"], case["seconds"]):
+                continue
+            r, v = (np.array(numbers(x)) for x in (state.getPVCoordinates().getPosition(), state.getPVCoordinates().getVelocity()))
+            up, across = r / np.linalg.norm(r), np.cross(r, v) / np.linalg.norm(np.cross(r, v))
+            axes = np.array([up, np.cross(across, up), across])
+            there = (since @ first @ since.T)[:3, :3]
+            found.append(np.sqrt(np.diag(axes @ there @ axes.T)).tolist())
+        results[name] = found
+    write("orekit_knowledge", case, results, "one standard deviation [m] up, along and across the path, at the end of the "
+          "tracking and at the end")
+
+
+def refound() -> None:
+    """ORB-33: the path of two lines."""
+    from org.orekit.propagation.analytical.tle import TLE, TLEPropagator
+
+    case = cases.REFOUND
+    line = TLE(*cases.TLES[case["tle"]][:2])
+    path, rows = TLEPropagator.selectExtrapolator(line), []
+    for k in range(round(case["seconds"] / case["step_s"]) + 1):
+        pv = path.getPVCoordinates(line.getDate().shiftedBy(k * case["step_s"]), eme2000())
+        rows.append([*numbers(pv.getPosition()), *numbers(pv.getVelocity())])
+    write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
+
+
+JOBS = {"design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 
