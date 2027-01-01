@@ -36,6 +36,9 @@ themselves:
   output, every message of every other model in the task, or else it is a
   standalone message ``engine.fsw`` wrote once (a constant: vehicle,
   wheel, thruster, torque-rod or sun-sensor configuration).
+* **Sensors.** The outputs of the spacecraft's sensors that no module
+  reads (:data:`SENSOR_OUTPUTS`). The export has no use for them, but a
+  program that the user writes can read them (decision CFT-1).
 * **Actuator outputs.** Each simulation reader is asked
   ``isSubscribedTo()`` each module output.
 
@@ -60,7 +63,7 @@ import copy
 import ctypes
 import platform
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .. import __version__ as _tool_version
 from . import cdecl, sources
@@ -71,6 +74,18 @@ from .model import (Constant, FswCapture, InputLink, MessageType, ModuleInstance
 from .traceability import CONSTANT_MESSAGES, module_field_source
 
 DEFAULT_STEPS = 200
+#: The sensors that a program of the user's can read, by their Basilisk class: the output message, its type and the
+#: module's own values that the program needs to use it (:attr:`.model.Port.facts`). simpleNav's position stands for
+#: a GNSS receiver. The app mounts a star tracker, an IMU and a magnetometer along the body axes.
+SENSOR_OUTPUTS = {
+    "StarTracker": ("sensorOutMsg", "STSensor", ()),
+    "ImuSensor": ("sensorOutMsg", "IMUSensor", ()),
+    "CoarseSunSensor": ("cssDataOutMsg", "CSSRawData", ("nHat_B",)),
+    "Magnetometer": ("tamDataOutMsg", "TAMSensor", ()),
+    "SimpleNav": ("transOutMsg", "NavTrans", ()),
+}
+_TRUTH = "simpleNavTruth"  # the navigation without its error, for the results only
+# A sensor "..._est" is the copy of a Sun sensor that only the app's own Sun estimate reads.
 
 
 class CaptureError(RuntimeError):
@@ -208,6 +223,7 @@ class FswGraph:
     output_sizes: dict[str, tuple[int, int]]  # "<module>.<field>" -> (payload address, size)
     output_container: dict[str, object]  # "<module>.<field>" -> the output container
     not_exported: list[str]
+    sensors: list[Port] = field(default_factory=list)  # as FswCapture.sensors; with a source and a container each
 
     @property
     def last_tag(self) -> str:
@@ -437,10 +453,16 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
 
     telemetry = [Port(_identifier(f"{names[id(p)]}_{fname}"), mtype, f"{names[id(p)]}.{fname}")
                  for p, fname, mtype in output_at.values() if f"{names[id(p)]}.{fname}" not in outputs]
+    sensors = _sensor_ports(messaging, sim_models, prefix, {*inputs, *constants}, message_type)
+    for port, container, address in sensors:
+        size = message_types[port.message_type].size
+        input_source[port.name] = (address, size)
+        input_container[port.name] = (container, address, size)
+    sensor_ports = [port for port, _container, _address in sensors]
     # Port names become C symbols (write_<port>, read_<port>, struct fields): two sources made into the same
     # identifier would not compile.
     seen: dict[str, str] = {}
-    for port in list(inputs.values()) + list(outputs.values()) + telemetry:
+    for port in list(inputs.values()) + list(outputs.values()) + telemetry + sensor_ports:
         if port.name in seen:
             raise CaptureError(f"{seen[port.name]} and {port.producer} would both be called {port.name} in the export")
         seen[port.name] = port.producer
@@ -449,7 +471,32 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     output_container = {f"{names[id(p)]}.{fname}": getattr(p, fname) for p, fname, _ in output_at.values()}
     return FswGraph(rate_ns, fsw_models, names, modules, message_types, list(inputs.values()), list(outputs.values()),
                     telemetry, constants, reads, input_source, input_read_from, input_container, output_sizes,
-                    output_container, not_exported)
+                    output_container, not_exported, sensor_ports)
+
+
+def _sensor_ports(messaging, sim_models: list, prefix: str, read: set[int], message_type) -> list[tuple[Port, object, int]]:
+    """Each sensor of the spacecraft whose output is not among the messages
+    ``read`` by the modules (payload addresses): its port, an input
+    container that reads it, and its payload's address."""
+    found = []
+    for model in sim_models:
+        tag = str(getattr(model, "ModelTag", ""))
+        known = SENSOR_OUTPUTS.get(type(model).__name__)
+        if known is None or not tag.startswith(prefix) or tag == f"{prefix}{_TRUTH}" or tag.endswith("_est"):
+            continue
+        label, type_name, facts = known
+        message = getattr(model, label)
+        address = int(message.getPayloadAddress())
+        if address in read:
+            continue
+        message_type(type_name)
+        container = getattr(messaging, f"{type_name}Msg_C")()
+        container.subscribeTo(message)
+        port = Port(_identifier(f"{tag[len(prefix):]}_{label}"), type_name, f"{tag}.{label} ({type(model).__name__})")
+        port.facts = {name: [float(v) for row in getattr(model, name) for v in (row if hasattr(row, "__len__") else [row])]
+                      for name in facts}
+        found.append((port, container, address))
+    return found
 
 
 def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sysModel, macros) -> FswCapture:
@@ -465,7 +512,8 @@ def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sy
         def Reset(self, CurrentSimNanos):  # noqa: N802,N803 -- Basilisk's names; runs after every other Reset
             if recorded["times"]:
                 return
-            for port, (container, address, size) in input_container.items():
+            for port in (p.name for p in graph.inputs):
+                container, address, size = input_container[port]
                 written = bool(container.headerPointer.isWritten)
                 recorded["reset_inputs"][port] = _bytes_at(address, size).hex() if written else None
             for key, (address, size) in output_sizes.items():
@@ -501,7 +549,7 @@ def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sy
         config_digest=fsw_config_digest(scenario, spacecraft_name),
         times_ns=recorded["times"], input_trace=recorded["inputs"], output_trace=recorded["outputs"],
         step0_reads=recorded["step0"], reset_inputs=recorded["reset_inputs"],
-        reset_outputs=recorded["reset_outputs"],
+        reset_outputs=recorded["reset_outputs"], sensors=graph.sensors,
         exported_with={"spacemissionstudio": _tool_version, "python": sys.version.split()[0],
                        "platform": f"{platform.system()} {platform.machine()}"},
     )

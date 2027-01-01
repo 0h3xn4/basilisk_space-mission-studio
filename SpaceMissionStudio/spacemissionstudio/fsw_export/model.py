@@ -167,6 +167,7 @@ class Port:
     message_type: str
     producer: str  # "sat-1_simpleNav.attOutMsg (simpleNav)" for inputs; "<module>.<field>" for outputs
     consumers: list[str] = field(default_factory=list)
+    facts: dict[str, list[float]] = field(default_factory=dict)  # a sensor port's fixed values, such as its normal
 
 
 @dataclass
@@ -206,6 +207,8 @@ class FswCapture:
     reset_inputs: dict[str, str | None] = field(default_factory=dict)
     reset_outputs: dict[str, str | None] = field(default_factory=dict)
     exported_with: dict[str, str] = field(default_factory=dict)  # tool and Python versions
+    # The sensors of the spacecraft that no module reads: a program of the user's can read them (decision CFT-1).
+    sensors: list[Port] = field(default_factory=list)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=1, sort_keys=True)
@@ -217,8 +220,8 @@ class FswCapture:
                                              "inputs": [InputLink(**i) for i in m["inputs"]]})
                            for m in data["modules"]]
         data["message_types"] = {k: MessageType(**v) for k, v in data["message_types"].items()}
-        for key in ("inputs", "outputs", "telemetry"):
-            data[key] = [Port(**p) for p in data[key]]
+        for key in ("inputs", "outputs", "telemetry", "sensors"):
+            data[key] = [Port(**p) for p in data.get(key, [])]
         data["constants"] = [Constant(**c) for c in data["constants"]]
         return cls(**data)
 

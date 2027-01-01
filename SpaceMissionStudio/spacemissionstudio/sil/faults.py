@@ -142,6 +142,7 @@ class FaultSchedule:
 
     def __init__(self, faults: Sequence, inputs: Sequence, outputs: Sequence, layouts: dict):
         self.active: list[_Active] = []
+        self._input_names = [port.name for port in inputs]
         for fault in faults:
             if fault.kind == "dropped_step":
                 target = None
@@ -154,6 +155,22 @@ class FaultSchedule:
 
     def __bool__(self) -> bool:
         return bool(self.active)
+
+    def keep_inputs(self, inputs: Sequence) -> list[str]:
+        """The program reads ``inputs`` only. The signals of the faults on
+        the others, which are left out."""
+        places = {port.name: k for k, port in enumerate(inputs)}
+        kept, without = [], []
+        for active in self.active:
+            if active.target is not None and active.fault.kind != "stuck_command":
+                name = self._input_names[active.target.port]
+                if name not in places:
+                    without.append(active.fault.signal)
+                    continue
+                active.target.port = places[name]
+            kept.append(active)
+        self.active, self._input_names = kept, list(places)
+        return without
 
     def _of(self, kinds: tuple[str, ...]) -> list[_Active]:
         return [a for a in self.active if a.fault.kind in kinds]

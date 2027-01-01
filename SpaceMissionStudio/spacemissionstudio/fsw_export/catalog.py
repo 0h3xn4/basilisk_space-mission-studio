@@ -108,13 +108,19 @@ MODULES: dict[str, CModule] = {m.python_name: m for m in _MODULES}
 # Files the generator needs besides the modules' include closures: the
 # templates Basilisk's CMake fills in for the C message interface
 # (architecture/messaging/cMsgCInterface/CMakeLists.txt), the message
-# header they include, and Basilisk's licence.
+# header they include, and Basilisk's licence. And the sensors' messages.
 EXTRA_FILES = (
     "architecture/messaging/cMsgCInterface/msg_C.h.in",
     "architecture/messaging/cMsgCInterface/msg_C.cpp.in",
     "architecture/messaging/msgHeader.h",
     "architecture/utilities/bskLogging.h",
     "architecture/utilities/bsk_Print.h",
+    # The messages of the sensors that only a program of the user's reads (capture.SENSOR_OUTPUTS).
+    "architecture/msgPayloadDefC/CSSRawDataMsgPayload.h",
+    "architecture/msgPayloadDefC/IMUSensorMsgPayload.h",
+    "architecture/msgPayloadDefC/NavTransMsgPayload.h",
+    "architecture/msgPayloadDefC/STSensorMsgPayload.h",
+    "architecture/msgPayloadDefC/TAMSensorMsgPayload.h",
 )
 LICENSE_FILE = "LICENSE"  # at the top of the Basilisk tree
 

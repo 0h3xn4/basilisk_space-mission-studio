@@ -68,6 +68,14 @@ class Expected:
     outputs: list[PortSpec]
     telemetry: list[PortSpec]
     rate_ns: int
+    # Further inputs that a program can read: the spacecraft's sensors (decision CFT-1). The ones of the HELLO join
+    # ``inputs``, after the others.
+    offered: list[PortSpec] = field(default_factory=list)
+
+    def take_offered(self, asked: Sequence[PortSpec]) -> None:
+        """The program reads ``asked`` after :attr:`inputs`: the ones that the simulation offers join them."""
+        offered = {port.name: port for port in self.offered}
+        self.inputs += [offered.pop(port.name) for port in asked[len(self.inputs):] if port.name in offered]
 
 
 class SimulationSide:
@@ -194,6 +202,7 @@ class SimulationSide:
             raise self._protocol_error("HELLO carries the wrong session token: this is not the program the "
                                        "simulation started")
         problems = []
+        self.expected.take_offered(hello.inputs)
         if hello.rate_ns != self.expected.rate_ns:
             problems.append(f"the flight software runs every {hello.rate_ns * 1e-9:.9g} s, the simulation's flight "
                             f"software every {self.expected.rate_ns * 1e-9:.9g} s")
@@ -201,6 +210,10 @@ class SimulationSide:
         if hello.version < needed:
             problems.append(f"the simulation's ports need SIL contract version {needed}, the flight software speaks "
                             f"version {hello.version}")
+        known = {port.name for port in self.expected.inputs}
+        for port in hello.inputs[len(self.expected.inputs):]:
+            if port.name not in known:
+                problems.append(f"it reads {port.name}, which this spacecraft does not have")
         problems += port_mismatches(self.expected.inputs, hello.inputs, "input")
         problems += port_mismatches(self.expected.outputs, hello.outputs, "output")
         problems += port_mismatches(self.expected.telemetry, hello.telemetry, "telemetry")
