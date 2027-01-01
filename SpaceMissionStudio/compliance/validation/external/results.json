@@ -416,7 +416,7 @@
    "ThermalNodeConfig": ["capacitance_j_k", "initial_c", "mass_kg", "mesh", "name", "parts", "specific_heat_j_kg_k", "specific_heat_table"],
    "ThermalProfileConfig": ["kind", "repeat_s", "table"],
    "ThermalRadiativeLinkConfig": ["a", "b", "effective_area_m2", "name"],
-   "ThermalSolverConfig": [],
+   "ThermalSolverConfig": ["initial_c", "start", "time_step_s"],
    "TorqueFilterConfig": ["damping", "depth", "frequency_hz", "kind", "pole_hz"],
    "_Holder": ["value"]
   },

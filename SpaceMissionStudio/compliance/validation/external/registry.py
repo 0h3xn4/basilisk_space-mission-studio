@@ -298,7 +298,7 @@ REST: dict[str, dict[str, dict[str, str]]] = {
     "ThermalRadiationConfig": {OWN: {"which shading and exchange a solve has; the view factors are compared in THM-03 and "
                                      "THM-04": "*"}},
     "ThermalSensorConfig": {RECORD: {"a name for a node that is read": "*"}},
-    "ThermalSolverConfig": {OWN: {"how a solve starts": "*"}},
+    "ThermalSolverConfig": {OWN: {"how the start that repeats each orbit is found": "tolerance_k max_orbits"}},
     "TorqueFilterConfig": {OWN: {"which axes a filter acts on": "axes"}},
     "ValueMark": {RECORD: {LABEL: "*"}},
     "ValveParameters": {OWN: {DEVICE: "*"}},

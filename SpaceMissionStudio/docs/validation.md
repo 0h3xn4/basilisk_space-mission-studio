@@ -9,7 +9,7 @@ SpaceMissionStudio was compared with established programs that other people wrot
 - 110 comparisons with 24 outside programs and sources, for example GMAT of NASA, Orekit, Tudat, CalculiX and ngspice. They measure 351 differences. All are within their limits.
 - 14 groups of tests compare with published values, such as the data sheets of real cameras and radars.
 - The comparisons found 11 faults and limits of the app. 7 are fixed. [The list](#faults-that-were-found) has all of them.
-- A scenario has 1,370 settings. 373 of them change no result. Of the other 997, 515 took part in a comparison, and 482 have only the project's own tests.
+- A scenario has 1,370 settings. 373 of them change no result. Of the other 997, 518 took part in a comparison, and 479 have only the project's own tests.
 
 **What this does not mean:** a comparison shows that two programs agree in the cases that were run. It is no proof for every case, and no certificate. The makers of the other programs did not check or approve SpaceMissionStudio. The [disclaimer](disclaimer.md) applies. Check your own results before you use them for a real mission.
 
@@ -256,12 +256,12 @@ These tests compare with numbers that others published. The documents of the pay
 
 | Answer | Settings |
 |---|---|
-| Used in a comparison with an outside program, with a value of its own | 297 |
+| Used in a comparison with an outside program, with a value of its own | 300 |
 | Used in a comparison with published values, with a value of its own | 144 |
 | Took part in such a comparison with its first value | 74 |
 | Changes no result: a name, a note, a colour, a section | 321 |
 | Says how a run is carried out, not what it computes | 52 |
-| Only the project's own tests check it. No outside comparison | 482 |
+| Only the project's own tests check it. No outside comparison | 479 |
 
 ## Faults that were found
 

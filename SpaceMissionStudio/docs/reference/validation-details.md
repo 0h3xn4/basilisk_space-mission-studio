@@ -735,7 +735,8 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `ThermalRadiativeLinkConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalSensorConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalSensorConfig` | record | `node` | a name for a node that is read |
-| `ThermalSolverConfig` | own | `time_step_s`, `start`, `tolerance_k`, `max_orbits`, `initial_c` | how a solve starts |
+| `ThermalSolverConfig` | program | `time_step_s`, `start`, `initial_c` | - |
+| `ThermalSolverConfig` | own | `tolerance_k`, `max_orbits` | how the start that repeats each orbit is found |
 | `TorqueFilterConfig` | program | `kind`, `frequency_hz`, `damping`, `depth`, `pole_hz` | - |
 | `TorqueFilterConfig` | own | `axes` | which axes a filter acts on |
 | `TrafficRegionConfig` | published | `latitude_deg`, `longitude_deg`, `radius_km`, `transmitters` | - |
