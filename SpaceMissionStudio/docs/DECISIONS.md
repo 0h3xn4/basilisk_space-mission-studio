@@ -23411,3 +23411,219 @@ with its own Python interface.
   has dropped. Before, a picture could show an old text under the new one.
 - New pictures: `trace_panel.png`, `pipeline.png`, `ground_link.png` and
   `payloads.png`.
+
+## The workarounds that Basilisk 2.13.0 no longer needs are gone (2027-01-01)
+
+Burki asked for it on 2026-12-31. It is step 4 of SMP 8.1, which decision
+B213-6 left for a change of its own. Source of the three corrections:
+Basilisk 2.13.0 (AVS Laboratory, University of Colorado Boulder, and the
+Basilisk contributors; ISC licence).
+
+- **B213-12. Basilisk turns the planet inside a step (F-01).** Basilisk
+  2.12 moved the orientation of the planet in a straight line over a step,
+  which stretches it. So the app gave the gravity model a copy of the
+  orientation for the middle of the step. Basilisk 2.13.0 turns the
+  orientation by the planet's rate, at each stage of the integrator. The
+  gravity model now reads SPICE's own message. The app keeps one small
+  module for the gravity fields of the Moon and Mercury. It turns the
+  orientation and its rate into the axes that those fields are made for.
+- **B213-13. The atmosphere models get the two radii of WGS-84 (F-07).**
+  Basilisk's atmosphere models can now calculate the geodetic altitude and
+  latitude. `geodesy.use_wgs84` sets the equatorial and the polar radius on
+  each of them, in runs and in the lifetime estimate. The stand-in position
+  that the app calculated before is gone. The app's own Jacchia-Roberts
+  model calculates its geodetic altitude itself.
+- **B213-14. The guard against Basilisk's request to github.com is gone
+  (F-16).** Basilisk 2.13.0 makes no request when it is imported. The
+  offline tests stay, and they now also fail on a mere attempt. So a later
+  version of Basilisk that asks again is found.
+
+## The centre of mass in orbit-only runs, and refused ports (2027-01-01)
+
+- **E2E-D9. In an orbit-only run, the body's origin is the centre of
+  mass.** The model editor and the manual said so already, but the run used
+  the offset. Basilisk puts the force of the drag and the sunlight of a
+  sphere, and each ideal burn, at the body's origin. Nothing in such a run
+  holds the attitude, so the offset turned the spacecraft faster and
+  faster. In template 50 with station keeping and 0.24 m, the run stopped
+  after 12 days.
+
+  A torque against each force was the other way. It needs
+  the attitude at each step of the integrator, and it gives the same orbit.
+  A full-attitude run is as before. No template has such an offset in an
+  orbit-only run, so no result of a template changes.
+- **E2E-D10. "Refused" is a third state of a port.** Windows refuses a port
+  that it keeps for itself with error 10013. The same error comes for a
+  port of another user's program. So the message names both, and says for
+  cFS which command lists the ports that Windows keeps. On Windows this was
+  not run with such a port: the tests give the error themselves.
+
+## The end-to-end test of the whole app before release 2.40.0 (2027-01-01)
+
+Burki asked for it on 2027-01-01: test everything from end to end and fix
+the faults and the weaknesses. No result of a simulation changes.
+
+- **E2E-D1. Warn, and let the run decide.** Four set-ups get a
+  warning each:
+  - Sun pointing without the Sun (`attitude.sun_missing`);
+  - a coarse sun sensor without the Sun (`sensors.sun_missing`);
+  - actuators without an attitude mode (`attitude.no_mode`);
+  - gains that are too strong (`attitude.gains_too_strong`).
+
+  None stops a run, as for every other
+  pre-run check. The gains check uses the calculated closed loop of the
+  controller design, one axis at a time. No template gets this warning.
+- **E2E-D2. The quick Sun-synchronous helper stays simple.** It leaves out
+  the motion of the Earth's axis since 2000. In 2030 that moves the local
+  time by up to half an hour a year. Its tooltip says so and names Orbit
+  design, which includes it. A change would alter the orbits of scenarios
+  that are made with the button.
+- **E2E-D3. The content tells the format of a space-weather file.** The app
+  keeps an imported file under one name, so the name cannot tell it.
+- **E2E-D4. Missing reference data is no error of the run.** The window
+  shows the download and logs one line, without a traceback. In offline
+  mode the message stays in the Log.
+- **E2E-D5. One recovery file for each running copy of the app.** It changes
+  HOME-5. With one file, a second copy offered the first one's live edits
+  as recovered work, and then deleted them. The files are `recovery.json`,
+  `recovery-2.json` and so on, each with a lock (Qt's `QLockFile`) that
+  shows whether its copy still runs. A file that a crash left behind waits
+  for Restore or Discard, also over a restart.
+- **E2E-D6. One place decides where a file dialog starts**
+  (`gui/file_places.py`). About 60 dialogs name no folder. The module wraps
+  Qt's four dialog functions at the start of the app, so a new dialog needs
+  nothing for it.
+- **E2E-D7. A rename on a page uses the JSON page's rename.** The page had
+  its own list of what follows a new name, and the list missed the sections
+  that came later. `schema/references.py` now finds the references for both.
+  It also covers a batch's requirements and outcomes, a sweep's variables
+  and a solve's variables and goals. The rename is one undo step.
+- **E2E-D8. Compiled code always reads numbers with a decimal point.** On
+  Linux, Qt gives the process the language of the desktop. Basilisk and
+  SPICE then read "0.5" as 0 where that language writes a comma.
+  `number_locale.py` sets only the category of the numbers back, after the
+  start of the app and before each simulation is built. Texts, dates and
+  the sorting of names keep the desktop's language. The app shows numbers
+  with a decimal point everywhere, as before.
+
+## A faster app (2027-01-01)
+
+Burki asked for it on 2027-01-01, before the videos. Measured first on the
+version of that day, on a Linux computer with 4 processors and a software
+drawn screen. Basilisk stays as it is, and the results stay the same.
+
+- **FAST-1. A run reads its results only when they are of use.**
+  `SimulationService.run_live` flies a run in 60 parts, so that Cancel acts
+  soon. It read all results after each part and once more at the end: 61
+  times. `SimulationService.partials` now says what the caller needs: the
+  results with every part (as before, and the default), never, or a function
+  that chooses. A cancelled run still gives what it has computed.
+
+  The window never asks for them with the Live plot off. With it on, its
+  `PacedPartials` reads them again only when the last reading was at most a
+  fifth of the time since. The clock is in the window, because it sets how
+  often a plot is drawn. The engine has none (decision NP-1).
+- **FAST-2. The orbital elements of a run's samples are calculated in
+  C++** (`cpp/core/orbit_elements.cpp`): Basilisk's `rv2elem` and
+  `clMeanOscMap`, term by term. The first source is the Python module
+  `orbitalMotion` of Basilisk (AVS Laboratory, University of Colorado
+  Boulder, ISC licence). The file keeps its notice. The second source is
+  H. Schaub and J. L. Junkins, *Analytical Mechanics of Space Systems*,
+  appendix F.
+
+  Checked with 240,000 states: every number is the same to the
+  last bit. numpy multiplies three numbers in one of two ways, by the
+  processor, and the last digit depends on it. `native.orbit_elements` asks
+  numpy which way it takes and does the same. Python still calculates the
+  samples with a special case, and all of them in an install from source.
+- **FAST-3. The start does not load Basilisk.** A module of the 3D View
+  imported it at its top since the steps moved to C++ (STEP-1). That was a
+  quarter of the time to Home. Now a run loads it, or the warm-up after the
+  window is shown (RESP-7). A test checks that the window's modules do not
+  load it.
+- **FAST-4. Less repeated work on the scenario.** `schema/plain_dict.py`
+  makes the plain copy of a scenario that each save, hash and undo step
+  needs, as `dataclasses.asdict` does and in about half the time. The type
+  check of a file looks up the types of each class once. The comparison of
+  two scenarios skips the parts that are equal as a whole.
+- **FAST-5. The rows of a CSV file are written in C++**
+  (`cpp/core/csv_rows.cpp`), byte for byte as Python writes them.
+- **FAST-6. The window does the same update once.** Opening a scenario
+  updated every view five times, once for each field that was filled in.
+  Now it does so once, when all fields are in. The end of a run updated them
+  twice, and filled most views in one step. Now it is once, and in more
+  steps, so that the window answers between them.
+
+  The 3D View and the run's place in the history come in the same step.
+- **FAST-7. Two results are found with less work.** The docking results
+  calculated the attitude of the joined pair again for each sample, and it is
+  the same for all. The check for an impact on a small body tested each
+  sample against each facet of its shape. Now it does so only for the samples
+  inside the box around the shape.
+- **FAST-8. A closed dialog gives its memory back.** The template wizard
+  kept about 9 MB each time it was used, and the satellite gallery 5 MB,
+  until the app ended. So did the formation, constellation and firmware
+  dialogs, with less. Now each is deleted after its last use.
+
+## The visual review of January 2027 (LK-1 to LK-22, 2027-01-01)
+
+Burki asked on 2027-01-01 for a full test of the app, with a better visual
+appearance. About 900 pictures of every area, page, tab, dialog, menu and
+empty state were taken and looked at, in Light and in Dark, at 1440 x 900, at
+1280 x 720 and at two pixels per point. This list is what was changed. No
+function, file format or result is changed. All of it holds in both looks of
+the app: Qt with the style sheet, and the C++ style and pages.
+
+- **LK-1. A group's title belongs to its fields.** It has 12 px over it and
+  only the layout's margin under it, 33 px in all
+  (`theme.GROUP_TITLE_HEIGHT`). Before, the check box of the first group on a
+  page lost its upper edge. A group that is off is as high as its title.
+- **LK-2. A label is level with its field.** A form's label stands at the
+  middle of a field of one line, and at the first line of a higher one. In a
+  row that wraps (`FlowLayout`), all items stand at the middle of the line.
+- **LK-3. A list or a table in a stack of pages has the surface's colour,**
+  and the text of a cell starts where its header's does.
+- **LK-4. The icon of a button is 8 px from its text,** and a button that
+  opens a menu has the chevron of a drop-down list.
+- **LK-5. The Customize window.** It leaves out the lists of a detailed 3D
+  model (parts, groups, joints, faces, equipment) and the facets that the
+  model writes, because the 3D model editor has them. This extends decision
+  SM-8, which did so for the parts. The other generated fields have pages for
+  each section, and their units come from the whole end of the field's name.
+  Before, `rate_deg_s` was shown in seconds.
+- **LK-6. Badges have round ends.** Their radius was larger than half their
+  height, and Qt then draws none.
+- **LK-7. A page's scroll bar is at the window's edge,** not beside the text.
+- **LK-8. The event kinds of the Timeline wrap.**
+- **LK-9. An icon has the colour of the text beside it.**
+- **LK-10. A template's card shows its satellite.** The pictures are the
+  app's own, those of the satellite gallery. A test compares the 3D model of
+  each template with the one in the picture. A picture is read when its card
+  is first painted, so Home starts as fast as before. A dark theme has the
+  new token `bg.picture` under it, as solar arrays are nearly black.
+- **LK-11. Small screens.** At 1280 x 720 the icons of the side bar stand
+  closer, so none needs a scroll bar. The play slider of the 3D View is at
+  least 96 px long.
+- **LK-12. Labels of the Sky View** take the first free place around their
+  point, on a dark plate.
+- **LK-13. `flow_layout.CappedColumn`** holds a form that is narrower than
+  its page. In a plain column, Qt asks for the height at the page's width,
+  where a text has fewer lines, and then cuts the last ones.
+- **LK-14. A list without entries says "None".**
+- **LK-15. The sections of the Run page** are 12 px further apart.
+- **LK-16. A cell of the budgets shows nine digits.** Its editor, its
+  tooltip, a copy and the files have all of them.
+- **LK-17. The status bar's message** ends in "…" before the other entries.
+- **LK-18. The 3D model editor.** The filter has a line of its own, and Add
+  and Mirror copy have the frame of the buttons beside them.
+- **LK-19. Icons in a field** stand at its middle.
+- **LK-20. The sort arrow of a number's column** stands at the left edge, as
+  the heading is right-aligned with its numbers.
+- **LK-21. The commands of a debug run** have the frame of an area's commands
+  (UI-11).
+- **LK-22. A Monte Carlo tile** gives a spread below 10 m in metres. Files and
+  reports keep kilometres.
+
+**Not changed:** the bands of passes and of eclipses behind a plot have the
+same grey, on purpose (SRelD K-46). The pictures come from Linux without a
+screen. A Windows desktop was not available for this review.

@@ -4,7 +4,7 @@
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
-release 2.39.0, which was prepared on 2026-12-31.
+release 2.40.0, which was prepared on 2027-01-01.
 
 ## Later
 

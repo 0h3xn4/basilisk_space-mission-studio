@@ -24,7 +24,7 @@ kernel management, space weather, results). See ``SpaceMissionStudio/README.md``
 for the phased roadmap and what is/isn't implemented yet.
 """
 
-__version__ = "2.39.0"
+__version__ = "2.40.0"
 
 # A process started by the command line or the GUI is guarded as they are
 # (network.GUARD_VARIABLE): its Python code reaches no other computer

@@ -160,7 +160,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.on_run()
     wait(lambda: window.event_timeline_widget.table.row_count() > 0, 300.0, "the run of template 22")  # [s]
     window.show_view(window.event_timeline_widget)
-    spin(2.0)  # [s]
+    spin(2.0 * TOAST_S)  # [s] the notice about Trace, after the first run, is gone
     save("events_tab.png")
     capture_plots(window, out, spin)
     capture_trace(window, out, spin)
@@ -219,6 +219,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(1.5)  # [s]
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
+    open_template("07_attitude_pointing_with_adcs_hardware.json")  # the picture before changed its control law
     capture_ground_link(window, out, spin)
     capture_pipeline(window, out, spin, wait)
     capture_firmware(window, out, spin, wait)
@@ -374,7 +375,9 @@ def capture_pipeline(window, out: Path, spin, wait) -> None:
     the attitude controller selected."""
     view = window.pipeline_view
     window.show_view(view)
-    wait(lambda: bool(view.record) and view.worker is None, 120.0, "the pipeline of template 07")  # [s]
+    # The record of the last run stays until that of the open template is built.
+    wait(lambda: view.worker is None and any("mrpFeedback" in module["key"] for module in view.record.get("modules", ())),
+         120.0, "the pipeline of template 07")  # [s]
     view.show_graph()
     spin(1.0)  # [s]
     view.graph.select(next(key for key, item in view.graph.modules.items() if "mrpFeedback" in key))
