@@ -18,7 +18,7 @@
 """References for the thermal analysis: ngspice (BSD) for a network, by the
 likeness of heat and charge; CalculiX (GPL, only its results are kept) for
 the conduction in a sheet and for two plates that heat each other; and
-pyViewFactor (LGPL) for the view factors.
+pyViewFactor (MIT) for the view factors.
 
     python thermal_refs.py --bin <folder of ngspice and ccx> [--only network plates exchange shell sphere]"""
 

@@ -31,6 +31,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 import validation_cases as cases
+from external_check import agrees
 
 pytestmark = pytest.mark.requirement("CCSDS-502.0-B-3 5.1.1", "CCSDS-502.0-B-3 7.5.3", "E-ST-40C 5.6.3.1")
 
@@ -73,4 +74,5 @@ def test_gmat_reading_the_tool_oem_returns_the_tool_trajectory(record_property):
                                   axis=1) * 1e3
     record_property("max_difference_m", float(difference_m.max()))
     print(f"GMAT reading the tool's OEM: largest difference {difference_m.max():.4f} m")
-    assert difference_m.max() < cases.OEM_TOLERANCE_M
+    agrees("V-06 orbit files", "position that GMAT reads from the app's file", difference_m.max(), cases.OEM_TOLERANCE_M, "m",
+           "GMAT R2026a")

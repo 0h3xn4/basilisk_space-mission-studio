@@ -42,7 +42,7 @@ def test_the_filters_are_python_controls():
     for name, values in reference("control_loops")["results"]["filters"].items():
         ours = filter_coefficients(TorqueFilterConfig(**FILTERS[name]), 0.1)
         half = len(values) // 2 + 1  # a first-order filter has no third coefficient
-        agrees("CTL-01 filters", name, worst([*ours[:half], *ours[3:3 + half - 1]], values), 1e-9, "-")
+        agrees("CTL-01 filters", f"numbers of the filter {name}", worst([*ours[:half], *ours[3:3 + half - 1]], values), 1e-9, "-")
 
 
 @pytest.mark.parametrize("name", LOOPS)

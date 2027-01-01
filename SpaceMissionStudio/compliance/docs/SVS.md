@@ -127,6 +127,7 @@ files and their functions:
 | VD-05 passes | `tests/validation/test_v05_passes.py` | V-05 |
 | VD-06 CCSDS OEM | `tests/validation/test_v06_ccsds_oem.py` | V-06a to V-06c |
 | VD-07 reused models | Basilisk's and sgp4's own test suites (run by hand) | V-07, V-08 |
+| VD-E outside programs | `tests/validation/test_external_*.py`, with the stored results of `compliance/validation/external/` | The cases of [docs/validation.md](../../docs/validation.md), such as ORB-01 |
 | VD-L lifetime | `tests/test_lifetime.py::test_reentry_date_matches_a_basilisk_decay_run` | V-L |
 
 There is no V-03 (SValP section 5).
@@ -185,6 +186,7 @@ The test cases are those of the table in 7.2. Their code is listed in RD1.
 | V-06c | GMAT interpolating the tool's OEM reproduces the tool's trajectory |
 | V-07 | Basilisk's NRLMSISE-00 and WMM2025 unit tests against the pinned release |
 | V-08 | sgp4's test suite, including Vallado's verification set |
+| TIM, ORB, SKP, LNK, COV, PWR, ATT, DOC, CON, SHP, SEN, CTL, PNT, STA, ENV, REE, THM, OPS, FIL, SOL | The cases against outside programs. [docs/validation.md](../../docs/validation.md) has the purpose, the difference and the limit of each |
 | V-L | Lifetime estimate against a full Basilisk decay run from 300 km |
 
 #### 7.2.2 Inputs specification (L.2.1<7.2.2>)

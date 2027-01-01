@@ -17,7 +17,7 @@ case; and how it was checked.
 
 Newest first.
 
-## 2027-01-02: six faults that the comparison with other programs found (EV-2, EV-3, EV-4, EV-7, EV-8, EV-10)
+## 2027-01-01: six faults that the comparison with other programs found (EV-2, EV-3, EV-4, EV-7, EV-8, EV-10)
 
 **Of the 57 templates, one run changes (30), two lists of windows (35, 36) and
 five re-entry estimates (32, 33, 34, 38, 48).** The comparison is on

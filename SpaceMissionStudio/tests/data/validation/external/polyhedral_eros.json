@@ -1,6 +1,6 @@
 {
  "reference": "polyhedral_eros",
- "program": "polyhedral-gravity, in SpacePy 0.8.0 with spiceypy, in SpacePy 0.8.0",
+ "program": "polyhedral-gravity 3.4.1 with SpiceyPy 8.5.0",
  "made_with": "compliance/validation/external/library_refs.py",
  "made_on": "2027-01-01",
  "note": "positions in J2000 [m], a step apart",

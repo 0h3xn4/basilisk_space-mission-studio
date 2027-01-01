@@ -37,7 +37,17 @@ TOOL = Path(__file__).resolve().parents[2]
 
 def reference(name: str) -> dict:
     """The stored reference ``name``: its ``inputs`` and ``results``."""
-    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+    read = json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+    _note({"program": read["program"]})
+    return read
+
+
+def _note(line: dict) -> None:
+    """Add a line to the results that the page is made from, if they are asked for."""
+    path = os.environ.get("SMS_VALIDATION_RESULTS")
+    if path:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(json.dumps({**line, "test": os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" ", 1)[0]}) + "\n")
 
 
 def worst(ours, theirs, relative: bool = False) -> float:
@@ -51,15 +61,13 @@ def worst(ours, theirs, relative: bool = False) -> float:
     return float(difference.max() / np.abs(b).max() if relative else difference.max())
 
 
-def agrees(case: str, quantity: str, difference: float, tolerance: float, unit: str) -> None:
-    """Check one measured difference of a case against its tolerance, and keep it for the page."""
+def agrees(case: str, quantity: str, difference: float, tolerance: float, unit: str, program: str = "") -> None:
+    """Check one measured difference of a case against its tolerance, and keep it for the page, with the ``program`` it is
+    compared with where no :func:`reference` names it."""
     difference = float(difference)
-    path = os.environ.get("SMS_VALIDATION_RESULTS")
-    if path:
-        with open(path, "a", encoding="utf-8") as out:
-            out.write(json.dumps({"case": case, "quantity": quantity, "difference": difference,
-                                  "tolerance": tolerance, "unit": unit,
-                                  "test": os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" ", 1)[0]}) + "\n")
+    _note({"case": case, "quantity": quantity, "difference": difference, "tolerance": tolerance, "unit": unit})
+    if program:
+        _note({"program": program})
     print(f"{case} {quantity}: {difference:.4g} {unit} (tolerance {tolerance:g} {unit})")
     assert difference <= tolerance, f"{case}: {quantity} is {difference:.4g} {unit} off, more than {tolerance:g} {unit}"
 

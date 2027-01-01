@@ -57,7 +57,7 @@ def test_the_lifetime_agrees_with_an_orbit_that_is_integrated_in_full(name):
     orbit = lifetime.mean_orbit_from_state(np.array(case["r_km"]) * 1e3, np.array(case["v_km_s"]) * 1e3)
     found = lifetime.propagate_decay(orbit, start, case["area_m2_kg"], density, max_years=1.0)
     days = found.lifetime_s / 86400.0
-    agrees("ORB-31 lifetime", f"days to re-entry, {name}, of {reference('orekit_decay')['results'][name]:.1f} days",
+    agrees("ORB-31 lifetime", f"days to re-entry (relative), {name}, of {reference('orekit_decay')['results'][name]:.1f} days",
            abs(days / reference("orekit_decay")["results"][name] - 1.0), 0.01, "-")
 
 
@@ -80,7 +80,7 @@ def test_the_orbit_knowledge_agrees_with_orekits_derivatives():
             interval_s=case["step_s"], until_s=case["tracked_s"]), model)
         rows = [found.position_m[np.argmin(np.abs(found.time_s - when))] for when in (case["tracked_s"], case["seconds"])]
         theirs = np.array(reference("orekit_knowledge")["results"][name])
-        agrees("ORB-32 orbit knowledge", f"standard deviation of the position, {name}",
+        agrees("ORB-32 orbit knowledge", f"standard deviation of the position (relative), {name}",
                np.abs(np.array(rows) / theirs - 1.0).max(), 0.02, "-")
 
 
@@ -98,7 +98,7 @@ def test_a_tle_is_found_again_from_its_path():
     title = "ORB-33 two-line elements fitted to a path"
     assert with_drag
     agrees(title, "mean motion", abs(found.no_kozai / given.no_kozai - 1.0), 1e-7, "-")
-    agrees(title, "drag term B*", abs(found.bstar / given.bstar - 1.0), 0.02, "-")
+    agrees(title, "drag term B* (relative)", abs(found.bstar / given.bstar - 1.0), 0.02, "-")
     agrees(title, "eccentricity", abs(found.ecco - given.ecco), 1e-6, "-")
     agrees(title, "inclination and node", math.degrees(max(abs(found.inclo - given.inclo), abs(found.nodeo - given.nodeo))),
            1e-4, "deg")

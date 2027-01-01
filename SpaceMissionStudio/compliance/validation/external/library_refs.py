@@ -145,16 +145,19 @@ def dose() -> None:
 
 def density() -> None:
     """ENV-01: NRLMSISE-00 by the Naval Research Laboratory's own program, with the solar flux and the magnetic
-    index given (the app reads them from CelesTrak's file)."""
+    indices that Orekit reads from CelesTrak's file (orekit_density.json)."""
+    import json
+
     import pymsis
 
+    read = json.loads((reference_file.DATA / "orekit_density.json").read_text(encoding="utf-8"))["results"]["points"]
     rows = []
-    for when, lat, lon, height in cases.DENSITY_POINTS:
-        found = pymsis.calculate(np.datetime64(when), lon, lat, height, f107s=[150.0], f107as=[150.0], aps=[[4.0] * 7],
-                                 version=0)
+    for (when, lat, lon, height), (_x, _y, _z, _density, flux, mean_flux, *indices) in zip(cases.DENSITY_POINTS, read, strict=True):
+        found = pymsis.calculate(np.datetime64(when), lon, lat, height, f107s=[flux], f107as=[mean_flux], aps=[indices],
+                                 version=0, geomagnetic_activity=1)  # the index of the day, as the app and Orekit take it
         rows.append(float(np.ravel(found)[0]))
     reference_file.write("nrlmsise00", f"NRLMSISE-00 of the NRL, in pymsis {version('pymsis')}", MADE_WITH,
-                         {"points": cases.DENSITY_POINTS, "f107": 150.0, "ap": 4.0}, {"density_kg_m3": rows},
+                         {"points": cases.DENSITY_POINTS}, {"density_kg_m3": rows},
                          "total density [kg/m^3]")
 
 
@@ -191,7 +194,8 @@ def asteroid() -> None:
     first = np.concatenate([np.array(case["r_km"]), np.array(case["v_km_s"])]) * 1e3
     path = solve_ivp(rate, (0.0, case["seconds"]), first, method="DOP853", rtol=1e-10, atol=1e-6,
                      t_eval=np.arange(0.0, case["seconds"] + 1.0, case["step_s"]))
-    reference_file.write("polyhedral_eros", program("polyhedral-gravity") + " with " + program("spiceypy"), MADE_WITH, case,
+    program_names = f"polyhedral-gravity {version('polyhedral-gravity')} with SpiceyPy {version('spiceypy')}"
+    reference_file.write("polyhedral_eros", program_names, MADE_WITH, case,
                          path.y[:3].T, "positions in J2000 [m], a step apart")
 
 

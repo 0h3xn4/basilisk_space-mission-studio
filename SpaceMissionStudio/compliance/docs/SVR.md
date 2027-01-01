@@ -154,6 +154,7 @@ The validation cases of the SVS, procedures VP-1 and VP-2:
 | V-07 Basilisk NRLMSISE-00, WMM2025 tests | 294 passed | – | SRF | Met (WMM values not checked against NOAA's report, which was not supplied; decision 18) |
 | V-08 sgp4 tests | 49 passed | – | SRF | Met |
 | V-L lifetime vs a decay run | +0.9 % | 3 % | SRS-P-08 | Met |
+| VD-E outside programs | every difference inside its limit ([docs/validation.md](../../docs/validation.md)) | the limit of each case | SRS-F-02 to F-34, as the page lists them | Met. The page names what has no outside comparison |
 
 #### 4.6.3 Measurements on the reference PC
 

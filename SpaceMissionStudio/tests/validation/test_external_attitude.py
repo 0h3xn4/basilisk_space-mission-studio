@@ -29,6 +29,11 @@ from external_check import agrees, at, change, cartesian, fly, reference, scenar
 pytest.importorskip("Basilisk")
 
 
+def numbered(name: str) -> str:
+    """The case of a spacecraft with moving parts (ATT-01 to ATT-07) or with wheels or gyros (ATT-08 to ATT-11)."""
+    return f"ATT-{[*MOVING_PARTS, *CONTROLLED].index(name) + 1:02d} {name.replace('_', ' ')}"
+
+
 def rotation(quaternion) -> np.ndarray:
     """The rotation matrix of a unit quaternion (x, y, z, w)."""
     x, y, z, w = np.asarray(quaternion, dtype=float) / np.linalg.norm(quaternion)
@@ -91,10 +96,10 @@ def test_the_tumble_of_a_spacecraft_with_a_moving_part(name):
         setattr(made.spacecraft[0], where, [make(**part) for part in parts])
     made.validate()
     result = fly(made)
-    agrees(f"ATT {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), TURN_TOLERANCE[name], "deg")
+    agrees(numbered(name), "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), TURN_TOLERANCE[name], "deg")
     when, rate = series(result, "sat-1.body_rate_omega_BN_B")
     off = np.degrees(np.max(np.abs(at(when, rate, rows[:, 0]) - rows[:, 5:8])))
-    agrees(f"ATT {name}", "body rate", off, 0.2 * TURN_TOLERANCE[name], "deg/s")
+    agrees(numbered(name), "body rate", off, 0.2 * TURN_TOLERANCE[name], "deg/s")
 
 
 def controlled(case):
@@ -128,15 +133,15 @@ def test_a_turn_with_wheels_or_control_moment_gyros(name):
     steering reads the gimbals' angles of the step before."""
     rows = np.array(reference("pinocchio_control")["results"][name])
     result = fly(controlled(CONTROLLED[name]))
-    agrees(f"ATT {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]),
+    agrees(numbered(name), "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]),
            0.1 if name == "cmg" else 0.01, "deg")
     if "wheels" in CONTROLLED[name]:
         when, speeds = series(result, "sat-1.rw_speeds")
-        agrees(f"ATT {name}", "speeds of the wheels", np.max(np.abs(at(when, speeds, rows[:, 0]) - rows[:, 8:12])), 0.1, "rad/s")
+        agrees(numbered(name), "speeds of the wheels", np.max(np.abs(at(when, speeds, rows[:, 0]) - rows[:, 8:12])), 0.1, "rad/s")
         return
     when, angles = series(result, "sat-1.cmg_gimbal_angles")
     off = np.max(np.abs(at(when, angles, rows[:, 0]) - np.degrees(rows[:, 8:12])))
-    agrees(f"ATT {name}", "angles of the gimbals", off, 0.3, "deg")
+    agrees(numbered(name), "angles of the gimbals", off, 0.3, "deg")
 
 
 def attitude_scenario(case, seconds=None, **changes):
@@ -156,7 +161,7 @@ def test_the_gravity_gradient_turns_a_spacecraft_as_in_tudat(name):
     result = fly(attitude_scenario(GRADIENT, **{"sat.enable_gravity_gradient": True, "sat.sigma_bn_init": list(sigma),
                                                 "sat.omega_bn_b_init_rad_s": list(omega)}))
     rows = np.array(reference("tudat_gradient")["results"][name])
-    agrees(f"ATT-12 gradient {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), 0.05, "deg")
+    agrees(f"ATT-{12 if name == 'swing' else 13} gradient {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), 0.05, "deg")
 
 
 def test_the_spin_mode_turns_the_momentum_to_its_target():
@@ -246,6 +251,11 @@ def test_the_pointing_modes_point_where_orekit_says(name, real_earth_orientation
     agrees(f"ATT-17 pointing {name}", "direction", max(off), 0.05, "deg")
 
 
+#: The force and the torques that are compared, by the names of their series.
+PUSHES = {"srp_force": "force of the sunlight", "srp_torque": "torque of the sunlight", "aero_force": "force of the air",
+          "aero_torque": "torque of the air", "magnetic_torque": "torque on the magnetic moment"}
+
+
 def test_the_torques_of_the_air_the_sunlight_and_a_magnetic_moment(real_earth_orientation):
     """ATT-18 and ATT-19: the disturbance torques that a run records, for seven flat faces at a fixed attitude. The
     spacecraft is so heavy to turn that it keeps its attitude. Drag is compared per density (ENV-01 compares that)."""
@@ -267,7 +277,7 @@ def test_the_torques_of_the_air_the_sunlight_and_a_magnetic_moment(real_earth_or
     when, light = series(result, "sat-1.eclipse.illumination_factor")
     lit = np.interp(rows[1:, 0], when, light[:, 0]) == 1.0
     assert lit.sum() >= 6
-    for k, name in enumerate(("srp_force", "srp_torque", "aero_force", "aero_torque", "magnetic_torque")):
+    for k, name in enumerate(PUSHES):
         when, ours = series(result, f"sat-1.disturbance.{name}")
         ours, theirs = at(when, ours, rows[1:, 0]), rows[1:, 1 + 3 * k:4 + 3 * k]
         if name.startswith("aero"):  # the density of the run, from the force
@@ -275,4 +285,5 @@ def test_the_torques_of_the_air_the_sunlight_and_a_magnetic_moment(real_earth_or
         if name.startswith("srp"):
             ours, theirs = ours[lit], theirs[lit]
         off = np.linalg.norm(ours - theirs, axis=1) / np.linalg.norm(theirs, axis=1)
-        agrees("ATT-19 magnetic moment" if "magnetic" in name else "ATT-18 faces", f"{name} (relative)", np.max(off), 0.01, "-")
+        agrees("ATT-19 magnetic moment" if "magnetic" in name else "ATT-18 faces", f"{PUSHES[name]} (relative)", np.max(off),
+               0.01, "-")

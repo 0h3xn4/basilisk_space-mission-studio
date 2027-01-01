@@ -29,17 +29,18 @@ from external_check import agrees, at, cartesian, fly, reference, scenario, seri
 pytestmark = [pytest.mark.requires_basilisk, pytest.mark.requirement("E-ST-40C 5.6.3.1", "E-ST-40C 5.6.4.1")]
 
 
-def test_the_density_agrees_with_orekit(monkeypatch):
+def test_the_density_agrees_with_orekit_and_the_models_own_program():
     """ENV-01: NRLMSISE-00 with the observed Sun, from CelesTrak's file to the density."""
     from spacemissionstudio.engine.lifetime import density_for_scenario
 
-    ratios = []
+    ratios, naval = [], reference("nrlmsise00")["results"]["density_kg_m3"]
     for (when, *_place), row in zip(DENSITY_POINTS, reference("orekit_density")["results"]["points"]):
         made = scenario(epoch_utc=when)
         density, _years, _notes = density_for_scenario(made, datetime.fromisoformat(when), 0.02, points=1)
         ours = float(density(0.0, np.array([row[:3]]))[0])
-        ratios.append(ours / row[3] - 1.0)
-    agrees("ENV-01", "density of NRLMSISE-00 at 18 places (relative)", np.abs(ratios).max(), 0.02, "-")
+        ratios.append([ours / row[3] - 1.0, ours / naval[len(ratios)] - 1.0])
+    for program, largest in zip(("Orekit", "NRLMSISE-00 of the Naval Research Laboratory"), np.abs(ratios).max(axis=0)):
+        agrees("ENV-01", f"density at 18 places, against {program} (relative)", largest, 0.02, "-")
 
 
 def test_igrf_agrees_with_ppigrf():
