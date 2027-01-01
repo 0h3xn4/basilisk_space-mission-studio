@@ -514,10 +514,10 @@ def test_a_gravity_field_and_a_small_body_have_their_calls(name, calls, eros_fil
 
 @pytest.mark.parametrize("body, order, calls", [
     ("moon", 3, ['gravity_field.attach(moon_body, "moon", SCENARIO["gravity"]["central_body_degree"], '
-                 'SCENARIO["gravity"]["central_body_order"])', "turns=gravity_field.frame_turns("]),
+                 'SCENARIO["gravity"]["central_body_order"])', "gravity_field.frame_turns("]),
     ("mercury", None, ["magnetic_field_centered_dipole.g10 = -2e-07",
                        'gravity_field.attach(mercury_body, "mercury", SCENARIO["gravity"]["central_body_degree"])',
-                       "turns=gravity_field.frame_turns("]),
+                       "gravity_field.frame_turns("]),
 ])
 def test_the_calls_of_a_field_beyond_the_earth_match_the_app_build(body, order, calls):
     """Template 13 around the Moon (its gravity field in the principal axes,
@@ -564,9 +564,9 @@ def test_unit_conversions_and_columns_are_compared_as_the_app_sets_them():
 
 @pytest.mark.parametrize("name, calls", [
     ("04_walker_constellation", ["leo_01_01.addDynamicEffector(leo_01_01_drag)", "mid_step.attach(sim",
-                                 "geodetic_atmosphere.attach(sim", "for k in range(23):",
-                                 "msis_atmosphere.addSpacecraftToModel(geodetic_proxy_leo_01_01.scStateOutMsg)",
-                                 "space_weather_data.loadSpaceWeatherFile(", "planet_rotation.attach(sim"]),
+                                 "geodesy.use_wgs84(msis_atmosphere)", "for k in range(23):",
+                                 "msis_atmosphere.addSpacecraftToModel(mid_step_state_leo_01_01.scStateOutMsg)",
+                                 "space_weather_data.loadSpaceWeatherFile("]),
     ("42_tabular_atmosphere_and_lifetime", ["atmosphere_tables.load(", "tabular_atmosphere.altList = "]),
     ("07_attitude_pointing_with_adcs_hardware", ["for facet in scenario.spacecraft[0].facets:",
                                                  "sat_1_srp.setNumArticulatedFacets(0)"]),

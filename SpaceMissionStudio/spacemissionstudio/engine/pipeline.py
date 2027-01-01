@@ -170,11 +170,11 @@ def in_order(found: dict) -> list[dict]:
 #: ephemerides and the ground stations. An exact tag, or a prefix that
 #: ends with ``_`` (slice TR-R2-02, decision TR-87).
 SHARED_TAGS = ("SpiceInterfaceData", "eclipse", "magneticFieldWMM", "magneticFieldCenteredDipole", "msisAtmosphere", "spaceWeatherData",
-               "tabularAtmosphere", "jacchiaRobertsAtmosphere", "zeroWind", "midStepOrientation_", "groundStation_", "geodeticAccess_")
+               "tabularAtmosphere", "jacchiaRobertsAtmosphere", "zeroWind", "fieldAxes_", "groundStation_", "geodeticAccess_")
 
 #: Tag prefixes that come before the spacecraft's name, and the device
 #: that they name.
-PREFIXED_DEVICES = {"geodeticProxy_": "geodeticProxy", "midStepState_": "midStepState"}  # midStepState: dp87, rkf78, rkf45
+PREFIXED_DEVICES = {"midStepState_": "midStepState"}  # midStepState: dp87, rkf78, rkf45
 
 #: SpaceMissionStudio's own module classes that do the work of flight
 #: software (guidance and control); every ``Basilisk.fswAlgorithms``

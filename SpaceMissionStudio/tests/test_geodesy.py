@@ -168,19 +168,37 @@ def test_basilisk_ground_location_uses_the_wgs84_site():
     assert abs(recorder.elevation[-1] - ref_el) < math.radians(0.2)
 
 
-def test_the_atmosphere_proxy_carries_the_geodetic_altitude_and_latitude():
-    """A sphere-based model (Basilisk's atmospheres) reading the proxy
-    position finds the WGS-84 geodetic latitude and altitude, at the same
-    longitude (Phase 3 finding F-07)."""
-    radius_m = 6378136.6  # [m] Basilisk's REQ_EARTH, the MSIS sphere
-    latitude, longitude, altitude = math.radians(60.0), math.radians(-30.0), 400e3  # [rad], [rad], [m]
-    r_P = geodesy.geodetic_to_pcpf(latitude, longitude, altitude)
+@pytest.mark.requires_basilisk
+def test_basilisks_atmosphere_reads_the_geodetic_altitude():
+    """``use_wgs84``: Basilisk's atmosphere model finds the WGS-84 altitude
+    of a spacecraft above 60 deg of latitude, and by default one more than
+    15 km too low (Phase 3 finding F-07). A table whose density is the
+    altitude itself shows which one it takes."""
+    from Basilisk.architecture import messaging
+    from Basilisk.simulation import tabularAtmosphere
+
+    altitude_m = 400e3  # [m]
+    r_P = geodesy.geodetic_to_pcpf(math.radians(60.0), math.radians(-30.0), altitude_m)
     dcm_PN = np.array([[0.6, 0.8, 0.0], [-0.8, 0.6, 0.0], [0.0, 0.0, 1.0]])
-    proxy_P = dcm_PN @ geodesy.atmosphere_proxy_position(dcm_PN.T @ r_P, dcm_PN, radius_m)
-    assert np.linalg.norm(proxy_P) - radius_m == pytest.approx(altitude, abs=1e-6)  # spherical altitude
-    assert math.asin(proxy_P[2] / np.linalg.norm(proxy_P)) == pytest.approx(latitude, abs=1e-12)
-    assert math.atan2(proxy_P[1], proxy_P[0]) == pytest.approx(longitude, abs=1e-12)
-    assert np.linalg.norm(r_P) - radius_m < altitude - 15e3  # the sphere alone reads it >15 km too low
+    planet, state = messaging.SpicePlanetStateMsgPayload(), messaging.SCStatesMsgPayload()
+    planet.J20002Pfix, state.r_BN_N = dcm_PN.tolist(), (dcm_PN.T @ r_P).tolist()
+    planet_msg, state_msg = messaging.SpicePlanetStateMsg().write(planet), messaging.SCStatesMsg().write(state)
+
+    def found(ellipsoid: bool) -> float:
+        module = tabularAtmosphere.TabularAtmosphere()
+        module.planetRadius = 6378136.6  # [m] Basilisk's REQ_EARTH
+        if ellipsoid:
+            geodesy.use_wgs84(module)
+        for name in ("altList", "rhoList", "tempList"):
+            setattr(module, name, tabularAtmosphere.DoubleVector([0.0, 1e6]))  # [m] the density is the altitude
+        module.planetPosInMsg.subscribeTo(planet_msg)
+        module.addSpacecraftToModel(state_msg)
+        module.Reset(0)
+        module.UpdateState(0)
+        return module.envOutMsgs[0].read().neutralDensity
+
+    assert found(True) == pytest.approx(altitude_m, abs=1e-6)
+    assert found(False) < altitude_m - 15e3
 
 
 @pytest.mark.requires_basilisk

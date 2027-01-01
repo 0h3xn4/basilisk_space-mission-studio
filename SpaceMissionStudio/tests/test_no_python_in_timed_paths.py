@@ -40,7 +40,6 @@ SOURCE_INSTALL = "NP-2: only in an installation without the C++ extension, whose
 
 #: Module: why it looks at a clock, sleeps or has a socket.
 ALLOWED = {
-    "_offline": "refuses sockets while the app is offline",
     "cfs.control": BEFORE,
     "engine.live_view": SOURCE_INSTALL,
     "engine.run_control": SHOWN,

@@ -238,7 +238,7 @@ It found no attempt to reach another computer. CI repeats it in a
 network namespace with no interfaces. Two defects were found and treated
 on the way:
 - review_log F-16: Basilisk's import-time request to github.com,
-  contained;
+  contained, and no longer made by Basilisk 2.13.0;
 - review_log F-17: runs downloaded missing support data, fixed.
 
 Met by test on Linux.
@@ -295,11 +295,11 @@ in RD1:
 
 | Finding | Effect | Status |
 |---|---|---|
-| F-01 | Linear orientation extrapolation | Corrected in the tool |
+| F-01 | Linear orientation extrapolation | Fixed in Basilisk 2.13.0 |
 | F-03 | Field GM and radius | Radius corrected in the tool (K-04); GM accepted (D-07) |
 | F-05 | TDB time argument | Accepted, 0.1 m/day |
 | F-06 | IAU_EARTH without the Earth files | Warned, 160 m/day |
-| F-07 | Spherical altitude in the atmosphere | Corrected in the tool |
+| F-07 | Spherical altitude in the atmosphere | WGS-84 radii set in Basilisk 2.13.0 |
 
 ## 7 Throughput and latency of external interfaces (M.2.1<7>)
 

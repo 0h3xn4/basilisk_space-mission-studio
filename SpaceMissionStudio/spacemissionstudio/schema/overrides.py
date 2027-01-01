@@ -147,7 +147,7 @@ def validate_overrides(overrides: list) -> None:
 # "<name><Device>" or one of these prefixes and the name (as
 # engine.pipeline.owner_of reads them, decision TR-87); a ground station's
 # modules: these prefixes and its name.
-_SPACECRAFT_PREFIXES = ("geodeticProxy_", "midStepState_")
+_SPACECRAFT_PREFIXES = ("midStepState_",)
 _GROUND_STATION_PREFIXES = ("groundStation_", "geodeticAccess_")
 
 

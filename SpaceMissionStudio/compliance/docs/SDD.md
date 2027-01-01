@@ -148,9 +148,8 @@ allows; nothing is synchronised with a clock.
   - In each step, Basilisk calls the SysModels in decreasing priority
     order:
     - SPICE (500);
-    - the mid-step planet orientation (450);
+    - the axes of the Moon's and Mercury's gravity fields (450);
     - space weather (400);
-    - the geodetic proxy (395);
     - the atmosphere (390);
     - the wind (380);
     - eclipse (370);
@@ -244,10 +243,9 @@ The external interfaces are defined in the ICD (AD2). In context:
   checked at start-up) and recorded in each run's provenance. Thus a
   result can be reproduced with the same versions.
 - **Workarounds:** those for Basilisk defects are isolated in their own
-  modules (`engine/planet_rotation.py`, `engine/geodetic_atmosphere.py`).
-  They are attached at one point each in `engine/service.py`, so they can
-  be removed when a qualified Basilisk release fixes the defects (SRS-M-02,
-  H10).
+  modules. They are attached at one point each in `engine/service.py`, so
+  they can be removed when a qualified Basilisk release fixes the defects
+  (SRS-M-02, H10). Those for F-01, F-07 and F-16 were removed this way.
 - **Data formats:** these are open and documented: JSON, CSV and CCSDS KVN.
   Older scenario files are migrated by `schema/migrations.py`.
 
@@ -279,9 +277,9 @@ What is known from use:
 | Main design trade-offs | The three below the table |
 
 **The main design trade-offs:**
-- **Basilisk unmodified:** the tool uses Basilisk unmodified and corrects
-  its two accuracy defects itself (F-01, F-07). Thus the reused software
-  stays qualified as it is.
+- **Basilisk unmodified:** the tool uses Basilisk unmodified. It corrected
+  two accuracy defects of Basilisk 2.12 itself (F-01, F-07), until 2.13.0
+  had them right. Thus the reused software stays qualified as it is.
 - **Hand-written schema validation** instead of a schema library
   (SRS-D-04): field-precise messages, one fewer dependency.
 - **Offline by design:** no download without the user's consent
@@ -416,7 +414,7 @@ The main internal interfaces:
 | engine/mission_engine → engine/service | a built simulation; `Command` list (`schema/command.py`) → `ResultSet` and report rows | `engine/mission_engine.py` |
 | engine/service → engine/spaceweather | date span → records (observed, forecast, MSFC) | `engine/spaceweather.py` (`resolve`) |
 | engine/service → engine/earth_orientation | → Earth PCK files and notes | `engine/earth_orientation.py` (`available_files`, `notes`) |
-| engine/service ↔ planet_rotation, geodetic_atmosphere | Basilisk messages (`SpicePlanetStateMsgPayload`, `SCStatesMsgPayload`) | the two modules |
+| engine/service ↔ planet_rotation, mid_step | Basilisk messages (`SpicePlanetStateMsgPayload`, `SCStatesMsgPayload`) | the two modules |
 | engine/results → gui/results_widget, cli | `ResultSet`: series (time, columns, units, frame) and provenance | `engine/results.py` |
 | engine/ccsds_odm ↔ schema, engine/results | `OdmMessage` ↔ `OrbitIC` and recorded states | `engine/ccsds_odm.py` |
 | gui/run_worker → gui/main_window | Qt signals: progress, partial results, finished, failed | `gui/run_worker.py` |

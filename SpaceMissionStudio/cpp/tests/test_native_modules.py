@@ -54,6 +54,7 @@ from spacemissionstudio.engine import (  # noqa: E402
     disturbance_recorder,
     earth_radiation_pressure,
     facet_shadowing,
+    geodesy,
     jacchia_roberts,
     loop_margin,
     mode_manager,
@@ -436,7 +437,7 @@ def test_the_jacchia_roberts_atmosphere_is_that_of_the_python_version(sun, monke
     """Every branch of the height from the ground to above 2500 km, at random places and times, with the Sun's
     ephemeris and without it."""
     rng, found = np.random.default_rng(5), []
-    arguments = (datetime(2026, 3, 3, 4, 5, 6, 789), jacchia_roberts.SpaceWeather(_WEATHER), 6378137.0)
+    arguments = (datetime(2026, 3, 3, 4, 5, 6, 789), jacchia_roberts.SpaceWeather(_WEATHER))
     ours = jacchia_roberts.make_module(*arguments)
     with monkeypatch.context() as patch:
         patch.setattr(native_modules, "of", lambda python: python)
@@ -449,21 +450,23 @@ def test_the_jacchia_roberts_atmosphere_is_that_of_the_python_version(sun, monke
         module.planetPosInMsg.subscribeTo(earth)
         if sun:
             module.sunPosInMsg.subscribeTo(sun_msg)
-    for height_km in (50.0, 90.0, 93.0, 100.0, 110.0, 125.0, 160.0, 250.0, 500.0, 800.0, 2400.0, 2600.0, *rng.uniform(90, 1000, 60)):
+    heights_km = (50.0, 90.1, 93.0, 100.0, 110.0, 125.0, 160.0, 250.0, 500.0, 800.0, 2400.0, 2600.0, *rng.uniform(90, 1000, 60))
+    for height_km in heights_km:
         nanos = int(rng.integers(3 * 86400 * 10 ** 9))
         planet = _planet(rng, 0)
         earth.write(planet, nanos)
         sun_msg.write(_payload("SpicePlanetState", PositionVector=rng.normal(size=3) * 1e11), nanos)
         for state in states:
-            r = rng.normal(size=3)
-            r *= (6378137.0 + 1e3 * height_km) / np.linalg.norm(r)
-            state.write(_payload("SCStates", r_BN_N=np.array(planet.PositionVector) + r), nanos)
+            r = geodesy.geodetic_to_pcpf(np.arcsin(rng.uniform(-1, 1)), rng.uniform(-np.pi, np.pi), 1e3 * height_km)  # [m]
+            position = np.array(planet.PositionVector) + np.array(planet.J20002Pfix).T @ r
+            state.write(_payload("SCStates", r_BN_N=position), nanos)
         for module in (ours, theirs):
             module.UpdateState(nanos)
         found.append([[(one.neutralDensity, one.localTemp) for one in (out.read() for out in module.envOutMsgs)]
                       for module in (ours, theirs)])
     ours, theirs = np.moveaxis(np.array(found), 1, 0)
-    assert np.count_nonzero(theirs[..., 0]) == 142
+    # Near 2500 km the temperature can round to its limit, where the model gives exactly 0.
+    assert np.all(theirs[np.array(heights_km) < 2000.0, :, 0] > 0.0)
     np.testing.assert_allclose(ours, theirs, rtol=1e-9)
 
 

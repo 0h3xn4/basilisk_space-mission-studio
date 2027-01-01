@@ -424,9 +424,8 @@ comes from `space_weather.atmosphere_model`:
 | `exponential` | `exponentialAtmosphere.ExponentialAtmosphere` | `baseDensity` and `scaleHeight` from `simSetPlanetEnvironment.exponentialAtmosphere(..., "earth")` |
 | `tabular` | `tabularAtmosphere.TabularAtmosphere` | `altList`, `rhoList`, `tempList` from one of Basilisk's published tables (`engine/atmosphere_tables.py`) |
 
-Each spacecraft with drag gets a geodetic proxy state
-(`engine/geodetic_atmosphere.py`, a Python `SysModel` at priority 395).
-Then the model (390) writes `envOutMsgs[i]` (`AtmoPropsMsg`:
+The model calculates the geodetic altitude from the WGS-84 radii
+(`engine/geodesy.use_wgs84`). At priority 390 it writes `envOutMsgs[i]` (`AtmoPropsMsg`:
 `neutralDensity`, `localTemp`). The drag effector reads it through
 `atmoDensInMsg` (priority 100).
 

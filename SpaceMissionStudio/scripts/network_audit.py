@@ -79,8 +79,7 @@ KNOWN_LOCAL = (
     ("nscd/socket", "the name service cache daemon (user, group and host lookups); absent on most systems"),
     ("dbus", "D-Bus, the desktop's local message bus (Chromium asks for it)"),
     ("pymp-", "Python multiprocessing's own sockets (the Monte Carlo workers)"),
-    ("127.0.0.1", "this computer: Basilisk's import-time request sent to a closed local port (_offline.py), "
-                  "or a software-in-the-loop channel"),
+    ("127.0.0.1", "this computer: a software-in-the-loop channel"),
     ("AF_NETLINK", "the kernel, asked which network interfaces exist"),
 )
 _CALL = re.compile(r"^(?P<pid>\d+)\s+(?P<call>connect|sendto|sendmsg|bind)\((?P<args>.*)\)\s+=\s+(?P<result>.*)$")

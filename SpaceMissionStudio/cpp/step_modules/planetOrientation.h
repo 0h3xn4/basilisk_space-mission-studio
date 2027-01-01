@@ -25,11 +25,11 @@
 #include <cstdint>
 #include <string>
 
-/// @brief Copies a planet state with the orientation moved to the middle of
-/// the integration step, and with no rate.
-class MidStepPlanetOrientation : public SysModel {
+/// @brief Copies a planet state with its orientation in the axes of its
+/// gravity field.
+class FieldAxesOrientation : public SysModel {
   public:
-    MidStepPlanetOrientation() = default;
+    FieldAxesOrientation() = default;
 
     /// @brief Makes the first copy when the input is written.
     /// @param CurrentSimNanos the time in ns
@@ -39,18 +39,15 @@ class MidStepPlanetOrientation : public SysModel {
     /// @param CurrentSimNanos the time in ns
     void UpdateState(uint64_t CurrentSimNanos) override;
 
-    /// @brief Turns the orientation into the frame of the gravity field.
+    /// @brief Sets the turn from the planet's axes of SPICE to those of the field.
     /// @param matrix the rotation, by rows
     void setFrameTurn(const double matrix[3][3]);
 
     ReadFunctor<SpicePlanetStateMsgPayload> planetInMsg; //!< the planet's state from SPICE
     Message<SpicePlanetStateMsgPayload> planetOutMsg;    //!< its copy
-    double shift_s = 0.0; //!< [s] from the message's time to the middle of the step
-    bool exact = false;   //!< turn by the rate, instead of one re-orthonormalised linear step
 
   private:
-    bool turned_ = false;
-    double frameTurn_[3][3] = {};
+    double frameTurn_[3][3] = { { 1.0, 0.0, 0.0 }, { 0.0, 1.0, 0.0 }, { 0.0, 0.0, 1.0 } };
 };
 
 /// @brief Copies a planet state under another planet name.

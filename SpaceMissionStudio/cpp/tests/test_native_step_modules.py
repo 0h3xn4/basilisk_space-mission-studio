@@ -52,7 +52,6 @@ from spacemissionstudio.engine import (  # noqa: E402
     docking,
     fsw,
     geodetic_access,
-    geodetic_atmosphere,
     joint_loads,
     mid_step,
     planet_rotation,
@@ -61,14 +60,13 @@ from spacemissionstudio.engine import (  # noqa: E402
 
 _TOLERANCE = 2e-14  # of the largest number of the same vector
 _MODULES = {
-    "MidStepPlanetOrientation": planet_rotation._PythonPlanetOrientation,
+    "FieldAxesOrientation": planet_rotation._PythonFieldAxes,
     "RenamedPlanetState": planet_rotation._PythonRenamedPlanet,
     "MidStepState": mid_step._PythonMidStep,
-    "GeodeticProxy": geodetic_atmosphere._PythonProxy,
     "GeodeticAccess": geodetic_access._PythonAccess,
 }
-_PUBLIC = (planet_rotation.MidStepPlanetOrientation, planet_rotation.RenamedPlanetState, mid_step.MidStepState,
-           geodetic_atmosphere.GeodeticProxy, geodetic_access.GeodeticAccess, joint_loads._module_class(),
+_PUBLIC = (planet_rotation.FieldAxesOrientation, planet_rotation.RenamedPlanetState, mid_step.MidStepState,
+           geodetic_access.GeodeticAccess, joint_loads._module_class(),
            *approach._classes(), array_drive._classes()[1])
 # These call Python for an event that changes another module (decision STEP-7), and for no step.
 _WITH_EVENTS = {"CommsPointing": fsw._CommsPointingArbitrator, "DataLedger": data_handling._DataLedger,
@@ -150,16 +148,12 @@ def test_each_module_gives_the_numbers_of_its_python_version(case):
     now = 0 if case % 10 == 0 else 5  # [ns]
     step_s = float(rng.choice([1.0, 10.0, 60.0, 1800.0]))
     planet, spacecraft = _planet(rng, case), _spacecraft(rng, case)
-    orientation = {"shift_s": -0.5 * step_s, "exact": bool(case % 2)}
-    if case % 3 == 0:
-        orientation["setFrameTurn"] = (_turned(rng).tolist(),)
+    orientation = {"setFrameTurn": (_turned(rng).tolist(),)} if case % 3 else {}
     for name, settings, inputs, output in (
-            ("MidStepPlanetOrientation", orientation, {"planetInMsg": planet}, "planetOutMsg"),
+            ("FieldAxesOrientation", orientation, {"planetInMsg": planet}, "planetOutMsg"),
             ("RenamedPlanetState", {"planetName": "custom"}, {"planetInMsg": planet}, "planetOutMsg"),
             ("MidStepState", {"shift_s": 0.5 * step_s, "mu_m3_s2": 3.986004418e14, "shift_at_start": bool(case % 2)},
-             {"scStateInMsg": spacecraft}, "scStateOutMsg"),
-            ("GeodeticProxy", {"sphere_radius_m": 6378136.6}, {"scStateInMsg": spacecraft, "planetInMsg": planet},
-             "scStateOutMsg")):
+             {"scStateInMsg": spacecraft}, "scStateOutMsg")):
         both = _pair(name, settings, inputs)
         for module in both:
             module.UpdateState(now)

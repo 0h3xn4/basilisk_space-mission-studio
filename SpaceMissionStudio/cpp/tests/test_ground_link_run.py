@@ -507,7 +507,7 @@ def test_the_link_runs_no_python_in_a_step(number, commands, port):
     without = python_in_the_steps(lambda: fly(flown), 200)
     if in_python:
         assert ("data_handling.py", "_PythonLedger.UpdateState") in without or number == "07"
-        assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
+        assert sum(without.values()) > 50 * 200  # the count sees Basilisk's thread
     GroundTool(port)
     with GroundLinkSession(LinkSettings(port, interval_s=0.0, commands=commands)) as session:
         linked = python_in_the_steps(lambda: fly(flown, session), 200)

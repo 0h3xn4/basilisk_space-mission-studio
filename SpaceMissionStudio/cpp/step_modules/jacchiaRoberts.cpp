@@ -24,6 +24,8 @@
 
 #include "jacchiaRoberts.h"
 
+#include "geodesy.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -483,11 +485,11 @@ void JacchiaRoberts::UpdateState(uint64_t CurrentSimNanos)
     const double mjd = days(now - mjdStart);
     for (std::size_t i = 0; i < envOutMsgs.size(); ++i) {
         const Vector r = product(turn, minus(vector(scStateInMsgs[i]().r_BN_N), planet)); // [m]
-        const double radius = hypot(r);
+        const Geodetic at = geodetic(r);
         const Place place{ { r[0], r[1] }, sun, std::atan2(sun[2], std::sqrt(sun[0] * sun[0] + sun[1] * sun[1])),
-                           std::asin(std::max(-1.0, std::min(1.0, r[2] / radius))) };
+                           at.latitude };
         Model model(379.0 + 3.24 * found.mean + 1.3 * (found.f107 - found.mean), found.kp, gravity);
-        AtmoPropsMsgPayload out = air(model, place, (radius - planetRadius) / 1e3, mjd);
+        AtmoPropsMsgPayload out = air(model, place, at.altitude / 1e3, mjd);
         envOutMsgs[i]->write(&out, moduleID, CurrentSimNanos);
     }
 }

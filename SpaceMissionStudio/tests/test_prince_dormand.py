@@ -133,30 +133,6 @@ def test_the_table_meets_its_order_conditions():
     assert conditions["b7_quadrature_order"] == 7
 
 
-def test_rotated_turns_a_spinning_frame_exactly():
-    """An Earth-like frame spinning about +Z: the orientation moved by a
-    half step of 900 s is the rotation by omega * 900 s, orthonormal to
-    1e-15 (the one-step re-orthonormalisation left 1e-5 here, decision
-    LRI-2)."""
-    from spacemissionstudio.engine import planet_rotation
-
-    def r3(angle):
-        c, s = math.cos(angle), math.sin(angle)
-        return np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
-
-    omega = 7.2921159e-5  # [rad/s]
-    theta = 1.234  # [rad]
-    dcm = r3(theta)
-    rate = omega * np.array([[-math.sin(theta), math.cos(theta), 0.0],
-                             [-math.cos(theta), -math.sin(theta), 0.0], [0.0, 0.0, 0.0]])
-    for shift_s in (-900.0, 450.0):  # [s]
-        moved = planet_rotation.rotated(dcm, rate, shift_s)
-        assert np.abs(moved - r3(theta + omega * shift_s)).max() < 1e-14
-        assert np.abs(moved @ moved.T - np.eye(3)).max() < 1e-15
-    linear = planet_rotation._nearest_rotation(dcm + rate * -900.0)
-    assert np.abs(linear @ linear.T - np.eye(3)).max() > 1e-7  # what the exact turn replaces
-
-
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("eccentricity", [0.001, 0.7, 1.5])
 def test_kepler_shift_matches_basilisks_kepler(eccentricity):
@@ -228,12 +204,13 @@ def _kepler_error_m(integrator, step_s, days=1.0):
 
 @pytest.mark.requires_basilisk
 def test_dp87_keeps_a_two_body_orbit_at_long_steps():
-    """One two-body day against Kepler's solution: dp87 is within 0.5 m at
-    600 s and 1800 s steps, where rkf78 is 11 m and 8.6 km off (audit E3,
-    the reason for ``checks.long_step_s``)."""
-    assert _kepler_error_m("dp87", 600.0) < 0.5  # [m]
-    assert _kepler_error_m("dp87", 1800.0) < 0.5  # [m]
-    assert _kepler_error_m("rkf78", 1800.0) > 1000.0  # [m]
+    """One two-body day against Kepler's solution: dp87 is within 2 cm at
+    600 s and 1800 s steps, where rkf78 is 5.8 m and 7.5 m off (audit E3,
+    the reason for ``checks.long_step_s``). Before Basilisk 2.13 turned the
+    planet, rkf78 was 8.6 km off at 1800 s (decision B213-12)."""
+    assert _kepler_error_m("dp87", 600.0) < 0.02  # [m]
+    assert _kepler_error_m("dp87", 1800.0) < 0.02  # [m]
+    assert 1.0 < _kepler_error_m("rkf78", 1800.0) < 20.0  # [m]
 
 
 def _leo_run(integrator, step_s, days):
@@ -283,13 +260,10 @@ def test_the_adaptive_integrators_stay_close_to_a_short_step():
 @pytest.mark.requires_basilisk
 def test_the_adaptive_integrators_build_the_mid_step_environment():
     """dp87, rkf78 and rkf45 give the eclipse model and the atmosphere the
-    mid-step state (decisions LRI-2, MSE-1, MSE-4); only dp87 has the exact
-    mid-step orientation. rk2 builds as before (no mid-step state, the
-    one-step orientation), so its results do not change."""
+    mid-step state (decisions LRI-2, MSE-1, MSE-4). rk2 has none."""
     from spacemissionstudio.engine.service import SimulationService
 
-    for integrator, mid_step, exact in (("rk2", False, False), ("rkf45", True, False), ("rkf78", True, False),
-                                         ("dp87", True, True)):
+    for integrator, mid_step in (("rk2", False), ("rkf45", True), ("rkf78", True), ("dp87", True)):
         scenario = _template("42")  # orbit only, drag
         scenario.gravity.third_body_perturbers = ["sun"]
         scenario.spacecraft[0].enable_srp = True
@@ -297,8 +271,6 @@ def test_the_adaptive_integrators_build_the_mid_step_environment():
         scenario.sim_settings.duration_days = 0.01  # [day]
         service = SimulationService(scenario)
         service.build()
-        assert [module.exact for module in service._planet_orientation_modules] == \
-            [exact] * len(service._planet_orientation_modules)
         assert sorted(service._mid_step_states) == ([scenario.spacecraft[0].name] if mid_step else [])
 
 

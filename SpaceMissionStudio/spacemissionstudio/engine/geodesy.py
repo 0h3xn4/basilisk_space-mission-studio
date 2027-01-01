@@ -80,6 +80,17 @@ class Ellipsoid:
 WGS84 = Ellipsoid("WGS-84", WGS84_SEMI_MAJOR_AXIS_M, WGS84_INVERSE_FLATTENING)
 
 
+def use_wgs84(atmosphere) -> None:
+    """Make a Basilisk atmosphere model look its density up at the WGS-84
+    geodetic altitude and latitude (ECSS-E-ST-10-04C 7.2.1.1a). By default
+    these models take the planet as a sphere: at latitude phi the altitude
+    is then too low by about 21 km sin^2(phi), and in a 400 km, 52.5 deg
+    orbit the decay was 10 % above GMAT's (Phase 3 finding F-07,
+    ``compliance/phase3_log.md``; decision B213-13)."""
+    atmosphere.planetRadius = WGS84.semi_major_axis_m  # [m]
+    atmosphere.setPlanetPolarRadius(WGS84.semi_minor_axis_m)  # [m]
+
+
 def ellipsoid_for(central_body: str, equatorial_radius_m: float) -> Ellipsoid:
     """WGS-84 for Earth; for any other body a sphere of the radius the
     simulation uses for it."""
@@ -150,15 +161,3 @@ def geodetic_elevation_azimuth(r_BL_L_m, geocentric_latitude_rad: float,
         elevation = np.arcsin(np.where(norm > 0.0, zenith / norm, 0.0))
     azimuth = np.arctan2(east, -south)
     return elevation, azimuth
-
-
-def atmosphere_proxy_position(r_BP_N_m, dcm_PN, sphere_radius_m: float) -> np.ndarray:
-    """Planet-relative position (N components) at which a spherical model
-    of radius ``sphere_radius_m`` finds the WGS-84 geodetic latitude and
-    altitude of ``r_BP_N_m``, at the same longitude (engine.geodetic_atmosphere)."""
-    dcm_PN = np.asarray(dcm_PN, dtype=float)
-    latitude, longitude, altitude = pcpf_to_geodetic(dcm_PN @ np.asarray(r_BP_N_m, dtype=float))
-    radius = sphere_radius_m + altitude  # [m]
-    r_P = radius * np.array([np.cos(latitude) * np.cos(longitude), np.cos(latitude) * np.sin(longitude),
-                             np.sin(latitude)])
-    return dcm_PN.T @ r_P

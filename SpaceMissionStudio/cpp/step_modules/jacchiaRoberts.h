@@ -67,7 +67,6 @@ class JacchiaRoberts : public SysModel {
     std::vector<Message<AtmoPropsMsgPayload>*> envOutMsgs;       //!< the air there
     ReadFunctor<SpicePlanetStateMsgPayload> planetPosInMsg;      //!< the Earth, if linked
     ReadFunctor<SpicePlanetStateMsgPayload> sunPosInMsg;         //!< the Sun, if linked
-    double planetRadius = 0.0;                                   //!< [m] of the sphere under the spacecraft's altitudes
     double envMinReach = -1.0;                                   //!< [m] as Basilisk's models have it: no limit
     double envMaxReach = -1.0;                                   //!< [m] the same
     double gravity = 0.0;                                        //!< [m/s^2] the standard one

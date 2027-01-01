@@ -141,11 +141,11 @@ def test_a_tag_names_its_spacecraft_and_device():
     assert pipeline.owner_of("sat-10_css-1", names) == {"spacecraft": "sat-10", "device": "css-1", "shared": False}
     assert pipeline.owner_of("sat-1_mrpFeedback", names)["device"] == "mrpFeedback"
     assert pipeline.owner_of("chief-1StationKeepingThruster", names)["device"] == "StationKeepingThruster"
-    assert pipeline.owner_of("geodeticProxy_chief-1", names) == {
-        "spacecraft": "chief-1", "device": "geodeticProxy", "shared": False}
-    for tag in ("SpiceInterfaceData", "eclipse", "midStepOrientation_earth", "groundStation_berlin-gs"):
+    assert pipeline.owner_of("midStepState_chief-1", names) == {
+        "spacecraft": "chief-1", "device": "midStepState", "shared": False}
+    for tag in ("SpiceInterfaceData", "eclipse", "fieldAxes_moon", "groundStation_berlin-gs"):
         assert pipeline.owner_of(tag, names) == {"spacecraft": "", "device": tag, "shared": True}, tag
-    for tag in ("sat-1x", "sat-1_", "geodeticProxy_other", "somethingElse"):
+    for tag in ("sat-1x", "sat-1_", "midStepState_other", "somethingElse"):
         assert pipeline.owner_of(tag, names) == {"spacecraft": "", "device": "", "shared": False}, tag
 
 
@@ -208,18 +208,16 @@ def test_the_snapshot_keeps_every_connection_when_freed_objects_share_an_id(monk
     monkeypatch.setattr(SimulationBaseClass, "id", lambda obj: 0, raising=False)
     found = pipeline.snapshot(service.scSim)
     assert [(c["source"], c["target"]) for c in found["connections"]] == [
-        (["SpiceInterfaceData", "planetStateOutMsgs[0]"], ["midStepOrientation_earth", "planetInMsg"]),
-        (["midStepOrientation_earth", "planetOutMsg"], ["sat-1", "gravField.gravBodies[0].planetBodyInMsg"])]
+        (["SpiceInterfaceData", "planetStateOutMsgs[0]"], ["sat-1", "gravField.gravBodies[0].planetBodyInMsg"])]
     assert found["unresolved"] == [["SpiceInterfaceData", "epochInMsg"]]
     assert SimulationBaseClass.id(object()) == 0  # the module's own id is back after the snapshot
 
 
 @pytest.mark.requires_basilisk
 def test_template_01_modules_in_execution_order():
-    """Template 01 builds three modules in one task, in execution order:
-    the SPICE interface, the Earth's mid-step orientation and the
-    spacecraft hub, with their classes and the two connections between
-    them."""
+    """Template 01 builds two modules in one task, in execution order:
+    the SPICE interface and the spacecraft hub, with their classes and the
+    connection between them."""
     from spacemissionstudio.engine.service import SimulationService
 
     service = SimulationService(load_scenario(next(p for p in _TEMPLATES if p.name.startswith("01_"))))
@@ -227,9 +225,8 @@ def test_template_01_modules_in_execution_order():
     found = pipeline.snapshot(service.scSim)
     ordered = pipeline.in_order(found)
     assert [(m["tag"], m["class"]) for m in ordered] == [
-        ("SpiceInterfaceData", "SpiceInterface"), ("midStepOrientation_earth", "MidStepPlanetOrientation"),
-        ("sat-1", "Spacecraft")]
-    assert [m["index"] for m in ordered] == [0, 1, 2]
+        ("SpiceInterfaceData", "SpiceInterface"), ("sat-1", "Spacecraft")]
+    assert [m["index"] for m in ordered] == [0, 1]
     assert [m["priority"] for m in ordered] == sorted((m["priority"] for m in ordered), reverse=True)
     assert {m["task"] for m in ordered} == {"dynTask"}
     for module in ordered:
@@ -237,7 +234,7 @@ def test_template_01_modules_in_execution_order():
         assert set(module["payloads"]) == set(module["inputs"]) | set(module["outputs"])
     assert found["modules"]["sat-1"]["class_module"] == "Basilisk.simulation.spacecraft"
     assert [(c["source"][0], c["target"][0]) for c in found["connections"]] == [
-        ("SpiceInterfaceData", "midStepOrientation_earth"), ("midStepOrientation_earth", "sat-1")]
+        ("SpiceInterfaceData", "sat-1")]
     assert all(c["payload"] == "SpicePlanetStateMsgPayload" for c in found["connections"])
 
 

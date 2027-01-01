@@ -32,7 +32,7 @@ Moon, ten days against a 10 s step: SRP alone moved the orbit 330 m at a
 the dp87 integrator only, so the results of the others do not change:
 :class:`MidStepState` writes a copy of the spacecraft state moved forward
 by half a step along a Kepler orbit (:func:`kepler_shift`), and the
-eclipse model, the atmosphere's geodetic proxy and the wind model read
+eclipse model, the atmosphere and the wind model read
 that copy. A value held over the step then belongs to its middle (the
 midpoint rule), so the half-step lag is gone. The force models (drag,
 SRP) still use the real state at every stage of the integrator. The
@@ -53,7 +53,7 @@ from Basilisk.architecture import messaging, sysModel
 
 from . import step_modules
 
-PRIORITY = 452  # after the SPICE interface (500), before the planet orientation copies (450) and the proxies
+PRIORITY = 452  # after the SPICE interface (500), before the atmosphere (390), the wind and the eclipse
 
 
 def _stumpff(z: float) -> tuple[float, float]:

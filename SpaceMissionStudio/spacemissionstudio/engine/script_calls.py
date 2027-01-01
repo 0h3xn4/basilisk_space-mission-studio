@@ -576,8 +576,11 @@ class _Writer:
             entries = self.by_module[tag]
             variable = identifier(f"{name}_body", self.taken)
             self.modules[tag] = variable
-            self.show_all(tag, unread=("gravityModel.cBar", "gravityModel.sBar", "usePolyhedralGravityModel"),
-                          skip=("planetBodyInMsg",))
+            link = entries.get("planetBodyInMsg")
+            own_axes = link is not None and not str(link.value).startswith("SpiceInterfaceData.")  # _sms_helper writes it
+            self.show_all(tag, unread=("gravityModel.cBar", "gravityModel.sBar", "usePolyhedralGravityModel",
+                                       "planetBodyInMsg"),
+                          skip=("planetBodyInMsg",) if own_axes else ())
             self.emit(f"{variable} = grav_bodies[{_text(name)}]")
             central = entries.get("isCentralBody")
             if central is not None and central.source == build_journal.FIELD:
@@ -967,6 +970,12 @@ def _environment(writer: _Writer, model: Model, task: Task) -> None:
         writer.imports.add("from Basilisk.utilities import simSetPlanetEnvironment")
         writer.emit(f'simSetPlanetEnvironment.exponentialAtmosphere({name}, "earth")',
                     "Basilisk's Earth values of the exponential model")
+    if model.class_name in _ATMOSPHERES:
+        writer.imports.add("from spacemissionstudio.engine import geodesy")
+        writer.emit(f"geodesy.use_wgs84({name})", "the density at the WGS-84 geodetic altitude")
+        for attribute in _WGS84_RADII:
+            writer.show(entries[attribute])
+    if model.class_name == "ExponentialAtmosphere":
         writer.show_all(tag, skip=tuple(a for a, e in entries.items() if _is_link(e) or "[" in a))
     elif model.class_name == "TabularAtmosphere":
         writer.imports.add("from spacemissionstudio.engine import atmosphere_tables")
@@ -981,7 +990,7 @@ def _environment(writer: _Writer, model: Model, task: Task) -> None:
         for attribute in ("altList", "rhoList", "tempList"):
             if attribute in entries:
                 writer.show(entries[attribute], read=False)
-        _plain(writer, name, tag, skip=("altList", "rhoList", "tempList"))
+        _plain(writer, name, tag, skip=("altList", "rhoList", "tempList", *_WGS84_RADII))
     elif model.class_name == "SpaceWeatherData":
         load = entries.get("loadSpaceWeatherFile")
         if load is not None:
@@ -995,7 +1004,7 @@ def _environment(writer: _Writer, model: Model, task: Task) -> None:
             writer.show(custom)
         _plain(writer, name, tag, skip=("rEqCustom",))
     else:
-        _plain(writer, name, tag)
+        _plain(writer, name, tag, skip=_WGS84_RADII if model.class_name in _ATMOSPHERES else ())
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
@@ -1008,25 +1017,19 @@ def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
     with the app's helpers, which add them to their task (TR-120)."""
     tag = model.tag
     rate = 'SCENARIO["sim_settings"]["dynamics_task_rate_s"]'
-    if model.class_name == "MidStepPlanetOrientation":
-        orientations = [m for m in task.models if m.class_name == "MidStepPlanetOrientation"]
-        names = [m.tag.removeprefix("midStepOrientation_") for m in orientations]
+    if model.class_name == "FieldAxesOrientation":  # the Moon's or Mercury's gravity field in its own axes
+        orientations = [m for m in task.models if m.class_name == "FieldAxesOrientation"]
+        names = [m.tag.removeprefix("fieldAxes_") for m in orientations]
         bodies = [tag.removeprefix(_GRAVITY_PREFIX) for tag in writer.by_module if tag.startswith(_GRAVITY_PREFIX)]
         if "spice" not in writer.modules.values() or not set(names) <= set(bodies):
             return
         writer.imports.add("from spacemissionstudio.engine import planet_rotation")
-        writer.body += ["", _line("# The planet orientation at mid-step for the gravity model "
-                                  "(engine.planet_rotation).")]
+        writer.imports.add("from spacemissionstudio.engine import gravity_field")
+        writer.body += ["", _line("# The planet's orientation in the axes of its gravity field (engine.planet_rotation).")]
         writer.emit(f"orientations = planet_rotation.attach(sim, {_text(task.name)}, spice, grav_bodies, "
-                    f"{_list(bodies)}, {rate},")
-        turned = any(writer.by_module.get(m.tag, {}).get("frame_turn") for m in orientations)
-        writer.emit('                                     exact=SCENARIO["sim_settings"]["integrator"] == "dp87"'
-                    + ("," if turned else ")"))
-        if turned:  # the Moon's or Mercury's gravity field in its own axes (decision GF-2)
-            writer.imports.add("from spacemissionstudio.engine import gravity_field")
-            writer.emit('                                     turns=gravity_field.frame_turns('
-                        'SCENARIO["gravity"]["central_body"],')
-            writer.emit('                                     SCENARIO["gravity"]["central_body_degree"]))')
+                    f"{_list(bodies)},")
+        writer.emit('    gravity_field.frame_turns(SCENARIO["gravity"]["central_body"], '
+                    'SCENARIO["gravity"]["central_body_degree"]))')
         for position, other in enumerate(orientations):
             variable = identifier(other.tag, writer.taken)
             writer.modules[other.tag] = variable
@@ -1048,27 +1051,10 @@ def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
                     f"{writer.modules[spacecraft_tag]}.scStateOutMsg, {rate}, {writer.central_body()}.mu)",
                     "engine.mid_step: the state at mid-step for the environment")
         writer.show_all(tag, unread=("scStateInMsg",))
-    elif model.class_name == "GeodeticProxy":
-        spacecraft_tag = tag.removeprefix("geodeticProxy_")
-        atmosphere = next((t for t, m in writer.classes.items() if m in _ATMOSPHERES and t in writer.modules), None)
-        if spacecraft_tag not in writer.modules or atmosphere is None:
-            return
-        writer.imports.add("from spacemissionstudio.engine import geodetic_atmosphere")
-        central = writer.central_name() or ""
-        orientation = writer.modules.get(f"midStepOrientation_{central}")
-        planet_code = (f"{orientation}.planetOutMsg" if orientation
-                       else f"spice.planetStateOutMsgs[{writer.body_index(central)}]")
-        variable = identifier(tag, writer.taken)
-        writer.modules[tag] = variable
-        writer.body.append("")
-        writer.emit(f"{variable} = geodetic_atmosphere.attach(sim, {_text(task.name)}, {_text(spacecraft_tag)}, "
-                    f"{_environment_state(writer, spacecraft_tag)},",
-                    "engine.geodetic_atmosphere: the density at the WGS-84 altitude")
-        writer.emit(f"    {planet_code}, {writer.modules[atmosphere]}.planetRadius)")
-        writer.show_all(tag)
 
 
 _ATMOSPHERES = ("MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere")
+_WGS84_RADII = ("planetRadius", "planetPolarRadius")  # what geodesy.use_wgs84 sets
 
 
 def earth_orientation_kernels(scenario) -> list:
@@ -1301,13 +1287,13 @@ _ADD_METHODS = {"scStateInMsgs": "addSpacecraftToModel", "positionInMsgs": "addS
 _INDEXED_INPUTS = ("spinningBodyRefInMsgs", "guidInMsgs")
 
 # The modules that read a spacecraft's environment state (at mid-step with dp87 and rkf78).
-_ENVIRONMENT_READERS = ("Eclipse", "ZeroWindModel")
+_ENVIRONMENT_READERS = ("Eclipse", "ZeroWindModel", *_ATMOSPHERES)
 
 _EFFECTORS = ("DragDynamicEffector", "FacetDragDynamicEffector", "RadiationPressure", "FacetSRPDynamicEffector",
               "GravityGradientEffector")
 _ENVIRONMENT = ("Eclipse", "ZeroWindModel", "MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere",
                 "SpaceWeatherData")
-_SMS_HELPERS = ("MidStepPlanetOrientation", "MidStepState", "GeodeticProxy")
+_SMS_HELPERS = ("FieldAxesOrientation", "MidStepState")
 
 
 def _array_drive(writer: _Writer, model: Model, task: Task) -> None:
@@ -2788,6 +2774,7 @@ def _law_getter(name: str):
 # Values that a method sets and a getter gives back.
 _GETTERS: dict[Any, Any] = {
     "useSpiceOmegaFlag": lambda module, entry: bool(module.getUseSpiceOmegaFlag()),
+    "planetPolarRadius": lambda module, entry: module.getPlanetPolarRadius(),
     "setR_TB_B": lambda module, entry: module.getR_TB_B(),
     "setFaultState": _fault_state,
     **{("InertialCartFeedback", f"set{name}"): _law_getter(f"get{name}") for name in ("K", "P", "Mu")},

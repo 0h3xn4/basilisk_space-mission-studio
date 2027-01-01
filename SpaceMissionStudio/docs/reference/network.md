@@ -100,9 +100,9 @@ reason.
   `--no-pings`, `--dns-prefetch-disable`; `gui/webengine_setup.py`).
 - **Basilisk's import-time request.** Up to version 2.12, Basilisk
   asked github.com for its release tag when a program imported it. Version
-  2.13.0 asks only when it downloads a file. The tool keeps its guard for
-  other versions: it sends such a request to a closed port on your own
-  computer (`spacemissionstudio/_offline.py`).
+  2.13.0, which the app uses, asks only when it downloads a file. So the
+  app no longer needs a guard for that request (decision B213-14).
+  `tests/test_offline.py` fails if the request comes back.
 
 ## The network log
 
@@ -160,7 +160,7 @@ It traced 53 processes and threads in the command-line session and 135
 in the GUI session (two of them Chromium's). It found 34 network calls, all to this
 computer:
 
-- Basilisk's import-time request to the closed local port;
+- Basilisk's import-time request to a closed local port (not since 2.40.0);
 - the sockets of the Monte Carlo workers;
 - Chromium's requests for the local D-Bus;
 - the requests to the kernel for the network interfaces;

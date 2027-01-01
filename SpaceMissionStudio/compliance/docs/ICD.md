@@ -1072,9 +1072,8 @@ The engine creates Basilisk objects through their public Python classes
 and messages: `SimulationBaseClass`, `spacecraft`, `gravityEffector`,
 `spiceInterface`, `msisAtmosphere`, FSW modules and others.
 
-- Its own SysModels (controllers, the mid-step orientation and the
-  geodetic proxy) subscribe to Basilisk messages by Basilisk's messaging
-  API.
+- Its own SysModels (controllers and the mid-step spacecraft state, for
+  example) subscribe to Basilisk messages by Basilisk's messaging API.
 - Basilisk is not modified.
 - Version 2.13.0 is checked at start-up.
 
