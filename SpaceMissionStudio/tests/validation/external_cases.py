@@ -162,3 +162,61 @@ DOSE = {"electron": {"amplitude": 1e12, "folding_mev": 0.6, "low_mev": 0.05, "hi
                                                                        "gallium_arsenide": 7}}
 #: ENV-06: the magnetic field that a magnetometer measures along an orbit.
 MAGNETOMETER = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "hours": 1.5, "step_s": 300.0}
+
+#: ATT-01 to ATT-06: a spacecraft in free fall that tumbles, with one kind of moving part each. ``hub`` is the body
+#: without the part. ``joints`` are the app's settings of the part; the reference program makes its own model of them.
+BOX_INERTIA = (22.0, 1.5, -0.8, 1.5, 30.0, 0.6, -0.8, 0.6, 15.0)  # [kg m^2] about the body's centre of mass
+MOVING_PARTS = {
+    "rigid": {"kind": "none", "parts": ()},
+    "flexible_panel": {"kind": "panel", "parts": (
+        {"name": "wing", "mass_kg": 6.0, "span_m": 2.0, "width_m": 0.8, "hinge_position_b": (0.5, 0.0, 0.1),
+         "deploy_direction_b": (1.0, 0.0, 0.0), "normal_b": (0.0, 0.0, 1.0), "first_mode_hz": 0.15, "damping_ratio": 0.01,
+         "initial_deflection_deg": 4.0, "initial_rate_deg_s": 0.0},)},
+    "slosh_spring": {"kind": "slosh", "parts": (
+        {"name": "tank", "model": "spring_mass", "mass_kg": 8.0, "position_b_m": (0.1, 0.0, -0.3),
+         "axis_b": (1.0, 0.0, 0.0), "frequency_hz": 0.05, "damping_ratio": 0.02, "initial_displacement_m": 0.05},)},
+    "slosh_pendulum": {"kind": "slosh", "parts": (
+        {"name": "tank", "model": "pendulum", "mass_kg": 8.0, "position_b_m": (0.0, 0.0, -0.4), "axis_b": (0.0, 0.0, -1.0),
+         "length_m": 0.25, "damping_n_s_m": 0.0},)},
+    "arm": {"kind": "hinged", "parts": (
+        {"name": "upper", "mass_kg": 5.0, "joint_position_b_m": (0.5, 0.0, 0.0), "joint_axis_b": (0.0, 1.0, 0.0),
+         "center_of_mass_b_m": (1.0, 0.0, 0.0), "inertia_kg_m2": (0.05, 0, 0, 0, 0.45, 0, 0, 0, 0.45),
+         "initial_angle_deg": 20.0, "moves": ((20.0, 80.0),), "max_rate_deg_s": 1.0, "max_acceleration_deg_s2": 0.1,
+         "drive_frequency_hz": 0.1, "drive_damping_ratio": 1.0},
+        {"name": "lower", "attached_to": "upper", "mass_kg": 3.0, "joint_position_b_m": (1.5, 0.0, 0.0),
+         "joint_axis_b": (0.0, 0.6, 0.8), "center_of_mass_b_m": (2.0, 0.0, 0.0),
+         "inertia_kg_m2": (0.03, 0, 0, 0, 0.27, 0, 0, 0, 0.27), "initial_angle_deg": 0.0, "moves": ((40.0, -45.0),),
+         "max_rate_deg_s": 1.5, "max_acceleration_deg_s2": 0.2, "drive_frequency_hz": 0.15, "drive_damping_ratio": 0.8})},
+    "boom": {"kind": "sliding", "parts": (
+        {"name": "stage1", "mass_kg": 4.0, "joint_axis_b": (1.0, 0.0, 0.0), "center_of_mass_b_m": (0.6, 0.1, 0.0),
+         "inertia_kg_m2": (0.02, 0, 0, 0, 0.3, 0, 0, 0, 0.3), "moves": ((10.0, 1.0),), "max_speed_m_s": 0.05,
+         "max_acceleration_m_s2": 0.005, "drive_frequency_hz": 0.1, "drive_damping_ratio": 1.0},
+        {"name": "stage2", "attached_to": "stage1", "mass_kg": 2.0, "joint_axis_b": (1.0, 0.0, 0.0),
+         "center_of_mass_b_m": (0.8, 0.1, 0.0), "inertia_kg_m2": (0.01, 0, 0, 0, 0.1, 0, 0, 0, 0.1),
+         "initial_extension_m": 0.2, "moves": ((30.0, 1.1),), "max_speed_m_s": 0.05, "max_acceleration_m_s2": 0.005,
+         "drive_frequency_hz": 0.1, "drive_damping_ratio": 1.0})},
+    "spring_latch": {"kind": "hinged", "parts": (
+        {"name": "wing", "mass_kg": 6.0, "joint_position_b_m": (0.5, 0.0, 0.0), "joint_axis_b": (0.0, 1.0, 0.0),
+         "center_of_mass_b_m": (1.5, 0.0, 0.0), "inertia_kg_m2": (0.1, 0, 0, 0, 2.0, 0, 0, 0, 2.1),
+         "initial_angle_deg": 90.0, "moves": ((10.0, 0.0),), "drive": "spring", "drive_frequency_hz": 0.02,
+         "drive_damping_ratio": 0.3, "latch_frequency_hz": 0.3, "latch_damping_ratio": 0.02},)},
+}
+TUMBLE = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "hub_mass_kg": 80.0,
+          "hub_inertia_kg_m2": BOX_INERTIA, "hub_center_of_mass_b_m": (0.05, -0.03, 0.08), "sigma0": (0.1, -0.2, 0.3),
+          "omega0_rad_s": (0.010, -0.022, 0.015), "seconds": 300.0, "step_s": 0.1, "output_s": 5.0}
+
+#: ATT-08 to ATT-11: a turn to a fixed attitude under control. The control laws are the published ones: Schaub and
+#: Junkins, "Analytical Mechanics of Space Systems", 8.4 (MRP feedback with wheels) and 8.8 (CMGs).
+PYRAMID = tuple((c, s, 0.7071067811865476) for c, s in ((0.7071067811865476, 0.0), (0.0, 0.7071067811865476),
+                                                        (-0.7071067811865476, 0.0), (0.0, -0.7071067811865476)))
+CONTROL = {"mass_kg": 100.0, "inertia_kg_m2": BOX_INERTIA, "sigma0": (0.1, -0.2, 0.3), "omega0_rad_s": (0.004, -0.006, 0.005),
+           "target_sigma": (0.0, 0.1, 0.0), "K": 1.5, "P": 9.0, "step_s": 0.1, "seconds": 300.0, "output_s": 5.0}
+CONTROLLED = {
+    "wheels": {"wheels": [{"axis": axis, "inertia": 0.008, "speed_rpm": speed, "most_torque": 0.2} for axis, speed
+                          in zip(PYRAMID, (500.0, -300.0, 200.0, 100.0), strict=True)]},
+    "wheels_limited": {"wheels": [{"axis": axis, "inertia": 0.008, "speed_rpm": 0.0, "most_torque": 0.03} for axis in PYRAMID]},
+    "wheels_integral": {"wheels": [{"axis": axis, "inertia": 0.008, "speed_rpm": 0.0, "most_torque": 0.2} for axis in PYRAMID],
+                        "Ki": 0.02, "integral_limit": 0.1},
+    "cmg": {"cmgs": [{"gimbal": (x, y, z), "spin": (-y * 2 ** 0.5, x * 2 ** 0.5, 0.0), "wheel_inertia": 0.01,
+                      "gimbal_inertia": 0.01, "speed_rpm": 3000.0} for x, y, z in PYRAMID], "step_s": 0.01, "seconds": 60.0},
+}
