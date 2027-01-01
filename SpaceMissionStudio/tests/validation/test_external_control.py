@@ -84,7 +84,6 @@ def test_the_margins_found_in_runs_are_python_controls():
         **{"sat.fsw_mode": "inertial3D", "sat.control_params": {"K": case["K"], "P": case["P"]}})
     found = control_margins(made, "sat-1", max_gain=10.0)
     limit = 10.0 ** (sampled["gain_db"] / 20.0)
-    print(found.gain_margin, found.gain_unstable, limit, found.delay_margin_steps, found.delay_unstable_steps, theirs["run_delay_steps"])
     off = max(found.gain_margin / limit, limit / found.gain_unstable)
     agrees("CTL-03 margins of a run", "gain margin outside its two runs", max(0.0, 20.0 * math.log10(off)), 0.5, "dB")
     agrees("CTL-03 margins of a run", "delay margin", abs(found.delay_margin_steps - theirs["run_delay_steps"]), 1, "steps")

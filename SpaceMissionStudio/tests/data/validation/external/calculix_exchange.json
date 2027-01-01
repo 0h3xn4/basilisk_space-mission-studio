@@ -1,0 +1,18 @@
+{
+ "reference": "calculix_exchange",
+ "program": "CalculiX 2.24",
+ "made_with": "compliance/validation/external/thermal_refs.py",
+ "made_on": "2027-01-01",
+ "note": "temperature [K] of the heated plate and of the other",
+ "inputs": {
+  "edge_m": 1.0,
+  "thickness_m": 0.01,
+  "gap_m": 0.5,
+  "emissivity": 0.7,
+  "power_w": 400.0,
+  "elements": 10
+ },
+ "results": {
+  "temperatures_k": [267.850565289, 166.125138017]
+ }
+}

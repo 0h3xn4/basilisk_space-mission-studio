@@ -588,7 +588,26 @@ def outages() -> None:
     write("orekit_outages", case, found, "start and end [s] of each outage, and the smallest angle [deg]")
 
 
-JOBS = {"crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def beta() -> None:
+    """THM-06: the Sun's angle to the plane of an orbit that J2 turns; the elements are mean ones."""
+    from org.orekit.attitudes import FrameAlignedProvider
+    from org.orekit.propagation import PropagationType
+    from org.orekit.propagation.analytical import BrouwerLyddanePropagator
+
+    case = cases.BETA
+    start, sun = date(case["epoch_utc"]), CelestialBodyFactory.getSun()
+    first = KeplerianOrbit(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"]))
+    craft = BrouwerLyddanePropagator(first, FrameAlignedProvider.of(eme2000()), 100.0, R_EARTH, GM_EARTH,
+                                      -1.0826266835531513e-3, 0.0, 0.0, 0.0, PropagationType.MEAN, 0.0)
+    rows = []
+    for k in range(round(case["days"]) + 1):
+        when = start.shiftedBy(k * 86400.0)
+        pv = craft.getPVCoordinates(when, eme2000())
+        rows.append([k * 86400.0, 90.0 - math.degrees(Vector3D.angle(pv.getMomentum(), sun.getPosition(when, eme2000())))])
+    write("orekit_beta", case, {"rows": rows}, "time [s], angle of the Sun above the plane of the orbit [deg]")
+
+
+JOBS = {"beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

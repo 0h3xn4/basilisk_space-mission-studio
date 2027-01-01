@@ -299,3 +299,29 @@ COVERAGE = {"tle": TLES["low"][:2], "epoch_utc": "2026-03-01T12:00:00", "days": 
 ENERGY = {"tle": (TLES["low"][0], "2 99001  97.6000 342.0000 0012000 120.3000 239.9000 15.05000000    16"),
           "epoch_utc": "2026-03-01T12:00:00", "hours": 12.0, "area_m2": 0.5, "efficiency": 0.28,
           "load_w": 95.0, "battery_wh": 200.0, "initial": 0.7, "flux_w_m2": 1361.0}
+
+#: THM-01: four boxes far from each other, with each kind of coupling between them. The sunlight is a half sine per orbit.
+NETWORK = {
+    "period_s": 5700.0, "seconds": 22800.0, "sample_s": 600.0, "start_k": 290.0, "flux_w_m2": 1361.0, "infrared_w_m2": 120.0,
+    "boxes": {"bus": {"edge_m": 0.5, "capacity_j_k": 9000.0, "absorptance": 0.25, "emissivity": 0.6, "power_w": 90.0},
+              "radiator": {"edge_m": 0.3, "capacity_j_k": 2500.0, "absorptance": 0.10, "emissivity": 0.85, "power_w": 0.0},
+              "battery": {"edge_m": 0.1, "capacity_j_k": 1800.0, "absorptance": 0.30, "emissivity": 0.3, "power_w": 2.0},
+              "tank": {"edge_m": 0.2, "mass_kg": 6.0, "cp_table": ((-100.0, 600.0), (100.0, 1200.0)), "absorptance": 0.4,
+                       "emissivity": 0.5, "power_w": 0.0}},
+    "value": ("bus", "battery", 0.3), "contact": ("bus", "radiator", 0.004, 200.0),
+    "material": {"ends": ("bus", "tank"), "length_m": 0.2, "section_m2": 0.002, "table": ((-100.0, 100.0), (100.0, 180.0))},
+    "pipe": {"ends": ("tank", "radiator"), "on_w_k": 4.0, "off_w_k": 0.02, "range_c": (-15.0, 90.0)},
+    "link": ("battery", "tank", 0.01), "heater": {"node": "battery", "power_w": 30.0, "on_c": 5.0, "off_c": 12.0}}
+#: THM-02: a hollow box of aluminium sheet, with the Sun on one side.
+SHELL = {"edges_m": (0.4, 0.3, 0.3), "thickness_m": 0.002, "conductivity_w_m_k": 167.0, "density_kg_m3": 2700.0,
+         "specific_heat_j_kg_k": 896.0, "absorptance": 0.3, "emissivity": 0.8, "flux_w_m2": 1361.0, "element_m": 0.05,
+         "fine_m": 0.0125, "start_k": 290.0, "seconds": 3000.0}
+#: THM-03: pairs of plates of 10 mm that see each other whole: the edges [m], the place [m] and the turn [deg, about x].
+PLATES = {"parallel": ((1.0, 1.0), (1.0, 1.0), (0.0, 0.0, 1.0), 0.0), "shifted": ((1.0, 0.6), (0.5, 0.5), (0.4, 0.3, 0.7), 0.0),
+          "upright": ((1.0, 1.0), (1.0, 0.8), (0.0, 0.6, 0.5), -90.0), "tilted": ((0.8, 1.0), (0.6, 0.6), (0.1, 0.3, 0.8), 35.0)}
+#: THM-04: two grey plates face to face in the dark, one of them heated.
+EXCHANGE = {"edge_m": 1.0, "thickness_m": 0.01, "gap_m": 0.5, "emissivity": 0.7, "power_w": 400.0, "elements": 10}
+#: THM-05: a small plate beside a sphere: the distance from the center in radii, and the angles to it [deg].
+SPHERE = {"distances": (1.06, 1.3, 3.0, 6.6), "angles_deg": (0.0, 20.0, 45.0, 70.0, 90.0, 110.0, 130.0)}
+#: THM-06: the angle of the Sun to the plane of an orbit over a year, and the dates of its extremes.
+BETA = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "days": 365.25}

@@ -197,6 +197,5 @@ def test_time_scales_and_rotations_agree_with_orekit():
         for when, matrix in turns.items():
             ours = body_dcm("mars barycenter" if body == "mars" else body, when, [0.0])[0]
             angles.append(np.degrees(np.arccos(np.clip((np.trace(ours @ np.array(matrix).T) - 1.0) / 2.0, -1.0, 1.0))))
-        print(body, angles)
         agrees("TIM-02", f"axes of {body}", max(angles), 0.05, "deg")
     assert tdb_seconds_past_j2000("2026-03-01T06:00:00") > 0.0
