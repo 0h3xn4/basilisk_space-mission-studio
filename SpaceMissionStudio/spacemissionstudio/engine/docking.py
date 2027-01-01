@@ -706,12 +706,13 @@ def series(built: list[Joint], states: dict) -> list:
         one, two = joint.carrier_recorder or states[docking.spacecraft_1], states[docking.spacecraft_2]
         t = np.asarray(one.times(), dtype=float) * 1.0e-9  # [s]
         gaps, angles, forces, torques = (np.zeros(len(t)) for _ in range(4))
-        port_2 = np.asarray(docking.port_2_b_m, dtype=float)
+        port_1, port_2 = (np.asarray(p, dtype=float) for p in (docking.port_1_b_m, docking.port_2_b_m))
+        turn = joined_attitude(docking)
         force_n, about_origin = np.asarray(joint.load_recorder.Fc_N), np.asarray(joint.load_recorder.L2_B2)
         for k, (r_1, sigma_1, r_2, sigma_2) in enumerate(zip(np.asarray(one.r_BN_N), np.asarray(one.sigma_BN),
                                                             np.asarray(two.r_BN_N), np.asarray(two.sigma_BN))):
             dcm_2 = RigidBodyKinematics.MRP2C(sigma_2)
-            gap, angles[k] = separation(docking, r_1, RigidBodyKinematics.MRP2C(sigma_1), r_2, dcm_2)
+            gap, angles[k] = _apart(port_1, port_2, turn, r_1, RigidBodyKinematics.MRP2C(sigma_1), r_2, dcm_2)
             gaps[k], forces[k] = np.linalg.norm(gap), np.linalg.norm(force_n[k])
             torques[k] = np.linalg.norm(about_origin[k] - np.cross(port_2, dcm_2 @ force_n[k]))  # at the port
         joined = np.asarray(joint.joined_recorder.deviceStatus, dtype=float)

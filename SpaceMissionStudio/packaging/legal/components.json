@@ -970,15 +970,16 @@
     {
       "name": "SpaceMissionStudio C++ libraries",
       "version": "the app's own",
-      "licence": "EUPL-1.2",
-      "holder": "SpaceMissionStudio",
+      "licence": "EUPL-1.2 AND ISC",
+      "copyright": "The orbital elements translated from Basilisk: 2016 Autonomous Vehicle Systems Lab, University of Colorado at Boulder",
+      "holder": "SpaceMissionStudio; Autonomous Vehicle Systems Lab, University of Colorado at Boulder",
       "url": "https://github.com/0h3xn4/basilisk_space-mission-studio",
       "type": "library",
-      "licence_basis": "SpaceMissionStudio/cpp, built by packaging/build_core.sh with GCC; Qt is used as shared libraries (LGPL-3.0); GCC's own runtime inside them is covered by the GCC Runtime Library Exception",
+      "licence_basis": "SpaceMissionStudio/cpp, built by packaging/build_core.sh with GCC; cpp/core/orbit_elements.cpp is a translation of two functions of Basilisk's orbitalMotion.py (ISC: the notice in that file, read 2027-01-01) and keeps its notice; Qt is used as shared libraries (LGPL-3.0); GCC's own runtime inside them is covered by the GCC Runtime Library Exception",
       "match": [
         "*spacemissionstudio/_native/libsms_*"
       ],
-      "text_source": "LICENSE of the app, in the package's own dist-info",
+      "text_source": "LICENSE of the app, in the package's own dist-info; the ISC text of Basilisk beside it",
       "platform": "windows"
     },
     {

@@ -98,15 +98,19 @@ class Polyhedron:
         points = np.atleast_2d(np.asarray(points, float))
         inside = np.zeros(len(points), dtype=bool)
         a, b, c = (self.vertices[self.facets[:, k]] for k in range(3))
-        for start in range(0, len(points), chunk):
-            p = points[start:start + chunk, None, :]
+        # A point outside the box around the vertices is outside the body: only the others need the facets.
+        lowest, highest = self.vertices.min(axis=0), self.vertices.max(axis=0)
+        close = np.nonzero(((points >= lowest) & (points <= highest)).all(axis=1))[0]
+        for start in range(0, len(close), chunk):
+            chosen = close[start:start + chunk]
+            p = points[chosen, None, :]
             r1, r2, r3 = a[None] - p, b[None] - p, c[None] - p
             n1, n2, n3 = (np.linalg.norm(r, axis=2) for r in (r1, r2, r3))
             numerator = np.einsum("pij,pij->pi", r1, np.cross(r2, r3))
             denominator = (n1 * n2 * n3 + n1 * np.einsum("pij,pij->pi", r2, r3)
                            + n2 * np.einsum("pij,pij->pi", r3, r1) + n3 * np.einsum("pij,pij->pi", r1, r2))
             total = 2.0 * np.arctan2(numerator, denominator).sum(axis=1)
-            inside[start:start + chunk] = total > 0.5 * _FOUR_PI
+            inside[chosen] = total > 0.5 * _FOUR_PI
         return inside
 
     def _edge_data(self):

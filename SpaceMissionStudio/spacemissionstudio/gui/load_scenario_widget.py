@@ -1397,7 +1397,9 @@ class LoadScenarioWidget(QWidget):
             report(self, f"Could not open the template {path.name}: {exc}")
             return
         wizard = TemplateCustomizeWizard(scenario, spec, self)
-        if wizard.exec() == TemplateCustomizeWizard.DialogCode.Accepted:
+        accepted = wizard.exec() == TemplateCustomizeWizard.DialogCode.Accepted
+        wizard.deleteLater()  # once this click is done (decision FAST-8)
+        if accepted:
             self.scenario_customized.emit(wizard.result_scenario())
 
     def _on_browse_clicked(self) -> None:

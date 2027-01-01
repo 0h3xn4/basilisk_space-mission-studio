@@ -88,7 +88,7 @@ from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
-from .. import dependencies, output_provenance, plugins
+from .. import dependencies, native, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
@@ -931,15 +931,15 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
     ``first_sample_index`` is the recorded index of ``r_bn_n[0]``, for the
     error message when only new samples are passed (see
     ``SimulationService._orbit_elements``).
+
+    The C++ calculation gives the same numbers about 250 times
+    faster (``native.orbit_elements``, decision FAST-2). This code takes the
+    samples that it leaves out, and all of them without the library.
     """
     n = r_bn_n.shape[0]
-    a = np.empty(n)
-    e = np.empty(n)
-    i = np.empty(n)
-    raan = np.empty(n)
-    argp = np.empty(n)
-    true_anomaly = np.empty(n)
-    for k in range(n):
+    elements, samples = _elements_to_fill(n, lambda: native.orbit_elements(mu, r_bn_n, v_bn_n))
+    a, e, i, raan, argp, true_anomaly = elements.values()
+    for k in samples:
         if not (np.all(np.isfinite(r_bn_n[k])) and np.all(np.isfinite(v_bn_n[k]))):
             raise SimulationServiceError(
                 f"the simulated position/velocity became non-physical (NaN/inf) at recorded sample "
@@ -957,7 +957,16 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
         argp[k] = oe.omega
         true_anomaly[k] = oe.f
     _fold_singular_angles(e, i, raan, argp, true_anomaly)
-    return {"a": a, "e": e, "i": i, "raan": raan, "argp": argp, "true_anomaly": true_anomaly}
+    return elements
+
+
+def _elements_to_fill(count: int, in_cpp) -> tuple[dict[str, np.ndarray], Any]:
+    """The arrays of the orbital elements of ``count`` samples, and the
+    samples that the Python code has to fill in: those that ``in_cpp()``
+    leaves out, or all of them where this installation has no C++."""
+    if native.core() is not None:
+        return in_cpp()
+    return {name: np.empty(count) for name in ("a", "e", "i", "raan", "argp", "true_anomaly")}, range(count)
 
 
 _MEAN_ELEMENTS_MIN_INCLINATION_RAD = 1.0e-9  # [rad]
@@ -994,18 +1003,14 @@ def _mean_elements(oe: dict[str, np.ndarray], req: float, j2: float) -> dict[str
     sample at or near that inclination gets finite mean elements (audit of
     2026-10-27), and evaluates it at 1 deg for an orbit within 1 deg of
     i = 0 (or 180) deg, where it divides by ``tan i``; elsewhere it is
-    Basilisk's map unchanged.
+    Basilisk's map unchanged. In C++ where this installation has it, as for
+    :func:`_osculating_elements`.
     """
-    n = oe["a"].shape[0]
-    a = np.empty(n)
-    e = np.empty(n)
-    i = np.empty(n)
-    raan = np.empty(n)
-    argp = np.empty(n)
-    true_anomaly = np.empty(n)
+    elements, samples = _elements_to_fill(oe["a"].shape[0], lambda: native.mean_elements(req, j2, oe))
+    a, e, i, raan, argp, true_anomaly = elements.values()
     osc = orbitalMotion.ClassicElements()
     mean = orbitalMotion.ClassicElements()
-    for k in range(n):
+    for k in samples:
         osc.a = oe["a"][k]
         osc.e = oe["e"][k]
         # clMeanOscMap divides by tan(i), so an EXACTLY equatorial sample
@@ -1037,7 +1042,7 @@ def _mean_elements(oe: dict[str, np.ndarray], req: float, j2: float) -> dict[str
         raan[k] = _wrap_two_pi(mean.Omega)
         argp[k] = _wrap_two_pi(mean.omega)
         true_anomaly[k] = _wrap_two_pi(mean.f)
-    return {"a": a, "e": e, "i": i, "raan": raan, "argp": argp, "true_anomaly": true_anomaly}
+    return elements
 
 
 def _mrp_to_quaternion(sigma: np.ndarray) -> np.ndarray:
@@ -1356,6 +1361,8 @@ class SimulationService:
         # A live_view.LiveFeed: the 3D View shows the run as it goes. Its
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
+        #: What :meth:`run_live` gives ``on_progress`` with each chunk (``long_run.Partials``).
+        self.partials: long_run.Partials = long_run.PARTIALS_EVERY
         self._live_probe = None
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
@@ -4187,8 +4194,8 @@ class SimulationService:
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          live_feed=self.live_feed, debug=self.debug, ground_link=self.ground_link,
-                                          service_class=type(self))
+                                          partials=self.partials, live_feed=self.live_feed, debug=self.debug,
+                                          ground_link=self.ground_link, service_class=type(self))
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 
@@ -4222,7 +4229,7 @@ class SimulationService:
             raise_clear_execution_error(exc)
         return self._extract_results()
 
-    def run_live(self, on_progress: Callable[[ResultSet, float], None],
+    def run_live(self, on_progress: Callable[[ResultSet | None, float], None],
                  live_step_s: float | None = None,
                  should_cancel: Callable[[], bool] | None = None) -> ResultSet:
         """Same as :meth:`run`, except the simulation is executed in small
@@ -4277,6 +4284,9 @@ class SimulationService:
                 default) means never cancel, matching every existing
                 caller's behavior unchanged.
 
+        :attr:`partials` says what ``on_progress`` gets with each chunk. The
+        run and the results it returns are the same with each choice.
+
         Longer than ``SimSettings._MAX_SINGLE_RUN_DAYS``: as :meth:`run`.
         """
         if self.scSim is None and long_run.needs_segments(self.scenario):
@@ -4330,11 +4340,16 @@ class SimulationService:
                 "run_live: %.1f%% complete (t=%.1f s of %.1f s)",
                 100.0 * fraction_complete, next_stop_ns * macros.NANO2SEC, stop_time_s,
             )
-            partial_result = self._extract_results()
+            ended = next_stop_ns >= stop_time_ns or not finished
+            partial_result = None
+            if self.partials == long_run.PARTIALS_EVERY:
+                partial_result = self._extract_results()
+            elif callable(self.partials) and not ended:  # at the end the full results come at once
+                partial_result = self.partials(self._extract_results)
             on_progress(partial_result, fraction_complete)
             if should_cancel is not None and should_cancel():
-                raise SimulationCancelled(partial_result)
-            if next_stop_ns >= stop_time_ns or not finished:
+                raise SimulationCancelled(self._extract_results() if partial_result is None else partial_result)
+            if ended:
                 break
             next_stop_ns = min(next_stop_ns + step_ns, stop_time_ns)
 

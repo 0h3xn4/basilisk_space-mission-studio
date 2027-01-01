@@ -15,14 +15,18 @@
 
 #include "sms_core.h"
 
+#include "csv_rows.h"
 #include "decimation.h"
+#include "orbit_elements.h"
 #include "raycast.h"
 #include "thermal.h"
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <memory>
 #include <new>
+#include <optional>
 #include <stdexcept>
 
 struct sms_scene
@@ -185,6 +189,20 @@ thermalNetwork(const sms_thermal_network& given)
     return made;
 }
 
+/// The elements into their six lists of `count`; 0 without any.
+uint8_t
+put(const std::optional<sms::orbit::Elements>& found, double* lists, int64_t count)
+{
+    if (!found) {
+        return 0;
+    }
+    const std::array values{found->a, found->e, found->i, found->raan, found->argp, found->f};
+    for (std::size_t k = 0; k < values.size(); ++k) {
+        lists[static_cast<int64_t>(k) * count] = values[k];
+    }
+    return 1;
+}
+
 } // namespace
 
 int
@@ -205,6 +223,41 @@ sms_display_indices(const double* values, int64_t count, int64_t max_points, int
         std::copy(keep.begin(), keep.end(), indices);
         *kept = static_cast<int64_t>(keep.size());
     });
+}
+
+int
+sms_orbit_elements(double mu,
+                   const double* position,
+                   const double* velocity,
+                   int64_t count,
+                   int fused,
+                   double* elements,
+                   uint8_t* done)
+{
+    if (count < 0 || (count > 0 && (!position || !velocity || !elements || !done))) {
+        return -1;
+    }
+    for (int64_t k = 0; k < count; ++k) {
+        const auto made =
+            sms::orbit::fromState(mu, taken<3>(position + 3 * k), taken<3>(velocity + 3 * k), fused != 0);
+        done[k] = put(made, elements + k, count);
+    }
+    return 0;
+}
+
+int
+sms_mean_elements(double req_m, double j2, const double* osculating, int64_t count, double* mean, uint8_t* done)
+{
+    if (count < 0 || (count > 0 && (!osculating || !mean || !done))) {
+        return -1;
+    }
+    for (int64_t k = 0; k < count; ++k) {
+        const double* of = osculating + k;
+        const sms::orbit::Elements source{
+            of[0], of[count], of[2 * count], of[3 * count], of[4 * count], of[5 * count]};
+        done[k] = put(sms::orbit::meanOf(req_m, j2, source), mean + k, count);
+    }
+    return 0;
 }
 
 sms_scene*
@@ -311,6 +364,22 @@ sms_scene_nearest(const sms_scene* scene,
         parts[i] = hit.part;
     }
     return 0;
+}
+
+int64_t
+sms_csv_rows(const double* time_s, const double* values, int64_t rows, int64_t columns, char* to, int64_t room)
+{
+    if (rows < 0 || columns < 0 || room < 0 || (rows > 0 && (!time_s || !to || (columns > 0 && !values)))) {
+        return -1;
+    }
+    std::size_t written = 0;
+    const int failed = guarded([&] {
+        const auto n = static_cast<std::size_t>(rows);
+        written = sms::csvRows({time_s, n},
+                               {values, n * static_cast<std::size_t>(columns)},
+                               {to, static_cast<std::size_t>(room)});
+    });
+    return failed != 0 ? -1 : static_cast<int64_t>(written);
 }
 
 int

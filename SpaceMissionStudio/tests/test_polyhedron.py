@@ -156,3 +156,18 @@ def test_the_eros_field_matches_basilisks_polyhedral_model():
         assert acceleration == pytest.approx(np.ravel(model.computeField(point)), rel=1e-10, abs=1e-15)
         # the potential U (a = grad U) is positive; Basilisk gives the energy -U since 2.13.0
         assert potential == pytest.approx(-model.computePotentialEnergy(point), rel=1e-10)
+
+
+def test_points_outside_the_box_around_the_shape_need_no_solid_angles(monkeypatch):
+    """The inside test looks at the facets only for the points in the box
+    around the shape, and finds the same points inside (decision FAST-7)."""
+    cube = _cube()
+    points = np.random.default_rng(4).uniform(-2500.0, 2500.0, (600, 3))  # [m]
+    points[:3] = [[1000.0, 1000.0, 1000.0], [np.nan, 0.0, 0.0], [0.0, 0.0, 999.999]]  # a corner, no number, near a face
+    expected = [bool(cube.solid_angles(point).sum() > 2.0 * np.pi) for point in points]
+    seen = []
+    arctan2 = np.arctan2
+    monkeypatch.setattr(polyhedron.np, "arctan2", lambda y, x: seen.append(len(y)) or arctan2(y, x))
+    assert cube.contains(points).tolist() == expected
+    in_box = (np.abs(points) <= 1000.0).all(axis=1).sum()
+    assert sum(seen) == in_box < len(points) / 2

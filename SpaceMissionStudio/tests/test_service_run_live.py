@@ -178,3 +178,51 @@ def test_run_live_logs_its_progress_at_debug_only(caplog):
     progress = [record for record in caplog.records if "% complete" in record.getMessage()]
     assert len(progress) == len(fractions) > 1
     assert {record.levelno for record in progress} == {logging.DEBUG}
+
+
+@pytest.mark.parametrize("partials", ["every", "chosen", "none"])
+def test_the_partial_results_change_nothing_about_the_run(partials, monkeypatch):
+    """Whatever ``on_progress`` gets with each part of a run, the results are
+    those of a plain run. "none" gives no results on the way and reads them
+    once, at the end. A function chooses the parts, and is not asked for the
+    last one, which the full results follow (decision FAST-1)."""
+    from spacemissionstudio.engine import service as module
+
+    reads = []
+    read = module.SimulationService._extract_results
+    monkeypatch.setattr(module.SimulationService, "_extract_results", lambda self: reads.append(1) or read(self))
+    calls = []
+    service = module.SimulationService(load_scenario(SCENARIO_PATH))
+    asked = []
+    service.partials = partials if partials != "chosen" else (
+        lambda read: asked.append(1) or (read() if len(asked) in (1, 5) else None))
+    result = service.run_live(lambda partial, fraction: calls.append((partial, fraction)))
+    assert [fraction for _, fraction in calls] == sorted(fraction for _, fraction in calls) and calls[-1][1] == 1.0
+    given = [partial for partial, _ in calls if partial is not None]
+    assert len(reads) == len(given) + 1
+    if partials == "every":
+        assert len(given) == len(calls)
+    elif partials == "none":
+        assert not given
+    else:
+        assert [k for k, (partial, _) in enumerate(calls) if partial is not None] == [0, 4]
+        assert len(asked) == len(calls) - 1
+    plain = module.SimulationService(load_scenario(SCENARIO_PATH)).run()
+    assert list(result.series) == list(plain.series)
+    for name, series in plain.series.items():
+        assert np.array_equal(result.series[name].time_s, series.time_s), name
+        assert np.array_equal(result.series[name].data, series.data), name
+
+
+def test_a_cancelled_run_without_partial_results_still_gives_what_it_has():
+    """Cancel keeps what was simulated, also when no part's results were read."""
+    from spacemissionstudio.engine.service import SimulationCancelled, SimulationService
+
+    service = SimulationService(load_scenario(SCENARIO_PATH))
+    service.partials = "none"
+    seen = []
+    with pytest.raises(SimulationCancelled) as cancelled:
+        service.run_live(lambda partial, fraction: seen.append(partial), should_cancel=lambda: len(seen) >= 3)
+    assert seen == [None] * 3
+    times = next(iter(cancelled.value.partial_result.series.values())).time_s
+    assert len(times) > 1

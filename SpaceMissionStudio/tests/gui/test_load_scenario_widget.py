@@ -166,6 +166,30 @@ def test_customize_clicked_emits_nothing_on_cancel(qtbot, monkeypatch):
     assert emitted == []
 
 
+def test_the_customize_wizard_is_freed_after_its_use(qtbot, monkeypatch):
+    """Each wizard has hundreds of widgets: none stays once the click is
+    done (decision FAST-8)."""
+    from PySide6.QtCore import QTimer
+
+    from spacemissionstudio.gui.load_scenario_widget import LoadScenarioWidget
+    from spacemissionstudio.gui.template_wizard import TemplateCustomizeWizard
+
+    widget = LoadScenarioWidget()
+    qtbot.addWidget(widget)
+    shown, freed, emitted = [], [], []
+
+    def accept(wizard):
+        shown.append(wizard.windowTitle())
+        wizard.destroyed.connect(lambda: freed.append(True))
+        return TemplateCustomizeWizard.DialogCode.Accepted
+
+    monkeypatch.setattr(TemplateCustomizeWizard, "exec", accept)
+    widget.scenario_customized.connect(emitted.append)
+    QTimer.singleShot(0, _customize_button(widget, "03 - GEO station-keeping").click)
+    qtbot.waitUntil(lambda: bool(freed))
+    assert len(shown) == len(emitted) == 1 and widget.findChildren(TemplateCustomizeWizard) == []
+
+
 def test_customize_clicked_is_independent_of_the_lists_current_selection(qtbot, monkeypatch):
     """Regression test for the earlier (replaced) design, where a single
     shared "Customize..." button only worked for whatever template was

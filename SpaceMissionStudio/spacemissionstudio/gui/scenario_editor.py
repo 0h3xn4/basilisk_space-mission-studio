@@ -1861,6 +1861,11 @@ class ScenarioEditorWidget(QWidget):
         finally:
             self.opening = opening
 
+    @property
+    def filling(self) -> bool:
+        """:meth:`from_scenario` is setting the fields: ``changed`` comes for each of them."""
+        return self._loading
+
     def _convert_epoch_to_utc(self) -> None:
         """The epoch field was left: an epoch with a UTC offset
         ("2030-01-01T08:30:00+02:00") becomes the same moment in UTC

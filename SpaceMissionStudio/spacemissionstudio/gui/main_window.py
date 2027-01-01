@@ -2162,6 +2162,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         """The wizard's new project once it is in the scenario, else None."""
         accepted = self.exec_firmware_wizard(wizard)
         wizard.wait()
+        wizard.deleteLater()  # once this click is done (decision FAST-8)
         if not accepted or wizard.section is None:
             return None
         self.scenario_editor.set_firmware(wizard.section)
@@ -2823,7 +2824,9 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self._update_window_title()
 
     def _on_scenario_changed(self) -> None:
-        if not self.scenario_editor.typing:  # else when the user pauses (typing_settled, RESP-8)
+        # A letter typed waits for a pause (typing_settled, RESP-8); while a scenario is filled in, each field is a
+        # change, and who fills it refreshes once at the end (FAST-6).
+        if not self.scenario_editor.typing and not self.scenario_editor.filling:
             self._refresh_scenario_explainer()
 
     def _refresh_scenario_explainer(self) -> None:

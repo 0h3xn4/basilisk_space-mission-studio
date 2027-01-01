@@ -285,3 +285,15 @@ def test_a_reserved_command_keeps_its_place_for_the_view_s_action(qtbot):
     assert registry.reserved() == []
     with pytest.raises(KeyError):
         registry.adopt("view.thing", own)
+
+
+def test_the_window_s_modules_do_not_load_basilisk():
+    """Basilisk takes a third of a second to load: a run loads it, or the
+    warm-up after the window is shown, and not the start (decision FAST-3)."""
+    import subprocess
+    import sys
+
+    code = "import sys; import spacemissionstudio.gui.main_window; print('Basilisk' in sys.modules)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=240)  # [s]
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split()[-1] == "False"

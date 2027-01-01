@@ -63,7 +63,7 @@ import math
 import os
 import sys
 import tempfile
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 import typing
@@ -77,6 +77,7 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
                    _prefixed, _require, name_error, problem_text)
 from .attitude_names import SCHEMA_18_FSW_MODES, SUPPORTED_FSW_MODES
 from .epochs import parse_epoch_utc
+from .plain_dict import plain_dict
 from . import budgets as budgets_schema
 from . import cfs as cfs_schema
 from . import firmware as firmware_schema
@@ -4341,7 +4342,7 @@ class Scenario:
                 section.validate(self)
 
     def to_dict(self) -> dict:
-        data = asdict(self)
+        data = plain_dict(self)
         data["mission_sequence"] = [command_dict(command) for command in self.mission_sequence]
         data.pop("configuration")  # read from config_file where the scenario is loaded, never saved
         if not data["scenario_id"]:  # written only when set (audit HF-06): a file without one saves as before
@@ -4872,7 +4873,8 @@ _SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
 )
 
 
-_TYPE_HINTS: dict[type, dict[str, Any]] = {}
+_TYPE_HINTS: dict[type, list[tuple[str, Any]]] = {}  # each field of a dataclass with its declared type
+_PLAIN_TYPES = (str, float, int, bool)  # a value of exactly its declared one of these fits
 
 
 def _describe(value) -> str:
@@ -4936,11 +4938,14 @@ def _check_types(obj, path: str, errors: list[str]) -> None:
     compares it with something."""
     hints = _TYPE_HINTS.get(type(obj))
     if hints is None:
-        hints = _TYPE_HINTS[type(obj)] = typing.get_type_hints(
-            type(obj), vars(sys.modules[type(obj).__module__]) | globals())
-    for f in dataclasses.fields(obj):
-        value, where = getattr(obj, f.name), f"{path}.{f.name}" if path else f.name
-        problem = _type_problem(value, hints.get(f.name, typing.Any))
+        declared = typing.get_type_hints(type(obj), vars(sys.modules[type(obj).__module__]) | globals())
+        hints = _TYPE_HINTS[type(obj)] = [(f.name, declared.get(f.name, typing.Any)) for f in dataclasses.fields(obj)]
+    for name, annotation in hints:
+        value = getattr(obj, name)
+        if annotation in _PLAIN_TYPES and type(value) is annotation:
+            continue
+        where = f"{path}.{name}" if path else name
+        problem = _type_problem(value, annotation)
         if problem:
             errors.append(f"{where}: {problem}")
             continue
