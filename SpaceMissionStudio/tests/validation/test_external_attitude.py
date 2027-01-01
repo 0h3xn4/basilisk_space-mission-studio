@@ -275,5 +275,4 @@ def test_the_torques_of_the_air_the_sunlight_and_a_magnetic_moment(real_earth_or
         if name.startswith("srp"):
             ours, theirs = ours[lit], theirs[lit]
         off = np.linalg.norm(ours - theirs, axis=1) / np.linalg.norm(theirs, axis=1)
-        print(name, off, ours[0], theirs[0], ours[-1]/theirs[-1])
         agrees("ATT-19 magnetic moment" if "magnetic" in name else "ATT-18 faces", f"{name} (relative)", np.max(off), 0.01, "-")

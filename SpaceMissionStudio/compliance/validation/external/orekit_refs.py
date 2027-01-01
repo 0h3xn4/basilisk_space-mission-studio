@@ -524,7 +524,71 @@ def faces() -> None:
           "sunlight, then of air of 1e-12 kg/m^3; torque [N m] of the magnetic moment; all in the body's axes")
 
 
-JOBS = {"density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def crosslink() -> None:
+    """LNK-04: when the signal that arrives now left, the change of its frequency, and the Earth in the way."""
+    from org.orekit.propagation.events import InterSatDirectViewDetector
+
+    case = cases.CROSSLINK
+    start, seconds = date(case["epoch_utc"]), case["seconds"]
+    one, two = (KeplerianPropagator(orbit(case["epoch_utc"], *case[name])) for name in ("first", "second"))
+
+    def place(craft, t: float) -> Vector3D:
+        return craft.getPVCoordinates(start.shiftedBy(t), eme2000()).getPosition()
+
+    def travel(t: float) -> float:
+        """The time [s] that a signal of ``first`` took that reaches ``second`` at ``t``."""
+        took = 0.0
+        for _ in range(10):
+            took = Vector3D.distance(place(two, t), place(one, t - took)) / C_LIGHT
+        return took
+
+    rows = []
+    for k in range(1, round(seconds / case["step_s"])):
+        t = k * case["step_s"]
+        took = travel(t)
+        # Of the wave crests sent in a time, all arrive, in a time that the change of the travel time makes longer.
+        rows.append([t, took, took * C_LIGHT, -case["frequency_hz"] * (travel(t + 0.5) - travel(t - 0.5))])
+    sphere = OneAxisEllipsoid(R_EARTH, 0.0, itrf())
+    other = KeplerianPropagator(orbit(case["epoch_utc"], *case["second"]))
+    detector = InterSatDirectViewDetector(sphere, other).withMaxCheck(30.0).withThreshold(1e-4) \
+        .withHandler(ContinueOnEvent())
+    found = logged(one, detector, start, seconds)
+    write("orekit_crosslink", case, {"rows": rows, "view": [[t, 1.0 if rises else 0.0] for t, rises in found]},
+          "time [s], travel time of the signal [s], range [m], change of its frequency [Hz]; times [s] at which the "
+          "view starts (1) and ends (0)")
+
+
+def outages() -> None:
+    """LNK-05: when the Sun comes within an angle of a satellite that stands over the equator."""
+    case, found = cases.OUTAGE, {}
+    start, sun = date(case["epoch_utc"]), CelestialBodyFactory.getSun()
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    longitude = math.radians(case["longitude_deg"])
+    craft = Vector3D(42164170.0 * math.cos(longitude), 42164170.0 * math.sin(longitude), 0.0)
+    for name, (latitude, east, height) in case["stations"].items():
+        site = earth.transform(GeodeticPoint(math.radians(latitude), math.radians(east), height))
+        line = craft.subtract(site)
+
+        def angle(t: float, site=site, line=line) -> float:
+            return math.degrees(Vector3D.angle(line, sun.getPosition(start.shiftedBy(t), itrf()).subtract(site)))
+
+        rows, before = [], angle(0.0)
+        for k in range(1, round(case["days"] * 1440.0) + 1):
+            now = angle(k * 60.0)
+            if (now < case["angle_deg"]) != (before < case["angle_deg"]):
+                low, high = (k - 1) * 60.0, k * 60.0
+                for _ in range(20):
+                    middle = (low + high) / 2.0
+                    low, high = (middle, high) if (angle(middle) < case["angle_deg"]) == (before < case["angle_deg"]) \
+                        else (low, middle)
+                rows.append(high)
+            before = now
+        found[name] = [[a, b, min(angle(a + (b - a) * i / 200.0) for i in range(201))]
+                       for a, b in zip(rows[::2], rows[1::2], strict=True)]
+    write("orekit_outages", case, found, "start and end [s] of each outage, and the smallest angle [deg]")
+
+
+JOBS = {"crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

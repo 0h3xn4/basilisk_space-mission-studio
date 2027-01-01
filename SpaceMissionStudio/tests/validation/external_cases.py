@@ -275,3 +275,27 @@ MARGIN_RUN = {"K": 4.0, "P": 10.0, "inertia_kg_m2": 10.0, "step_s": 0.5}
 #: CTL-04: a wheel with an imbalance on a free body.
 IMBALANCE = {"mass_kg": 60.0, "inertia_kg_m2": (8.0, 0.4, 0, 0.4, 10.0, 0, 0, 0, 6.0), "wheel_position_m": (0.3, -0.1, 0.2),
              "wheel_axis": (0.0, 0.6, 0.8), "wheel_mass_kg": 2.0, "static_kg_m": 2e-6, "dynamic_kg_m2": 1.5e-7, "speed_rpm": 3000.0}
+
+#: LNK-02: link budgets (power [W], frequency [Hz], gains [dBi], range [m], noise [K], rate [bit/s]).
+BUDGETS = tuple({"power_w": p, "frequency_hz": f, "tx_gain_dbi": gt, "rx_gain_dbi": gr, "range_m": r, "noise_k": t,
+                 "rate_bps": b} for p, f, gt, gr, r, t, b in (
+                     (2.0, 2.2e9, 3.0, 35.0, 1.5e6, 150.0, 2e6), (5.0, 8.2e9, 15.0, 45.0, 6e5, 120.0, 1.5e8),
+                     (20.0, 1.2e10, 32.0, 40.0, 3.9e7, 200.0, 3e7), (1.0, 4.35e8, 0.0, 14.0, 2.4e6, 400.0, 9600.0)))
+#: LNK-03: gases on a slant path: frequencies [GHz], elevations [deg], and the air at the ground [hPa, K, g/m^3].
+GASES = {"frequencies_ghz": (2.2, 8.4, 12.0, 22.2, 26.0, 38.5, 75.0, 94.0), "elevations_deg": (5.0, 10.0, 30.0, 90.0),
+         "air": ((1013.25, 288.15, 7.5), (1000.0, 303.15, 20.0), (850.0, 268.15, 2.0))}
+#: LNK-04: a link between two spacecraft: the range, the change of the frequency and when the Earth is between them.
+CROSSLINK = {"epoch_utc": "2026-03-01T00:00:00", "first": (LEO_R_KM, LEO_V_KM_S),
+             "second": ((0.0, 26560.0, 0.0), (-2.2, 0.0, 3.1)), "frequency_hz": 2.2e9, "seconds": 43200.0, "step_s": 600.0}
+#: LNK-05: the Sun behind a geostationary satellite, as two stations see it.
+OUTAGE = {"epoch_utc": "2026-02-20T00:00:00", "days": 30.0, "longitude_deg": 19.2, "angle_deg": 1.0,
+          "stations": {"berlin": (52.52, 13.4, 40.0), "nairobi": (-1.29, 36.82, 1795.0)}}
+#: COV-01: places that see one spacecraft above an elevation (the centres of cells of 30 deg).
+COVERAGE = {"tle": TLES["low"][:2], "epoch_utc": "2026-03-01T12:00:00", "days": 5.0, "elevation_deg": 10.0,
+            "cell_deg": 30.0, "places": tuple((lat, -180.0 + (k + 0.5) * 360.0 / count) for lat, count in
+                                              ((-75.0, 3), (-45.0, 8), (-15.0, 12), (15.0, 12), (45.0, 8), (75.0, 3))
+                                              for k in range(count))}
+#: PWR-01: a panel that faces the Sun, a constant load and a battery.
+ENERGY = {"tle": (TLES["low"][0], "2 99001  97.6000 342.0000 0012000 120.3000 239.9000 15.05000000    16"),
+          "epoch_utc": "2026-03-01T12:00:00", "hours": 12.0, "area_m2": 0.5, "efficiency": 0.28,
+          "load_w": 95.0, "battery_wh": 200.0, "initial": 0.7, "flux_w_m2": 1361.0}
