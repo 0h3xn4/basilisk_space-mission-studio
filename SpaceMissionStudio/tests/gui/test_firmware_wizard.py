@@ -186,3 +186,24 @@ def test_control_law_in_c_makes_a_project_from_the_controller_test(qtbot, tmp_pa
     firmware._update_buttons()
     firmware.fly_button.click()
     assert window.run_page.sil_form.path_edit.text() == str(program) and not window.run_page.sil_form.consented()
+
+
+def test_the_first_step_says_what_the_starter_files_do_and_what_a_complete_one_needs(qtbot, tmp_path):
+    """Template 07: the empty and the complete flight software each say what
+    their files do. Without a star tracker only the empty one is offered,
+    and it says what is missing (decision CFT-2)."""
+    scenario = _template("07")
+    wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
+    assert "do nothing yet: you write the flight software" in wizard.choice_note.text()
+    wizard.choice_list.setCurrentRow(1)
+    assert wizard.choice().starter and "a flight software that flies the spacecraft" in wizard.choice_note.text()
+    wizard.choice_list.setCurrentRow(4)
+    assert wizard.choice_note.isHidden()
+    wizard.wait()
+
+    craft = scenario.spacecraft[0]
+    craft.sensors = [sensor for sensor in craft.sensors if sensor.kind != "star_tracker"]
+    wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
+    assert not any(choice.starter for choice in wizard.choices)
+    assert "sat-1 also needs a star tracker." in wizard.choice_note.text()
+    wizard.wait()

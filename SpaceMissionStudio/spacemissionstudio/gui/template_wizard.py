@@ -973,8 +973,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Tumble after the separation",
-                intro="The C code stops this turn with the torque rods. Create its files after this, in Software › "
-                      "Firmware.",
+                intro="The C code stops this turn with the torque rods.",
                 fields=[
                     *[WizardField(
                         f"Rate about {axis}", f"The body's rate about its {axis} axis at the start.",

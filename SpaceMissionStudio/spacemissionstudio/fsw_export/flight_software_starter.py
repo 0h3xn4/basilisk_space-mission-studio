@@ -105,7 +105,9 @@ class _Ports:
             "WHEELS": f"fsw_adapter_constant_{self._constant('RWArrayConfig')}",
             "SETUP_RODS": _SETUP_RODS.replace("@CONFIG@", f"fsw_adapter_constant_{rod_config}") if rods and rod_config else
             "    /* This spacecraft has no torque rods that the flight software can command. */\n",
-            "SETUP_SUN_SENSORS": "".join(f"    add_sun_sensor(&data, fsw_adapter_{name}_nHat_B);\n" for name in sun_sensors)
+            "SETUP_SUN_SENSORS": "".join(f"    copy(fsw_adapter_{name}_nHat_B, data.sun_sensor_normal[{k}]);\n"
+                                         for k, name in enumerate(sun_sensors))
+            + (f"    data.sun_sensor_count = {len(sun_sensors)};\n" if sun_sensors else "")
             or "    /* This spacecraft has no Sun sensors. */\n",
             "GYRO": self._input("IMUSensor"),
             "STAR_TRACKER": self._input("STSensor"),

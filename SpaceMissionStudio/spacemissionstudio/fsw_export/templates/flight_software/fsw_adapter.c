@@ -44,14 +44,6 @@ static void copy(const double from[3], double to[3])
     }
 }
 
-static void add_sun_sensor(SpacecraftData *data, const double normal[3])
-{
-    if (data->sun_sensor_count < MAX_SUN_SENSORS) {
-        copy(normal, data->sun_sensor_normal[data->sun_sensor_count]);
-        data->sun_sensor_count++;
-    }
-}
-
 static SpacecraftData spacecraft_data(void)
 {
     SpacecraftData data = {0};
