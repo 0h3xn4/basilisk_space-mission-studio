@@ -817,10 +817,11 @@ def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
     from ..thermal import sweeps
 
     prepared = done.prepared
-    case_name = (args.case or ["nominal"])[0]
-    case = next((c for c in thermal_cases.cases_of(prepared.spacecraft.thermal) if c.name == case_name), None)
+    cases = {c.name: c for c in thermal_cases.cases_of(prepared.spacecraft.thermal)}
+    case_name = args.case[0] if args.case else "nominal" if "nominal" in cases else next(iter(cases), "")
+    case = cases.get(case_name)
     if case is None:
-        print(f"ERROR: {sc_name}: no thermal case named {case_name!r}", file=sys.stderr)
+        print(f"ERROR: {sc_name}: no thermal case named {case_name!r} (cases: {', '.join(cases)})", file=sys.stderr)
         return 1
     try:
         _sweeps_and_sensitivity(args, prepared, case)

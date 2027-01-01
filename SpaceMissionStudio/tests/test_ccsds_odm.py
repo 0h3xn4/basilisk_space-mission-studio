@@ -624,3 +624,20 @@ def test_writing_an_oem_without_states_is_an_odm_error():
         result.add(TimeSeries(f"sat-1.{field}", np.zeros(0), ("x", "y", "z"), np.zeros((0, 3))))
     with pytest.raises(odm.OdmError, match="recorded no states"):
         odm.oem_from_result(result, "2030-01-01T00:00:00", "earth", ["sat-1"])
+
+
+def test_checking_a_long_oem_reads_its_text_once():
+    """E2E-22: the check split the whole text again for each state, so
+    writing the OEM of a run of 260,000 states took over an hour."""
+    class Text(str):
+        splits = 0
+
+        def splitlines(self, *args):
+            Text.splits += 1
+            return super().splitlines(*args)
+
+    text = Text(_example("oem_g11.txt"))
+    states = sum(len(segment.states) for segment in odm.read(text).segments)
+    Text.splits = 0
+    assert not [issue for issue in odm.validate(text) if issue.level == "error"]
+    assert Text.splits < states

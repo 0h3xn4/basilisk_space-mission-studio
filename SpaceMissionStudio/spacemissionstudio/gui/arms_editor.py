@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QTableWidgetItem, QWidget
 from ..schema.arms import HingedSegmentConfig, SlidingSegmentConfig
 from .data_handling_editor import _TableEditor
 from .solar_array_editor import WordDelegate
+from .units import ambiguous_comma_problem, typed_number
 
 # How what moves a joint (schema.arms.DRIVES) reads in the table; a test checks that it covers them all.
 _DRIVE_TEXT = {"motor": "motor", "spring": "spring"}
@@ -106,10 +107,13 @@ def _read(text: str, kind: str):
     if kind == "text":
         return text
     if kind == "number":
-        found = _numbers(text, ",")
-        if len(found) != 1:
+        try:
+            found = typed_number(text)
+        except ValueError:
+            raise ValueError("is not a number") from None
+        if not math.isfinite(found):
             raise ValueError("is not a number")
-        return found[0]
+        return found
     if kind in ("yesno", "drive"):
         words = {"yes": True, "no": False} if kind == "yesno" else {words: key for key, words in _DRIVE_TEXT.items()}
         if text.lower() not in words:
@@ -173,6 +177,9 @@ class _SegmentTable(_TableEditor):
                 if kept is not None and kept[0] == text:
                     values[attribute] = kept[1]
                     continue
+                ambiguous = ambiguous_comma_problem(text) if kind == "number" else ""
+                if ambiguous:
+                    raise ValueError(f"{self._WHAT} row {row + 1}: {header} {ambiguous}")
                 try:
                     values[attribute] = _read(text, kind)
                 except ValueError as problem:

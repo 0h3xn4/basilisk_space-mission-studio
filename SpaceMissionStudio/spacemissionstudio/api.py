@@ -455,9 +455,10 @@ def _thermal_case(scenario, result, spacecraft, case, base_dir):
     from .thermal import analysis, cases as thermal_cases
 
     prepared = analysis.prepare(scenario, result, _spacecraft(scenario, spacecraft), base_dir)
-    chosen = next((c for c in thermal_cases.cases_of(prepared.spacecraft.thermal) if c.name == case), None)
+    cases = {c.name: c for c in thermal_cases.cases_of(prepared.spacecraft.thermal)}
+    chosen = cases.get(case)
     if chosen is None:
-        raise ValueError(f"no thermal case named {case!r}")
+        raise ValueError(f"no thermal case named {case!r} (cases: {', '.join(cases)})")
     return prepared, chosen
 
 

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import copy
 import re
+from types import SimpleNamespace
 from datetime import UTC, datetime
 
 import shiboken6
@@ -539,8 +540,6 @@ class ScenarioEditorWidget(QWidget):
             return
         from ..engine import scenario_explainer
 
-        from types import SimpleNamespace
-
         draft = copy.copy(scenario)
         # The values the configuration file sets, as the Assumptions page read them (no file read here).
         draft.configuration = SimpleNamespace(overrides=self.assumptions_page.overrides())
@@ -570,8 +569,6 @@ class ScenarioEditorWidget(QWidget):
         """The note under Duration: how long the Mission Sequence runs (audit G4)."""
         if self._environment_form is None:
             return
-        from types import SimpleNamespace
-
         from ..engine.scenario_checks import sequence_length_text, sequence_span
 
         try:
@@ -598,6 +595,7 @@ class ScenarioEditorWidget(QWidget):
         self.spacecraft_list.value_marks_made.connect(self._on_value_marks_made)  # before its changed
         self.spacecraft_list.preset_used.connect(self._on_preset_used)
         self.spacecraft_list.import_recorded.connect(self._on_import_recorded)
+        self.spacecraft_list.parts_renamed.connect(self._on_parts_renamed)
         self.spacecraft_list.set_imports_provider(lambda: self._imports)
         self.spacecraft_list.changed.connect(self.changed)
         self.spacecraft_list.changed.connect(self._refresh_monte_carlo_spacecraft_names)
@@ -662,6 +660,14 @@ class ScenarioEditorWidget(QWidget):
 
         studies = self.contact_list.to_list()
         if contact_schema.rename(studies, key, old_name, new_name):
+            self.contact_list.from_list(studies)
+
+    def _on_parts_renamed(self, spacecraft: str, names: dict) -> None:
+        """Parts renamed in a 3D model editor: the contact studies that name them follow."""
+        from ..schema import contact as contact_schema
+
+        studies = self.contact_list.to_list()
+        if contact_schema.follow_part_names(studies, self.docking_list.to_list(), spacecraft, names):
             self.contact_list.from_list(studies)
 
     def _refresh_link_choices(self) -> None:
@@ -1088,6 +1094,54 @@ class ScenarioEditorWidget(QWidget):
         self._rename_in_contact_studies("spacecraft", old_name, new_name)
         self.payloads_group.list.rename_spacecraft(old_name, new_name)
 
+    def _rename_in_other_pages(self, node: _FormNode, kind: str, new_name: str) -> None:
+        """What else names a spacecraft or a station follows its new name, in
+        the same edit: the other spacecraft (the chief of a formation, the
+        station an antenna or an instrument points at, the attitude
+        timeline), the Mission Sequence, the Monte Carlo batch, the export
+        records and the firmware projects. ``schema.references`` finds them,
+        as the JSON page's rename does (decision E2E-D7)."""
+        from ..schema import references
+
+        for other in self._spacecraft_nodes:  # an edit that waits in another form goes in first
+            if other is not node and other.debounce is not None:
+                other.debounce.flush()
+        self.mission_sequence_editor.flush()
+        batch = self.monte_carlo_group
+        batch.flush()
+        old_name = node.config.name
+        before = [*self.spacecraft_list.to_list()]
+        view = SimpleNamespace(
+            spacecraft=copy.deepcopy(before), ground_stations=copy.deepcopy(self.ground_station_list.to_list()),
+            mission_sequence=copy.deepcopy(self.mission_sequence_editor.to_command_list()),
+            monte_carlo=batch.lists(), fsw_exports=copy.deepcopy(self._fsw_exports),
+            firmware=copy.deepcopy(self._firmware), value_marks=[], presets=[], imports=[])
+        names = [new_name if sc.name == old_name else sc.name for sc in before] if kind == "spacecraft" else None
+        rename = references.rename_spacecraft if kind == "spacecraft" else references.rename_ground_station
+        rename(view, old_name, new_name)
+        self._fsw_exports, self._firmware = view.fsw_exports, view.firmware
+        # One edit: the list of the renamed item tells of it (replace_config), so these stay quiet.
+        quiet = [(widget, widget.blockSignals(True)) for widget in
+                 (self.mission_sequence_editor, batch, self.spacecraft_list)]
+        try:
+            if view.mission_sequence != self.mission_sequence_editor.to_command_list():
+                self.mission_sequence_editor.from_command_list(view.mission_sequence)
+            if view.monte_carlo != batch.lists():
+                batch.set_lists(view.monte_carlo)
+            if names is not None:
+                batch.set_spacecraft_names(names, {sc.name: dispersion_nominals(sc) for sc in view.spacecraft})
+            for row, (other, config) in enumerate(zip(self._spacecraft_nodes, view.spacecraft)):
+                if other is node:
+                    continue
+                if config != other.config:
+                    other.config = config
+                    self.spacecraft_list.replace_config(row, config)
+                if id(other) not in self._form_errors:  # a value that is being corrected stays
+                    self._drop_form(other)  # its choices name the spacecraft and the stations
+        finally:
+            for widget, blocked in quiet:
+                widget.blockSignals(blocked)
+
     def _rename_docking_segment(self, old, new) -> None:
         """A port on an arm follows a new name of its segment (schema 44)."""
         from ..schema import docking as docking_schema
@@ -1168,6 +1222,7 @@ class ScenarioEditorWidget(QWidget):
 
             overrides_schema.rename(self._overrides, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name, [sc.name for sc in self.spacecraft_list.to_list()])
+            self._rename_in_other_pages(node, kind, config.name)
         if kind == "spacecraft":
             self._rename_docking_segment(node.config, config)
         node.config = config

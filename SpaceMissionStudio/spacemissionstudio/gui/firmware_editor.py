@@ -47,6 +47,7 @@ from ..schema import firmware as fw
 from .firmware_wizard import parse_defines
 from .record_table import RecordTable
 from .theme import SPACE, set_role
+from .units import typed_number
 from .widgets import ComboBox, SpinBox, connect_while_alive, finish_form
 
 SECTION = "firmware"  # a refused cell's place starts with it
@@ -540,9 +541,9 @@ class ProjectEditor(QWidget):
         project = copy.deepcopy(self._project)
         project.name = self.name.text().strip()
         try:
-            project.rate_hz = float(self.rate.text()) if self.rate.text().strip() else None
-        except ValueError:
-            raise ValueError(f"{SECTION}.{project.id}.rate_hz: {self.rate.text().strip()!r} is not a number") from None
+            project.rate_hz = typed_number(self.rate.text()) if self.rate.text().strip() else None
+        except ValueError as exc:
+            raise ValueError(f"{SECTION}.{project.id}.rate_hz: {exc}") from None
         source = project.source
         source.folder = self.folder.text().strip()
         source.include = _words(self.include.text())

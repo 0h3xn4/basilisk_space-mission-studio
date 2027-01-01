@@ -230,7 +230,6 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.load_scenario_widget.blank_requested.connect(self.on_new)
         # After a crash, Home's Recovered work card (home screen review 2026-12, rule 5): no box at start-up.
         self._recovery_info = None  # an autosave.RecoveryInfo while the card waits for Restore or Discard
-        self._recovery_on_disk = False
         self.load_scenario_widget.recovered_card.restore_requested.connect(self._restore_recovery)
         self.load_scenario_widget.recovered_card.discard_requested.connect(self._discard_recovery)
 
@@ -1508,6 +1507,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.shell.area_changed.connect(self._refresh_compare_if_shown)
         connect_while_alive(self.results_views.currentChanged, self._refresh_compare_if_shown)
         self.scenario_editor.page_tree.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
+        self.scenario_editor.page_tree.title_changed.connect(self._refresh_breadcrumbs)
         self.scenario_editor.mode_changed.connect(self._refresh_breadcrumbs)
         for tabs in (self.results_views, self.run_views, self.reports_views):
             connect_while_alive(tabs.currentChanged, self._refresh_breadcrumbs)

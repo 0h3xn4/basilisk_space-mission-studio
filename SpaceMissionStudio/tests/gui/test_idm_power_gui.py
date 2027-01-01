@@ -84,7 +84,8 @@ def _editor_result(tmp_path, scenario, choice):
     record = next(r for r in scenario.imports if r.target == "model")
     return SimpleNamespace(spacecraft_name=sat.name, model=lambda: sat.model, devices=lambda: None,
                            import_record=lambda: record, device_import=lambda: None,
-                           power_import=lambda: (plan, choice))
+                           power_import=lambda: (plan, choice),
+                           renamed_parts=lambda: {})
 
 
 def test_the_spacecraft_list_sets_the_power_budget_on_the_editor_s_ok(qtbot, tmp_path):

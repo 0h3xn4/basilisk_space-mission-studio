@@ -41,6 +41,14 @@ struct Typed
 /// Nothing for a text that does not start with a number.
 std::optional<Typed> splitTyped(const QString& text);
 
+/// Why `number` is not read when its comma can mean two things ("6,928" is 6928 with a thousands separator and 6.928
+/// with a decimal comma); else an empty text.
+QString ambiguousComma(const QString& number);
+
+/// The number in a cell of a table, with a point or a comma as the decimal sign; nothing for a text that is none.
+/// The caller asks ambiguousComma() first.
+std::optional<double> cellNumber(const QString& text);
+
 /// What a field reads for a number typed with a unit.
 struct Converted
 {

@@ -169,6 +169,9 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
             refs.append(Reference(
                 path=f"monte_carlo.dispersions[{i}]", resource_kind="spacecraft", name=name,
             ))
+    for group in ("requirements", "outcomes"):
+        refs.extend(Reference(path=f"monte_carlo.{group}[{i}]", resource_kind="spacecraft", name=name)
+                    for i, item in enumerate(getattr(scenario.monte_carlo, group)) if item.spacecraft == name)
     for i, record in enumerate(scenario.fsw_exports):
         if record.spacecraft == name:
             refs.append(Reference(path=f"fsw_exports[{i}].spacecraft", resource_kind="spacecraft", name=name))
@@ -311,9 +314,10 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
             sc.roe_formation.chief_spacecraft = new_name
             updated += 1
         updated += _rename_in_timeline(sc, "spacecraft", old_name, new_name)
-    for dispersion in scenario.monte_carlo.dispersions:
-        if dispersion.spacecraft == old_name:
-            dispersion.spacecraft = new_name
+    for item in (*scenario.monte_carlo.dispersions, *scenario.monte_carlo.requirements,
+                 *scenario.monte_carlo.outcomes):
+        if item.spacecraft == old_name:
+            item.spacecraft = new_name
             updated += 1
     for record in scenario.fsw_exports:  # an export record names its spacecraft (audit L14)
         if record.spacecraft == old_name:
@@ -355,6 +359,11 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
     updated += overrides.rename_dispersions(scenario.monte_carlo.dispersions, "spacecraft", old_name, new_name,
                                             [sc.name for sc in scenario.spacecraft])
 
+    from . import solve, sweep  # the variables and goals of the two studies (schemas 29 and 31)
+
+    updated += sweep.rename(getattr(scenario, "sweep", None), "spacecraft", old_name, new_name)
+    updated += solve.rename(getattr(scenario, "solve", None), "spacecraft", old_name, new_name)
+
     target.name = new_name
     return updated
 
@@ -394,6 +403,11 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
 
     updated += overrides.rename(getattr(scenario, "overrides", None), "ground_station", old_name, new_name)
     updated += overrides.rename_dispersions(scenario.monte_carlo.dispersions, "ground_station", old_name, new_name)
+
+    from . import solve, sweep  # the variables and goals of the two studies (schemas 29 and 31)
+
+    updated += sweep.rename(getattr(scenario, "sweep", None), "ground_station", old_name, new_name)
+    updated += solve.rename(getattr(scenario, "solve", None), "ground_station", old_name, new_name)
 
     target.name = new_name
     return updated
@@ -462,6 +476,13 @@ def _part_reference_sites(sc):
         sites.append(("rf_link.antenna_mount.part", sc.rf_link.antenna_mount, "part"))
     if sc.model is not None:
         sites += _model_part_sites(sc.model)
+    return sites + _thermal_part_sites(sc)
+
+
+def _thermal_part_sites(sc) -> list:
+    """The places in the thermal model that name a part of the 3D model:
+    the parts of a node and the faces."""
+    sites = []
     thermal = getattr(sc, "thermal", None)  # the model editor passes a stand-in with the model only
     if thermal is not None:
         for node in thermal.nodes:
@@ -534,6 +555,19 @@ def rename_part(sc, old_name: str, new_name: str) -> int:
             setattr(holder, attribute, new_name)
             updated += 1
     target.name = new_name
+    return updated
+
+
+def follow_part_names(sc, names: dict) -> int:
+    """The thermal model of ``sc`` names the parts of its 3D model:
+    ``names`` gives the new name of each renamed part. Returns how many
+    places changed. (The 3D model editor renames what is in the model.)"""
+    updated = 0
+    for _path, holder, attribute in _thermal_part_sites(sc):
+        new_name = names.get(getattr(holder, attribute))
+        if new_name is not None:
+            setattr(holder, attribute, new_name)
+            updated += 1
     return updated
 
 

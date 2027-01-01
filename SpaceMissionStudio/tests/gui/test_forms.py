@@ -333,6 +333,25 @@ def test_an_edit_in_a_number_field_shows_unsaved_changes_until_saved(window, qtb
     assert not window.windowTitle().endswith("*")
 
 
+def test_save_as_proposes_a_file_name(window, tmp_path, monkeypatch):
+    """E2E-08: Save As had an empty name field. It proposes the scenario's
+    name for a new one, and the file's own name and folder for an open file."""
+    from PySide6.QtWidgets import QFileDialog
+
+    asked = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (asked.append(Path(a[2])), ("", ""))[1]))
+    window.on_new()
+    window.scenario_editor.name_edit.setText("LEO: a/b test")
+    window.on_save_as()
+    copy = tmp_path / "mine.json"
+    copy.write_bytes((_TEMPLATES / "22_starter_first_leo_satellite.json").read_bytes())
+    monkeypatch.setattr(type(window), "_confirm_discard", lambda self, *a, **k: True, raising=False)
+    window._mark_clean()
+    assert window.open_path(copy)
+    window.on_save_as()
+    assert asked == [Path.home() / "LEO- a-b test.json", copy]
+
+
 def test_the_inline_device_and_dispersion_forms_fit(window):
     """A selected device's and dispersion's form, under its list (M4b), fits
     the page at 1280 x 720 with the inspector shown: no sideways scroll, no

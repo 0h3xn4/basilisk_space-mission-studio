@@ -203,3 +203,21 @@ def test_the_packages_leave_both_files_out():
     assert set(names) <= set(setuptools["exclude-package-data"]["spacemissionstudio"])
     manifest = (root / "MANIFEST.in").read_text(encoding="utf-8")
     assert all(f"exclude spacemissionstudio/{name}" in manifest for name in names)
+
+
+def test_celestraks_text_file_can_be_imported_too(no_shipped_files, tmp_path):
+    """E2E-17: CelesTrak gives SW-All as .csv and as .txt. An imported .txt
+    is kept as SW-All.csv, and was then read as a CSV and refused."""
+    shipped = Path(spaceweather.__file__).resolve().parents[1] / "data" / "spaceweather" / "SW-All.txt"
+    if not shipped.exists():
+        pytest.skip("the source checkout's CelesTrak file is not here")
+    installed = spaceweather.import_file(shipped, cache_dir=tmp_path)
+    assert installed == tmp_path / "SW-All.csv"
+    assert spaceweather.load_celestrak(installed).last_observed == spaceweather.load_celestrak(shipped).last_observed
+
+
+def test_a_data_file_that_cannot_be_read_is_named(no_shipped_files, tmp_path):
+    """E2E-17: a damaged file was reported as no file at all."""
+    (tmp_path / "SW-All.csv").write_text("damaged", encoding="utf-8")
+    with pytest.raises(spaceweather.SpaceWeatherMissing, match="SW-All.csv cannot be read.*Fetch or update"):
+        spaceweather.real_data_path("bundled", cache_dir=tmp_path)

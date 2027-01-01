@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from ..engine.facets import box_facets
 from ..schema.scenario import FacetConfig
+from .units import typed_number
 from .widgets import PreciseDoubleSpinBox, precise_spin, finish_form, set_table_look
 
 # (header, FacetConfig attribute, vector index or None)
@@ -170,9 +171,9 @@ class FacetTableWidget(QWidget):
                     values["name"] = text
                     continue
                 try:
-                    number = float(text)
-                except ValueError:
-                    raise ValueError(f"Facet row {row + 1}: {header} {text!r} is not a number") from None
+                    number = typed_number(text)
+                except ValueError as exc:
+                    raise ValueError(f"Facet row {row + 1}: {header} {exc}") from None
                 if index is None:
                     values[attribute] = number
                 else:

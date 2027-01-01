@@ -101,6 +101,7 @@ class PageTree(QWidget):
 
     page_shown = Signal(object)  # the page's widget
     section_shown = Signal(object, str)  # the page's widget and the section's key, after page_shown
+    title_changed = Signal()  # a node has another name (a renamed spacecraft)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -231,6 +232,7 @@ class PageTree(QWidget):
     def set_title(self, item: QTreeWidgetItem, title: str) -> None:
         item.setData(0, _TITLE_ROLE, title)
         self._show_title(item)
+        self.title_changed.emit()
 
     def set_problem_count(self, item: QTreeWidgetItem, count: int, warnings: int = 0) -> None:
         """Show ``count`` problems after the node's title: in the error

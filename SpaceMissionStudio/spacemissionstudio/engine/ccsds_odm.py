@@ -527,6 +527,7 @@ def _check_oem(message: OdmMessage, text: str, issues: list[Issue]) -> None:
         return
     time_systems = set()
     previous_useable_stop = None
+    lines = text.splitlines()
     for segment in message.segments:
         _check_keyword_table(segment.metadata, OEM_METADATA, "Table 5-3", issues, "7.8.9")
         _require(segment.metadata, [k for _b, k, s, _u in OEM_METADATA if s == "M"], "Table 5-3", issues, "metadata")
@@ -551,7 +552,7 @@ def _check_oem(message: OdmMessage, text: str, issues: list[Issue]) -> None:
         for epoch, state, number in zip(segment.epochs, segment.states, [n for n in segment.lines if n > 0]):
             if not _TIME.match(epoch):
                 issues.append(Issue("error", number, "5.2.4.1, 7.5.10", f"epoch {epoch!r} is not a valid time"))
-            raw_values = text.splitlines()[number - 1].split()[1:]
+            raw_values = lines[number - 1].split()[1:]
             if not all(_is_number(v) for v in raw_values):
                 issues.append(Issue("error", number, "7.5.5-7.5.7", "an ephemeris value is not a valid number"))
             if len(state) not in (6, 9):

@@ -123,6 +123,21 @@ def rename(studies, key: str, old_name: str, new_name: str) -> int:
     return len(changed)
 
 
+def follow_part_names(studies, dockings, spacecraft: str, names: dict) -> int:
+    """The parts that can touch follow their new names in the 3D model of
+    ``spacecraft`` (``names``: old to new); returns how many changed."""
+    sides = {docking.name: (docking.spacecraft_1, docking.spacecraft_2) for docking in dockings or []}
+    updated = 0
+    for study in studies or []:
+        first, second = sides.get(study.docking, (study.spacecraft, ""))
+        for owner, key in ((first, "parts_1"), (second, "parts_2")):
+            parts = getattr(study, key)
+            if owner == spacecraft and any(part in names for part in parts):
+                setattr(study, key, [names.get(part, part) for part in parts])
+                updated += sum(part in names for part in parts)
+    return updated
+
+
 def references(studies, name: str) -> list[str]:
     """The paths of the studies that name the spacecraft ``name``."""
     return [f"contact_studies[{index}] ({study.name!r}).spacecraft" for index, study in enumerate(studies or [])

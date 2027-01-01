@@ -282,3 +282,75 @@ def test_the_run_refuses_the_drag_the_check_flags():
     scenario.spacecraft[0].enable_drag = True
     with pytest.raises(SimulationServiceError, match="only wired up for 'earth'"):
         SimulationService(scenario).run()
+
+
+def _rules(scenario) -> list[str]:
+    from spacemissionstudio.engine.scenario_checks import plausibility_warnings
+
+    return [getattr(w, "rule_id", "") for w in plausibility_warnings(scenario) + scenario_warnings(scenario)]
+
+
+def _without_the_sun(scenario):
+    """``scenario`` with nothing but what its attitude needs, and no third bodies."""
+    sc = scenario.spacecraft[0]
+    sc.power = sc.comms_pointing = sc.thermal = sc.station_keeping = None
+    sc.enable_srp = False
+    scenario.gravity.albedo = False
+    scenario.gravity.third_body_perturbers = []
+    return scenario
+
+
+def test_sun_pointing_without_the_sun_is_flagged():
+    """E2E-10: Sun pointing in a scenario that does not track the Sun passed
+    every check, and the spacecraft then never turned."""
+    scenario = _template("07")
+    assert scenario.spacecraft[0].fsw_mode == "sunSafePoint" and "attitude.sun_missing" not in _rules(scenario)
+    scenario.spacecraft[0].sensors = []
+    _without_the_sun(scenario).validate()  # a saved file still opens
+    assert "attitude.sun_missing" in _rules(scenario) and "sensors.sun_missing" not in _rules(scenario)
+    scenario.gravity.third_body_perturbers = ["sun"]
+    assert "attitude.sun_missing" not in _rules(scenario)
+
+
+@pytest.mark.requires_basilisk
+def test_the_run_refuses_what_the_checks_flag():
+    """E2E-11: a coarse sun sensor without the Sun, and actuators without an
+    attitude mode, passed every check, and then the run stopped."""
+    from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
+
+    scenario = _without_the_sun(_template("14"))
+    assert "sensors.sun_missing" in _rules(scenario)
+    with pytest.raises(SimulationServiceError, match="needs 'sun'"):
+        SimulationService(scenario).run()
+
+    scenario = _template("27")
+    assert "attitude.no_mode" not in _rules(scenario)
+    scenario.spacecraft[0].fsw_mode = None
+    assert "attitude.no_mode" in _rules(scenario)
+    with pytest.raises(SimulationServiceError, match="fsw_mode is None"):
+        SimulationService(scenario).run()
+
+
+@pytest.mark.requires_basilisk
+def test_attitude_gains_too_strong_for_the_step_are_flagged():
+    """E2E-12: gains made for a 1 s step, in a run at 30 s, end in a state
+    that is not finite. The check says so first, and the run's message names
+    the gains and the step. The gains of every template are fine."""
+    from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
+
+    for path in sorted((Path(load_scenario.__code__.co_filename).parents[1] / "scenarios" / "templates").glob("*.json")):
+        assert "attitude.gains_too_strong" not in _rules(load_scenario(path)), path.name
+    scenario = _template("06")
+    sc = scenario.spacecraft[0]
+    moment = sc.inertia_kg_m2[0]  # [kg*m^2]
+    step_s = 30.0
+    scenario.sim_settings.dynamics_task_rate_s = step_s
+    scenario.sim_settings.record_interval_s = step_s
+    scenario.sim_settings.duration_days = 0.2
+    sc.omega_bn_b_init_rad_s = [0.01, 0.0, 0.0]
+    sc.control_params = {"K": 0.002 * moment, "P": 1.0 * moment / step_s}  # the rate loop alone is stable below P T / I = 2
+    assert "attitude.gains_too_strong" not in _rules(scenario)
+    sc.control_params = {"K": 0.002 * moment, "P": 4.0 * moment / step_s}
+    assert "attitude.gains_too_strong" in _rules(scenario)
+    with pytest.raises(SimulationServiceError, match="gains K and P"):
+        SimulationService(scenario).run()

@@ -276,15 +276,18 @@ def _check_target(variable: _Targeted, scenario, where: str) -> None:
                  f"{where}: no spacecraft has drag, so the density scale does not act")
 
 
-def rename(section: SweepConfig | None, scope: str, old: str, new: str) -> None:
+def rename(section: SweepConfig | None, scope: str, old: str, new: str) -> int:
     """A spacecraft, ground station or command label renamed: the
-    variables that name it follow."""
+    variables that name it follow; the count."""
     if section is None:
-        return
+        return 0
+    count = 0
     for variable in section.variables:
         if variable.target == old and SWEEPABLE_VALUES.get(variable.value, None) is not None \
                 and SWEEPABLE_VALUES[variable.value].scope == scope:
             variable.target = new
+            count += 1
+    return count
 
 
 def from_dict(data, where: str, record, records, fields_of) -> SweepConfig:

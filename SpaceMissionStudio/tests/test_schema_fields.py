@@ -256,6 +256,8 @@ def test_a_path_reads_as_its_words_and_unit():
     assert fields.readable("sim_settings.duration_days") == ("Duration (Sim settings)", "day")
     assert fields.readable("ground_stations[Kiruna].min_elevation_deg") == ("Min elevation (Kiruna)", "deg")
     assert fields.readable("spacecraft[0].inertia_kg_m2[2]") == ("Inertia[2] (Spacecraft 1)", "kg·m²")
+    # An item's own name stays as the user wrote it (E2E-04: Undo said "Gs-1").
+    assert fields.readable("ground_stations[gs-1]")[0] == "gs-1 (Ground stations)"
     assert fields.readable("name") == ("Name", "")
     assert fields.readable("") == ("", "")
 

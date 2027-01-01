@@ -46,8 +46,10 @@ spacecraft list changes, same live-refresh pattern as the third-body
 
 from __future__ import annotations
 
+import copy
 import math
 import os
+from types import SimpleNamespace
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -1369,6 +1371,25 @@ class MonteCarloGroupWidget(QGroupBox):
         self.dispersion_list.set_spacecraft_names(names, nominals)
         self.outcome_list.set_spacecraft_names(names)
         self.requirement_list.set_spacecraft_names(names)
+
+    def flush(self) -> None:
+        """Apply the edits that wait in the open forms now."""
+        for part in (self.dispersion_list, self.outcome_list, self.requirement_list):
+            part.inline.flush()
+
+    def lists(self) -> SimpleNamespace:
+        """Copies of the dispersions, outcomes and requirements, whatever
+        the batch's other settings are: what names a spacecraft."""
+        return SimpleNamespace(dispersions=copy.deepcopy(self.dispersion_list.to_list()),
+                               outcomes=copy.deepcopy(self.outcome_list.to_list()),
+                               requirements=copy.deepcopy(self.requirement_list.to_list()))
+
+    def set_lists(self, lists: SimpleNamespace) -> None:
+        """Show :meth:`lists` after a name in them changed."""
+        self.dispersion_list.from_list(lists.dispersions)
+        self.outcome_list.from_list(lists.outcomes)
+        self.requirement_list.set_custom_outcomes(self.outcome_list.names())
+        self.requirement_list.from_list(lists.requirements)
 
     def to_dataclass(self) -> MonteCarloConfig:
         """The settings as edited. The batch's settings and dispersions are

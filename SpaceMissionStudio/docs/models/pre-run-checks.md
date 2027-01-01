@@ -85,6 +85,9 @@ Other checks have no threshold. Each has its rule:
     flight software chain has a controller: `attitude.gains_unused`;
   - a steering law that is too fast for its rate servo, so the attitude
     does not settle: `attitude.steering_too_fast`;
+  - gains K and P that are too strong for the attitude control step, so
+    the calculated loop is not stable: `attitude.gains_too_strong`. Only
+    the standard controllers are checked, one axis at a time;
   - a controller of your own whose calculated loop is not stable, or that
     does not fit the flight software's step: `attitude.own_design`;
   - the design checks: `design.fov_obstructed`,
@@ -92,6 +95,13 @@ Other checks have no threshold. Each has its rule:
     `design.envelope_protrusion`, `design.launcher_limit`
     ([Analyses built on the 3D model](model-analyses.md#design-checks-no-run)).
 - **The scenario:**
+  - Sun pointing without the Sun among the third bodies: there is no Sun
+    direction, so the spacecraft never turns to it
+    (`attitude.sun_missing`);
+  - coarse sun sensors without the Sun among the third bodies: the run
+    refuses them (`sensors.sun_missing`);
+  - actuators without an attitude mode to command them: the run refuses
+    them (`attitude.no_mode`);
   - a TLE that the app cannot read (`tle.unreadable`);
   - drag with point-mass gravity (`gravity.drag_point_mass`);
   - the euler integrator, at any step (`step.euler`): a one-day LEO

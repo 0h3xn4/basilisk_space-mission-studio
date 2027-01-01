@@ -45,6 +45,7 @@ from .model_worker import SerialWorker
 from .theme import set_role
 from .theme.dialogs import prepare
 from .thermal_map import prepare_drawing, preview_spec
+from .units import typed_number
 from .widgets import ComboBox, NumberField
 
 #: The table's columns: (heading, tooltip).
@@ -386,9 +387,9 @@ class GenerateThermalDialog(QDialog):
         if not text:
             return None
         try:
-            value = float(text)
-        except ValueError:
-            raise ValueError(f"{part}, {COLUMNS[col][0]}: {text!r} is not a number") from None
+            value = typed_number(text)
+        except ValueError as exc:
+            raise ValueError(f"{part}, {COLUMNS[col][0]}: {exc}") from None
         if not math.isfinite(value) or value <= 0.0:
             raise ValueError(f"{part}, {COLUMNS[col][0]}: give a number above 0, or leave it blank")
         return value

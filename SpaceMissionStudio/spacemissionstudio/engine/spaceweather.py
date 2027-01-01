@@ -164,6 +164,10 @@ class SpaceWeatherError(Exception):
     """
 
 
+class SpaceWeatherMissing(SpaceWeatherError):
+    """No space-weather data is installed: the Reference data window fetches it."""
+
+
 @dataclass
 class ValidationResult:
     ok: bool
@@ -625,11 +629,13 @@ def load_celestrak(path) -> CelestrakData:
     key = (str(path.resolve()), path.stat().st_mtime)
     if key in _LOADED:
         return _LOADED[key]
-    parse = _parse_txt if path.suffix.lower() == ".txt" else _parse_csv
     # A folder, a binary file or a damaged table is reported, not a
     # traceback (audit M12).
     try:
-        updated, daily, monthly = parse(path)
+        # The content tells which of CelesTrak's two formats it is: an imported .txt is kept under a .csv name.
+        with open(path, "rb") as file:
+            text_format = file.read(8) == b"DATATYPE" or path.suffix.lower() == ".txt"
+        updated, daily, monthly = (_parse_txt if text_format else _parse_csv)(path)
     except (OSError, UnicodeDecodeError, ValueError, IndexError) as exc:
         raise SpaceWeatherError(f"could not read {path} as a CelesTrak space-weather file: {exc}") from exc
     observed_ap = [ap_avg for _, _, ap_avg, _, _, kind in daily if kind == "observed" and ap_avg is not None]
@@ -733,13 +739,14 @@ def real_data_path(source: str, local_file_path: str | None = None, cache_dir: P
         return Path(local_file_path)
     if source != "bundled":
         raise SpaceWeatherError(f"unknown space_weather.source {source!r}")
-    best, best_last = None, None
+    best, best_last, unreadable = None, None, ""
     for candidate in (BUNDLED_DATA_PATH, cached_fetch_path("SW-All", cache_dir)):
         if candidate is None or not candidate.exists():
             continue
         try:
             data = load_celestrak(candidate)
-        except SpaceWeatherError:
+        except SpaceWeatherError as exc:
+            unreadable = f"{candidate} cannot be read ({exc})"
             continue
         last_observed = data.last_observed
         if best is None or (last_observed is not None and (best_last is None or last_observed > best_last)):
@@ -747,8 +754,8 @@ def real_data_path(source: str, local_file_path: str | None = None, cache_dir: P
     if best is None:
         if BUNDLED_DATA_PATH.exists():
             return BUNDLED_DATA_PATH  # unreadable: loading it says why
-        raise SpaceWeatherError(f"no space-weather data is installed (this package does not ship CelesTrak's "
-                                f"file); {NO_DATA_HINT}")
+        reason = unreadable or "no space-weather data is installed (this package does not ship CelesTrak's file)"
+        raise SpaceWeatherMissing(f"{reason}; {NO_DATA_HINT}")
     return best
 
 

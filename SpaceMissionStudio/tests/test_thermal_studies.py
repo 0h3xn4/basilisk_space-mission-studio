@@ -197,3 +197,20 @@ def test_the_api_and_the_command_line_reach_the_studies(prepared, tmp_path, caps
     assert mcr.has_summary(tmp_path / "cli") and "wrote the thermal Monte Carlo" in out
     assert "Node limits (monte_carlo.probability_bound: clopper_pearson" in out
     assert re.search(r"^ +battery +operating +10 +30 +6 ", out, re.MULTILINE)
+
+
+def test_the_command_line_studies_without_a_case_take_one_of_the_models(prepared, tmp_path, capsys):
+    """E2E-15: --sensitivity without --case asked for a case named
+    "nominal" and failed, after the whole run, where the model has none."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    scenario = copy.deepcopy(prepared[0])
+    thermal = scenario.spacecraft[0].thermal
+    next(case for case in thermal.cases if case.name == "nominal").name = "design"
+    thermal.monte_carlo = None
+    path = tmp_path / "s.json"
+    path.write_text(scenario_text(scenario), encoding="utf-8")
+    assert cli.main(["thermal", str(path), "--no-sizing", "--sensitivity", _RADIATOR]) == 0
+    assert f"sensitivity in case {thermal.cases[0].name}" in capsys.readouterr().out
+    cli.main(["thermal", str(path), "--no-sizing", "--case", "nominal", "--sensitivity", _RADIATOR])
+    assert "no case named nominal (cases: design" in capsys.readouterr().err

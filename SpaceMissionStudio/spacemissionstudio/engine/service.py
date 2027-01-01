@@ -90,6 +90,7 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import dependencies, native, output_provenance, plugins
 from ..config import models as model_registry, registry
+from ..number_locale import use_decimal_point
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
 from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
@@ -236,41 +237,12 @@ def raise_clear_execution_error(exc: Exception) -> None:
     of letting Basilisk's own bare exception message (e.g. ``std::bad_alloc``
     or ``basic_string::_M_create``) be the only thing the user ever sees.
 
-    Real crash, root-caused by reading Basilisk's own C++ source after a
-    user hit this twice on the same template scenario: a Python exception
-    escaping a SWIG director-overridden ``UpdateState()`` is NOT undefined
-    behavior in this Basilisk version, contrary to what an earlier revision
-    of this comment (and ``engine.orbit_maintenance``'s matching one)
-    assumed -- ``SimThreadExecution``'s worker-thread loop
-    (``architecture/system_model/sim_model.cpp``) wraps every tick in
-    ``catch (...) { threadException = std::current_exception(); }`` and
-    the parent thread re-throws it cleanly via ``std::rethrow_exception``,
-    which SWIG surfaces to Python as an ordinary, catchable ``RuntimeError``
-    -- exactly what reached here.
-
-    The ACTUAL mechanism (also confirmed by reading
-    ``simulation/dynamics/_GeneralModuleFiles/svIntegratorAdaptiveRungeKutta.h``):
-    once the integrated state goes non-finite (NaN/inf) partway through a
-    dynamics tick, ``computeMaxRelativeError()`` returns NaN; the
-    step-acceptance check ``maxRelError <= 1.`` is then always false (every
-    comparison against NaN is false), so ``integrate()``'s ``while (time <
-    startingTime + desiredTimeStep)`` loop never advances `time` and never
-    exits -- ``std::min``/``std::max`` on a NaN argument in that same
-    function also always return the NaN side, so the "shrink the step and
-    retry" fallback can't recover either. The result is a genuine infinite
-    loop, re-evaluating the (still-NaN) state and allocating fresh
-    ``Eigen`` temporaries every iteration, until the process's heap is
-    exhausted -- which is why this surfaces as ``std::bad_alloc`` (a clean
-    allocation failure) on some runs and heap corruption
-    (``basic_string::_M_create``, some unrelated allocation elsewhere
-    tripping over an already-exhausted/corrupted heap) on others: same
-    root cause, whichever allocation happens to be the one that finally
-    fails.
-
-    This can't be prevented from Python -- it happens entirely inside one
-    C++ call with no hook back into Basilisk's own EOM/integrator -- so
-    the best this service can do is turn the resulting crash into a clear,
-    actionable message instead of a bare native exception string.
+    What happens: the state of the run is no longer finite partway through a
+    step. Basilisk's integrators report it since 2.13.0 ("Adaptive
+    Runge-Kutta produced a nonfinite state or truncation error"). Before,
+    the adaptive ones shrank their step without end until the memory was
+    used up, which came out as ``std::bad_alloc`` or
+    ``basic_string::_M_create``.
     """
     from . import overrides as override_engine
 
@@ -278,15 +250,10 @@ def raise_clear_execution_error(exc: Exception) -> None:
     if failure is not None:
         raise SimulationServiceError(failure) from None
     raise SimulationServiceError(
-        f"Basilisk's own simulation stepping failed ({type(exc).__name__}: {exc}). This is almost "
-        f"always caused by the simulated state going non-physical (NaN/inf) partway through a "
-        f"dynamics tick -- e.g. an orbit decaying into the central body, or a runaway commanded "
-        f"force/torque (check any station-keeping/phasing-keeping/constant-thrust configuration, "
-        f"and any Mission Sequence attitude-control block, for a sign error or an unrealistic "
-        f"magnitude). Basilisk's adaptive integrator (rkf45/rkf78) has no way to detect a "
-        f"non-finite local error estimate, so instead of failing cleanly it can spin indefinitely "
-        f"trying to shrink its step size below tolerance, exhausting memory rather than raising a "
-        f"clear error itself."
+        "the run stopped because its state became non-physical: its numbers are no longer finite. The usual causes: attitude "
+        "gains K and P that are too strong for the time step, a time step that is too long for the joints, the "
+        "gyros or the actuators, a thrust or a torque that is much too large, and an orbit that goes into the "
+        f"planet. Shorten the time step first, then look at the gains. Basilisk's message: {type(exc).__name__}: {exc}"
     ) from exc
 
 
@@ -942,12 +909,10 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
     for k in samples:
         if not (np.all(np.isfinite(r_bn_n[k])) and np.all(np.isfinite(v_bn_n[k]))):
             raise SimulationServiceError(
-                f"the simulated position/velocity became non-physical (NaN/inf) at recorded sample "
-                f"{first_sample_index + k} of {first_sample_index + n} -- the propagated dynamics went numerically unstable partway through this "
-                f"run. Common causes: attitude control gains too aggressive for the spacecraft's "
-                f"inertia/initial body rates, an actuator commanding excessive torque/thrust, or "
-                f"sim_settings.dynamics_task_rate_s too coarse for how fast the dynamics involved "
-                f"actually evolve -- not a bug in osculating-element extraction itself."
+                f"the position or the velocity is non-physical (not finite) at recorded sample {first_sample_index + k} of "
+                f"{first_sample_index + n}: the numbers of the run grew without end. The usual causes: attitude "
+                "gains K and P that are too strong for the time step, a torque or a thrust that is much too large, "
+                "and a time step that is too long. Shorten the time step first, then look at the gains."
             )
         oe = orbitalMotion.rv2elem(mu, r_bn_n[k], v_bn_n[k])
         a[k] = oe.a
@@ -1536,6 +1501,7 @@ class SimulationService:
             raise SimulationServiceError(
                 "build() was already called on this SimulationService -- create a new instance per run"
             )
+        use_decimal_point()  # a German or French desktop's comma stops SPICE and the data files' reading (E2E-28)
 
         # Captured here, not lazily in _extract_results(), so it reflects
         # when this run actually STARTED (build() is called exactly once,

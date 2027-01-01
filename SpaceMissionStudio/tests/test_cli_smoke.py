@@ -267,3 +267,17 @@ def test_plan_without_a_subcommand_is_a_usage_error(capsys):
     with pytest.raises(SystemExit) as done:
         cli.main(["plan"])
     assert done.value.code == 2
+
+
+@pytest.mark.parametrize("name, what", [("a-folder", "is a folder"), ("scenario.json", "is not a run")])
+def test_compare_with_something_that_is_no_run_says_what_to_give(tmp_path, capsys, name, what):
+    """E2E-14: a folder gave "[Errno 21] Is a directory" and a scenario
+    file a message about CCSDS keywords."""
+    given = tmp_path / name
+    if given.suffix:
+        given.write_text("{}", encoding="utf-8")
+    else:
+        given.mkdir()
+    assert cli.main(["compare", str(given), str(given)]) != 0
+    message = "".join(capsys.readouterr())
+    assert what in message and "number of a saved run" in message

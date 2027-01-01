@@ -44,7 +44,7 @@ _GOLDEN = Path(__file__).resolve().parent / "golden"
 _UNCATEGORIZED = frozenset({
     "disturbance.aero_force", "disturbance.aero_torque", "disturbance.gravity_gradient_torque",
     "disturbance.magnetic_field_body", "disturbance.magnetic_torque", "disturbance.srp_force",
-    "disturbance.srp_torque", "disturbance.total_torque", "earth.dcm_PN", "impulsive_burn.delta_v_N",
+    "disturbance.srp_torque", "disturbance.total_torque", "impulsive_burn.delta_v_N",
     "impulsive_burn.position_at_burn_N", "impulsive_burn.velocity_before_burn_N", "phasing_keeping.force",
     "roe_formation.delta_v", "roe_formation.drag_da_rate", "roe_formation.min_rn_separation", "roe_formation.roe",
     "roe_formation.roe_error", "roe_formation.state", "roe_formation.target_index", "shading.cells +y",

@@ -217,6 +217,10 @@ def _compared(root: Path, by_number: dict, which: int | Path) -> _Compared:
     if isinstance(which, int):
         run = by_number[which]
         return _Compared(f"run {run.number}", run.scenario, run_store.load_result(root, run), run.provenance)
+    if which.is_dir() or which.suffix.lower() in (".json", ".csv"):
+        raise external_run.ExternalRunError(
+            f"{which} is {'a folder' if which.is_dir() else 'not a run'}. Give the number of a saved run ('spacemissionstudio "
+            "runs' lists them, 'run --save' saves one) or a CCSDS OEM file ('run --oem' writes one)")
     scenario, result = external_run.open_as_run(which)
     return _Compared(which.name, scenario.to_dict(), result, None)
 

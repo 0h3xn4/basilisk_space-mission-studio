@@ -125,6 +125,7 @@ from .problem_location import PROPAGATION, locate
 from .model_choice import ModelChoiceField
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
+from .units import typed_number
 from .value_sheet import NoteList, ValueTable
 from .widgets import (ComboBox, NumberField, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip,
                       set_off_reason)
@@ -659,7 +660,7 @@ class PropagationSetupDialog(QDialog):
         name = names[which]
         overrides = self._configuration.overrides()
         try:
-            value = float(edit.text())
+            value = typed_number(edit.text())
         except ValueError:
             self._show_tolerances()
             return

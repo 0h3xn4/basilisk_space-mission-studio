@@ -21,11 +21,12 @@ the methods moved here unchanged and use the window's attributes as before."""
 
 from __future__ import annotations
 
+import re
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QMessageBox
 from pathlib import Path
 
-from . import autosave
+from . import autosave, file_places
 from . import recent_files
 from .. import history
 from .. import scenario_files
@@ -91,7 +92,6 @@ class DocumentMixin:
         except ScenarioValidationError:
             return
         autosave.write_recovery_file(scenario, self._current_path)
-        self._recovery_on_disk = False  # the file is this session's now; a pending card keeps its copy in memory
 
     def _check_autosave_recovery(self) -> None:
         """Startup offer to restore a previous session's crash-recovery
@@ -99,15 +99,14 @@ class DocumentMixin:
         screen review (2026-12, rule 5) the offer is the Recovered work card
         on Home, not a modal box: the window is usable at once, and the card
         waits for Restore or Discard (:meth:`_restore_recovery`,
-        :meth:`_discard_recovery`). The recovered scenario is read now and
-        kept in memory, so this session's own autosave can write its file
-        meanwhile (decision HOME-5).
+        :meth:`_discard_recovery`). Its file waits for that choice too, also
+        over a restart: this session's own autosave writes another file
+        (decision E2E-D5).
         """
         info = autosave.read_recovery_file()
         if info is None:
             return
         self._recovery_info = info
-        self._recovery_on_disk = True  # until this session's own autosave writes the file
         from . import recent_files
 
         original = info.original_path
@@ -117,11 +116,10 @@ class DocumentMixin:
         self.shell.show_area("home")
 
     def _discard_recovery(self) -> None:
-        """Recovered work › Discard: the copy goes (its file too, while it is still the crash's)."""
-        if getattr(self, "_recovery_on_disk", False):
-            autosave.clear_recovery_file()
+        """Recovered work › Discard: the copy goes, and its file."""
+        if self._recovery_info is not None:
+            autosave.clear_recovery_file(self._recovery_info.file)
         self._recovery_info = None
-        self._recovery_on_disk = False
         self.load_scenario_widget.hide_recovery()
 
     def _restore_recovery(self) -> None:
@@ -151,6 +149,8 @@ class DocumentMixin:
         self._set_scenario_open(True)
         self._refresh_history()
         self._mark_dirty()
+        autosave.write_recovery_file(info.scenario, info.original_path)  # this session's now: still not saved
+        autosave.clear_recovery_file(info.file)
         self.statusBar().showMessage("Restored autosaved changes.")
         show_toast(self, "Restored autosaved changes")
         self.show_view(self.scenario_editor)
@@ -314,7 +314,7 @@ class DocumentMixin:
         self._mark_clean()
         self._set_scenario_open(True)
         self._refresh_history()
-        self.statusBar().showMessage("New blank scenario, in Orbit only: the Scenario page guides the next steps.")
+        self.statusBar().showMessage("New blank scenario: the Scenario page guides the next steps.")
         self.scenario_editor.show_scenario_page()
         self.show_view(self.scenario_editor)
         show_toast(self, "New blank scenario")  # once the page it must not cover is shown (UI-54)
@@ -380,6 +380,7 @@ class DocumentMixin:
         try:
             if Path(path).resolve().parent == TEMPLATES_DIR:
                 return
+            file_places.remember(Path(path).parent)  # the next file dialog starts there
             recent_files.remember(path)
         except OSError:  # the settings file could not be written: the list is a convenience
             _logger.exception("Could not remember %s as a recent scenario", path)
@@ -433,9 +434,13 @@ class DocumentMixin:
         self._save_to(self._current_path)
 
     def on_save_as(self) -> None:
-        # From a template, the dialog starts in the home folder under the
-        # template's file name; otherwise where the dialog last was.
-        start = str(Path.home() / self._current_path.name) if _is_template(self._current_path) else ""
+        # The dialog proposes a name: the file's own, in its folder; from a template or for a new scenario, the
+        # template's file name or the scenario's name, in the home folder.
+        if self._current_path is None:
+            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", self.scenario_editor.name_edit.text()).strip(" .")
+            start = str(Path.home() / f"{name or 'scenario'}.json")
+        else:
+            start = str(Path.home() / self._current_path.name if _is_template(self._current_path) else self._current_path)
         path_str, _selected_filter = QFileDialog.getSaveFileName(self, "Save scenario as", start, _FILE_FILTER)
         if not path_str:
             return

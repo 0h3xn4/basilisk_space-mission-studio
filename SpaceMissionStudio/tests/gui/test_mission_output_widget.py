@@ -330,3 +330,21 @@ def test_the_report_at_the_time_cursor_is_marked_and_a_header_click_moves_the_cu
     assert cursor.time_s == 200.0 and widget.cursor_report_index == 1
     widget.table.view.horizontalHeader().sectionClicked.emit(0)  # the quantity column: no change
     assert cursor.time_s == 200.0
+
+
+def test_the_sun_and_planets_are_named_and_are_no_spacecraft(qtbot):
+    """E2E-18: the Sun and the Earth both read "ephemeris: Inertial
+    Position (EME2000)", so their rows could not be told apart, and the
+    one spacecraft of the run was named on every row."""
+    from spacemissionstudio.engine.results import CommandSummary, ReportEntry
+
+    vector = np.array([1.0, 2.0, 3.0])
+    widget = _widget(qtbot, CommandSummary(reports=[ReportEntry(label="one", t_s=0.0, values={
+        "sat-1.position_N": vector, "ephemeris.sun.position_N": vector, "ephemeris.earth.position_N": vector,
+        "ephemeris.earth.dcm_PN": np.eye(3).ravel()})], commands_executed=1))
+    labels = [line.split("\t")[0] for line in widget.table_text().splitlines()[1:]]
+    assert "Sun Inertial Position (EME2000) X [m]" in labels
+    assert "Earth Inertial Position (EME2000) X [m]" in labels
+    assert "Inertial Position (EME2000) X [m]" in labels
+    assert sum("Earth Rotation Matrix" in label for label in labels) == 9
+    assert len(set(labels)) == len(labels)

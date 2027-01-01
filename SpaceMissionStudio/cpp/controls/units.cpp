@@ -588,6 +588,24 @@ splitTyped(const QString& text)
     return Typed{ match.captured(1), match.captured(2).trimmed() };
 }
 
+QString
+ambiguousComma(const QString& number)
+{
+    static const QRegularExpression pattern(QRegularExpression::anchoredPattern(u"[+-]?[1-9][0-9]{0,2},[0-9]{3}"_s));
+    if (!pattern.match(number).hasMatch())
+        return {};
+    return u"%1 can be read as %2%3 or %2.%3: type it without the comma, or with a point as the decimal sign"_s.arg(
+      number, number.section(u',', 0, 0), number.section(u',', 1));
+}
+
+std::optional<double>
+cellNumber(const QString& text)
+{
+    bool ok = false;
+    const double value = (text.count(u',') == 1 ? QString(text).replace(u',', u'.') : text).toDouble(&ok);
+    return ok && std::isfinite(value) ? std::optional(value) : std::nullopt;
+}
+
 Converted
 convertTyped(const QString& number, const QString& typedUnit, const QString& fieldUnit)
 {

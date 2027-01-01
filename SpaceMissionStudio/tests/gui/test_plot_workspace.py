@@ -456,6 +456,9 @@ def test_the_catalog_nests_topic_spacecraft_group_plot():
         "Power", "sat-1", "Array shading", "Cells shaded, +y outer array")
     assert catalog_path("ephemeris.moon.position_N", "ephemeris.moon.position_N", "Orbit") == (
         "Orbit", None, "Sun, Moon and planets", "Moon position (EME2000)")
+    # The chart of all stations is no spacecraft's (E2E-03: the tree had a node "@access_timeline").
+    assert catalog_path("@access_timeline", "Ground Station Access Timeline", "Link") == (
+        "Link", None, None, "Ground station access timeline")
     assert catalog_path("sat-1.position_N", "Inertial Position (EME2000)", "Orbit") == (
         "Orbit", "sat-1", None, "Inertial Position (EME2000)")
 

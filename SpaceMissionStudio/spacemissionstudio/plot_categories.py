@@ -172,6 +172,21 @@ def _power_display(name: str) -> SeriesDisplay:
     return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
 
 
+def _ephemeris_display(name: str) -> SeriesDisplay | None:
+    """The position and the rotation matrix of the Sun, the Moon or a
+    planet: named by the body, not by a spacecraft."""
+    if not name.startswith("ephemeris."):
+        return None
+    body, _sep, leaf = name.partition(".")[2].rpartition(".")
+    if leaf == "position_N":
+        return SeriesDisplay(f"{body.capitalize()} Inertial Position (EME2000)", "Position", "m", 1.0,
+                             dict(_XYZ_LABELS), standalone_title=True)
+    if leaf == "dcm_PN":
+        return SeriesDisplay(f"{body.capitalize()} Rotation Matrix (EME2000 to Body-Fixed)", "Matrix element",
+                             "-", standalone_title=True)
+    return None
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -617,7 +632,12 @@ def _monte_carlo_display(name: str) -> SeriesDisplay | None:
     if field == "spread":
         return SeriesDisplay("Monte Carlo: Spread from the Batch Mean (1-sigma)", "1-sigma offset", "km", 0.001,
                              dict(_MONTE_CARLO_OFFSETS))
-    component = field.removesuffix("_offset")
+    if field == "altitude_envelope":
+        return SeriesDisplay("Monte Carlo: Altitude, Percentiles of the Runs", "Altitude", "km", 0.001)
+    component = field.removesuffix("_envelope").removesuffix("_offset")
+    if component in _MONTE_CARLO_OFFSETS and field.endswith("_envelope"):
+        return SeriesDisplay(f"Monte Carlo: {_MONTE_CARLO_OFFSETS[component]} Offset, Percentiles of the Runs",
+                             "Offset", "km", 0.001)
     if component in _MONTE_CARLO_OFFSETS:
         return SeriesDisplay(f"Monte Carlo: {_MONTE_CARLO_OFFSETS[component]} Offset from the Batch Mean",
                              "Offset", "km", 0.001)
@@ -724,8 +744,8 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _earth_radiation_display,
-               _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_believed_display, _ephemeris_display, _vector_display, _frame_view_display, _libration_display,
+               _earth_radiation_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display, _joint_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display, _docking_display):
         result = fn(name)
@@ -897,9 +917,12 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
     spacecraft its series belongs to (None for a run-wide one, such as the
     Sun's position), the group of related plots it sits in (None alone),
     and its title with the spacecraft and the group's prefix left out."""
+    if name.startswith("@"):  # a chart of the whole run, not a series (gui.plot_catalog.ACCESS_TIMELINE)
+        return group, None, None, label[:1] + label[1:].lower()
     if name.startswith("ephemeris."):
         body = name.split(".")[1]
-        return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (EME2000)"
+        what = "rotation matrix" if name.endswith(".dcm_PN") else "position (EME2000)"
+        return group, None, "Sun, Moon and planets", f"{body.capitalize()} {what}"
     link = parse_link(name)
     if link is not None:  # a link's plots, grouped by link (engine.links)
         return group, None, f"Link {link[0]}", _LINK_DISPLAYS[link[1]][0][:1] + _LINK_DISPLAYS[link[1]][0][1:].lower()

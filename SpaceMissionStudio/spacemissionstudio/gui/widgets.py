@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import inspect
 import math
-import re
 import weakref
 from dataclasses import dataclass
 from decimal import Decimal
@@ -134,10 +133,6 @@ _STORAGE_DECIMALS = 40
 # Text that is a valid PREFIX of a number while the user is still typing.
 _PARTIAL_NUMBERS = {"", "-", "+", ".", "-.", "+."}
 
-# A comma between one to three digits (not a lone 0) and exactly three
-# more: "6,928" is 6928 with an English thousands separator and 6.928 with
-# a German decimal comma, a factor of 1000 apart (audit 2026-12, HF-04).
-_AMBIGUOUS_COMMA = re.compile(r"[+-]?[1-9][0-9]{0,2},[0-9]{3}")
 
 
 @dataclass(frozen=True)
@@ -311,11 +306,9 @@ class _KeepsOutOfRange:
         number, unit = split
         field_unit = self.suffix().strip()
         unit = "" if unit == field_unit else unit
-        if _AMBIGUOUS_COMMA.fullmatch(number):
-            whole, _, part = number.partition(",")
-            return _Typed(text=text if unit else number, unit=bool(unit), problem=(
-                f"{number} can be read as {whole}{part} or {whole}.{part}: type it without the comma, "
-                "or with a point as the decimal sign"))
+        ambiguous = units.ambiguous_comma_problem(number)
+        if ambiguous:
+            return _Typed(text=text if unit else number, unit=bool(unit), problem=ambiguous)
         if not unit:
             return self._sms_number(number)
         try:

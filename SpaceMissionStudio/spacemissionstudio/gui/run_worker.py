@@ -143,6 +143,21 @@ class DebugRequests(QObject):
         return number
 
 
+def is_missing_reference_data(exc: BaseException) -> bool:
+    """Whether a run failed because reference data is not on this computer:
+    a support file (``KernelError``) or the space weather. The window then
+    offers to fetch it."""
+    from ..engine.kernels import KernelError
+    from ..engine.spaceweather import SpaceWeatherMissing
+
+    seen = 0
+    while exc is not None and seen < 10:  # the service wraps them (raise ... from ...)
+        if isinstance(exc, (KernelError, SpaceWeatherMissing)):
+            return True
+        exc, seen = exc.__cause__, seen + 1
+    return False
+
+
 def _so_far(fraction: float, total_days: float) -> str:
     """``"day 0.40 of 1"``; a run shorter than 0.1 day in minutes or seconds: ``"3.8 of 15 min"``."""
     if total_days >= 0.1:
@@ -244,6 +259,7 @@ class RunWorker(QThread):
         # automatically (the default AutoConnection), so this is safe to
         # connect straight to GUI-thread slots without extra locking.
         self.live = live
+        self.missing_reference_data = False  # it failed for want of data that the window can fetch
         self._cancel_requested = threading.Event()
 
     def request_cancel(self) -> None:
@@ -408,7 +424,9 @@ class RunWorker(QThread):
             # (all the GUI's own error dialog ever shows) can be the ONLY
             # information anywhere about a genuinely unexpected failure,
             # with nothing else to go on, unless this is logged here.
-            _logger.exception("RunWorker failed")
+            self.missing_reference_data = is_missing_reference_data(exc)
+            if not self.missing_reference_data:  # a known cause needs no traceback
+                _logger.exception("RunWorker failed")
             self.failed.emit(failure_text(exc))
             return
         self._end_link(result)

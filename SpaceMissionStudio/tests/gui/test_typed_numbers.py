@@ -203,3 +203,42 @@ def test_the_plan_pages_numbers_read_a_point_on_a_german_desktop(qtbot, german_l
         assert box.value() == 0.25 and box.cleanText() == "0.25"  # [-]
     _type(qtbot, page.sigma_spin, "1.5")
     assert page.sigma_spin.value() == 1.5  # [dB]
+
+
+@pytest.mark.parametrize("text, value", [("12.5", 12.5), (" 12,5 ", 12.5), ("-0,125", -0.125), ("1,5e-3", 1.5e-3),
+                                         ("1250", 1250.0)])
+def test_a_table_cell_reads_a_decimal_comma_as_the_fields_do(text, value):
+    """End-to-end test 2027-01, E2E-27: "12,5" worked in a field and was
+    "not a number" in a table."""
+    from spacemissionstudio.gui.units import typed_number
+
+    assert typed_number(text) == value
+
+
+@pytest.mark.parametrize("text, why", [("1,250", "can be read as 1250 or 1.250"), ("1.250,5", "is not a number"),
+                                       ("1,2,3", "is not a number"), ("abc", "is not a number"), ("", "not a number")])
+def test_a_table_cell_says_why_a_number_is_not_taken(text, why):
+    """A comma that can mean two values, a factor of 1000 apart, is asked about."""
+    from spacemissionstudio.gui.units import typed_number
+
+    with pytest.raises(ValueError, match=why):
+        typed_number(text)
+
+
+def test_the_tables_take_a_decimal_comma(qtbot):
+    """The instruments and the facets, two tables with their own reading."""
+    from spacemissionstudio.gui.data_handling_editor import InstrumentTableWidget
+    from spacemissionstudio.gui.facet_editor import FacetTableWidget
+    from spacemissionstudio.schema.scenario import FacetConfig, InstrumentConfig
+
+    instruments, facets = InstrumentTableWidget(), FacetTableWidget()
+    for table in (instruments, facets):
+        qtbot.addWidget(table)
+    instruments.from_list([InstrumentConfig("camera", 4.0e3)])
+    instruments.table.item(0, 1).setText("12,5")
+    assert instruments.to_list()[0].data_rate_bps == 12500.0
+    facets.from_list([FacetConfig(name="top", area_m2=1.0, normal_b=[0.0, 0.0, 1.0], location_b=[0.0, 0.0, 0.5])])
+    column = next(c for c in range(facets.table.columnCount())
+                  if facets.table.horizontalHeaderItem(c).text().startswith("Area"))
+    facets.table.item(0, column).setText("0,75")
+    assert facets.to_list()[0].area_m2 == 0.75

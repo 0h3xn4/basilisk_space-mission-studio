@@ -26,20 +26,25 @@ crash mid-edit lost unsaved work entirely -- only a CLEAN close
 anything that took the process down before that point (a Basilisk
 crash, a segfault, a killed process) left nothing behind.
 
-This module is deliberately Qt-free (plain functions operating on a
-``Scenario``/dict and a filesystem path) so it's unit-testable without a
-``QApplication`` -- the same "pure logic, thin Qt wiring in
+This module needs no ``QApplication`` (plain functions operating on a
+``Scenario``/dict and a filesystem path, plus ``QLockFile``), so it's unit-testable
+without one -- the same "pure logic, thin Qt wiring in
 ``main_window.py``" split this project already uses elsewhere (e.g.
 ``engine/results.py`` vs ``gui/results_widget.py``). ``main_window.py``
 owns the ``QTimer`` that calls :func:`write_recovery_file` on a tick,
 and the startup check that calls :func:`read_recovery_file`.
 
-One fixed recovery slot, not one per scenario: this app edits exactly
-ONE scenario at a time (a single ``MainWindow``, no MDI/multiple-open
--documents), so there's never more than one "the user's current
-in-progress edit" to recover -- a single file, under a per-user
-directory matching ``logging_setup.py``'s own convention
-(``~/.spacemissionstudio/...``), is all that's needed.
+One recovery file for each running copy of the app: a window edits
+exactly ONE scenario, but a second copy can run beside it (a file
+manager's Open with starts one). With one file for all, a second copy
+offered the first one's live edits as "recovered work", and its Open,
+Save or Discard removed the only copy of them (end-to-end test, E2E-19).
+So the first copy writes ``recovery.json``, the next one
+``recovery-2.json``, and so on, each with a lock beside it that the
+operating system's process list and start-up number (Qt's ``QLockFile``)
+show as left behind after a crash or a power cut. Only files that are
+left behind are offered at the next start, and a file waits there until
+the user chooses Restore or Discard.
 
 Writing it is best-effort: a failure to write (a full disk, a
 permissions problem) must never interrupt the user's actual work or
@@ -64,12 +69,43 @@ from dataclasses import dataclass
 from datetime import datetime, UTC
 from pathlib import Path
 
+from PySide6.QtCore import QLockFile
+
 from ..schema.scenario import Scenario, ScenarioValidationError
 
 _logger = logging.getLogger(__name__)
 
 _AUTOSAVE_DIR = Path.home() / ".spacemissionstudio" / "autosave"
 _RECOVERY_FILE = _AUTOSAVE_DIR / "recovery.json"
+_MOST_FILES = 50  # copies of the app and files left behind, together
+
+_own: tuple | None = None  # (_RECOVERY_FILE when it was taken, this process's file, its QLockFile)
+
+
+def _file(number: int) -> Path:
+    return _RECOVERY_FILE if number == 1 else _RECOVERY_FILE.with_name(f"{_RECOVERY_FILE.stem}-{number}.json")
+
+
+def _lock(file: Path) -> QLockFile | None:
+    """The lock of ``file``, or None while another running copy holds it."""
+    lock = QLockFile(str(file.with_suffix(".lock")))
+    lock.setStaleLockTime(0)  # left behind only when its process has ended, however long that one runs
+    return lock if lock.tryLock(0) else None
+
+
+def _own_file(take: bool) -> Path | None:
+    """This process's recovery file. With ``take``, the first number that
+    nobody uses and where nothing waits for Restore or Discard."""
+    global _own
+    if _own is not None and _own[0] == _RECOVERY_FILE:
+        return _own[1]
+    if not take:
+        return None
+    for file in map(_file, range(1, _MOST_FILES + 1)):
+        if not file.exists() and (lock := _lock(file)) is not None:
+            _own = (_RECOVERY_FILE, file, lock)
+            return file
+    raise OSError(f"no free recovery file in {_AUTOSAVE_DIR}")
 
 
 @dataclass(frozen=True)
@@ -87,6 +123,7 @@ class RecoveryInfo:
     scenario: Scenario
     original_path: Path | None
     saved_at_utc: str
+    file: Path | None = None  # where it was read, for clear_recovery_file
 
 
 def write_recovery_file(scenario: Scenario, original_path: Path | None) -> None:
@@ -105,12 +142,15 @@ def write_recovery_file(scenario: Scenario, original_path: Path | None) -> None:
     }
     try:
         _AUTOSAVE_DIR.mkdir(parents=True, exist_ok=True)
-        _RECOVERY_FILE.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
+        file = _own_file(take=True)
+        part = file.with_suffix(".part")  # a crash while writing leaves the last copy whole
+        part.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
+        part.replace(file)
     except OSError:
-        _logger.warning("Could not write autosave recovery file %s", _RECOVERY_FILE, exc_info=True)
+        _logger.warning("Could not write an autosave recovery file in %s", _AUTOSAVE_DIR, exc_info=True)
 
 
-def clear_recovery_file() -> None:
+def clear_recovery_file(file: Path | None = None) -> None:
     """Called once a clean state is legitimately reached -- a real
     Save, New, Open, or an explicit "discard unsaved changes" --
     everywhere ``gui.main_window.MainWindow`` already marks the editor
@@ -119,18 +159,43 @@ def clear_recovery_file() -> None:
     prompt to restore changes the user already saved or explicitly
     discarded -- exactly the "worse than not having the feature" risk
     the roadmap item itself calls out.
+
+    Without ``file`` it is this process's own. A file left behind by a
+    crash goes only when the user restored or discarded it
+    (``RecoveryInfo.file``).
     """
+    file = file or _own_file(take=False)
+    if file is None:
+        return
     try:
-        _RECOVERY_FILE.unlink()
+        file.unlink()
     except FileNotFoundError:
         pass
     except OSError:
-        _logger.warning("Could not remove autosave recovery file %s", _RECOVERY_FILE, exc_info=True)
+        _logger.warning("Could not remove autosave recovery file %s", file, exc_info=True)
+
+
+def _left_behind() -> list[Path]:
+    """The recovery files that no other running copy of the app writes, the newest first."""
+    own = _own_file(take=False)
+    found = []
+    for file in map(_file, range(1, _MOST_FILES + 1)):
+        try:
+            changed = file.stat().st_mtime
+        except OSError:
+            continue
+        if file != own:
+            lock = _lock(file)
+            if lock is None:
+                continue
+            lock.unlock()
+        found.append((changed, file))
+    return [file for _changed, file in sorted(found, reverse=True)]
 
 
 def read_recovery_file() -> RecoveryInfo | None:
-    """Returns the pending recovery info, or ``None`` if there isn't
-    one. Missing, unreadable, or corrupt (a partially-written file from
+    """Returns the newest recovery info left behind, or ``None`` if there
+    isn't one. Missing, unreadable, or corrupt (a partially-written file from
     a crash mid-write, or a hand-edited one) are all treated the same
     way: nothing to offer -- this feature must never itself crash (or
     block startup) on top of the very crash it exists to help recover
@@ -141,20 +206,24 @@ def read_recovery_file() -> RecoveryInfo | None:
     immediately (e.g. in case the window is closed without otherwise
     touching the scenario).
     """
+    return next((info for info in map(_read, _left_behind()) if info is not None), None)
+
+
+def _read(file: Path) -> RecoveryInfo | None:
     try:
-        text = _RECOVERY_FILE.read_text(encoding="utf-8")
+        text = file.read_text(encoding="utf-8")
     except UnicodeDecodeError:  # not text: raised at start-up before (audit L13)
-        _logger.warning("Autosave recovery file %s is not UTF-8 text -- ignoring", _RECOVERY_FILE)
+        _logger.warning("Autosave recovery file %s is not UTF-8 text -- ignoring", file)
         return None
     except OSError:
         return None
     try:
         envelope = json.loads(text)
     except (ValueError, RecursionError):  # not JSON, or JSON too deep or a number too long to read (audit R5)
-        _logger.warning("Autosave recovery file %s is corrupt -- ignoring", _RECOVERY_FILE)
+        _logger.warning("Autosave recovery file %s is corrupt -- ignoring", file)
         return None
     if not isinstance(envelope, dict):
-        _logger.warning("Autosave recovery file %s is malformed -- ignoring", _RECOVERY_FILE)
+        _logger.warning("Autosave recovery file %s is malformed -- ignoring", file)
         return None
     try:
         from ..schema import migrations  # local import: avoids a cycle at module load time, same as schema.scenario.load_scenario
@@ -164,11 +233,12 @@ def read_recovery_file() -> RecoveryInfo | None:
         scenario.validate()
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError, ScenarioValidationError):
         # Whatever load_scenario turns into a refusal: a malformed copy is ignored, never raised at every start (R5).
-        _logger.warning("Autosave recovery file %s is malformed -- ignoring", _RECOVERY_FILE, exc_info=True)
+        _logger.warning("Autosave recovery file %s is malformed -- ignoring", file, exc_info=True)
         return None
     original_path_str = envelope.get("original_path")
     return RecoveryInfo(
         scenario=scenario,
         original_path=Path(original_path_str) if original_path_str else None,
         saved_at_utc=envelope.get("saved_at_utc", "an unknown time"),
+        file=file,
     )

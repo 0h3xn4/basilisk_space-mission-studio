@@ -360,7 +360,7 @@ def test_a_table_takes_what_the_python_one_takes(editor, name):
     """Added and removed rows, and every kind of text typed in every column, give the same entries or the same problem."""
     choose = random.Random(3)
     tables = [getattr(editor(native, other_spacecraft_names=["chief"]), name) for native in (False, True)]
-    typed = ["", " 7 ", "1e-3", "-0.25", "12 m", "0,5", "1, 2, 3", "1, 2", "yes", "NO", "Sun tracking", "sun_tracking",
+    typed = ["", " 7 ", "1e-3", "-0.25", "12 m", "0,5", "1,500", "1, 2, 3", "1, 2", "yes", "NO", "Sun tracking", "sun_tracking",
              "pendulum", "it's", 'a "b"', "\\", "1234567.891", "facet-2", "housekeeping", "10: 30; 120: -5.5", "10: 30;", "10, 30", "1, 0, 0, 0, 2, 0, 0, 0, 3",
              "1, 0.5, 0, 0.5, 2, 0, 0, 0, 3"]
 
