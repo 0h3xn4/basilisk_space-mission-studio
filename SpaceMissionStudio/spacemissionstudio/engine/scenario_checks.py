@@ -634,6 +634,13 @@ def _control_design_warnings(scenario) -> list[str]:
             warnings.append(Finding(
                 f"{sc.name}: the steering law is too fast for the rate servo, so the attitude does not settle: make "
                 "the steering law's K1 smaller or the rate servo's P larger", "attitude.steering_too_fast"))
+        step_s = scenario.sim_settings.fsw_rate_s()  # [s]
+        if sc.inertia_kg_m2 and designed_controller.standard_gains_unstable(sc, sc.inertia_kg_m2, step_s):
+            gains = control_gains.applied_gains(sc.control_params, sc.inertia_kg_m2)
+            warnings.append(Finding(
+                f"{sc.name}: the attitude gains (K {gains['K']:.3g}, P {gains['P']:.3g}) are too strong for the flight "
+                f"software's step of {step_s:g} s, so the attitude error grows at each step until the run fails -- "
+                "lower K and P, or shorten the step", "attitude.gains_too_strong", actual=f"{step_s:g} s"))
         if fs.DESIGNED in own and sc.inertia_kg_m2:
             reason = designed_controller.problem(sc, sc.inertia_kg_m2, scenario.sim_settings.fsw_rate_s())
             if reason:
@@ -1117,10 +1124,37 @@ def _arm_warnings(sc, scenario) -> list[Finding]:
     return found + [Finding(note, "arms.late_move") for note in arms.late_moves(sc, run_s)]
 
 
+def _sun_missing_warnings(sc, scenario) -> list[Finding]:
+    """What needs the Sun's position in a scenario that does not track the
+    Sun (a third body, or the central body): a coarse sun sensor, which the
+    run refuses, and Sun pointing, whose guidance then never turns the
+    spacecraft."""
+    gravity = scenario.gravity
+    if "sun" in gravity.third_body_perturbers or gravity.central_body == "sun":
+        return []
+    found = []
+    css = [s.name for s in sc.sensors if s.kind == "coarse_sun_sensor"]
+    if css:
+        found.append(Finding(f"{sc.name}: the coarse sun sensor {css[0]!r} needs the Sun's position, so the run stops "
+                             "before it starts -- add the Sun to the third bodies (gravity.third_body_perturbers)",
+                             "sensors.sun_missing"))
+    if sc.fsw_mode == "sunSafePoint":
+        found.append(Finding(f"{sc.name}: Sun pointing has no Sun direction, so the spacecraft never turns to the Sun "
+                             "-- add the Sun to the third bodies (gravity.third_body_perturbers)",
+                             "attitude.sun_missing"))
+    return found
+
+
 def _spacecraft_warnings(sc, scenario=None) -> list[str]:
     warnings = []
     axis = _sun_axis(sc)
     css = [s for s in sc.sensors if s.kind == "coarse_sun_sensor"]
+    if scenario is not None:
+        warnings += _sun_missing_warnings(sc, scenario)
+    if sc.actuators and sc.fsw_mode is None:  # the run refuses it (engine.service, _build_attitude)
+        warnings.append(Finding(f"{sc.name}: it has actuators but no attitude mode (fsw_mode) to command them, so the "
+                                "run stops before it starts -- choose an attitude mode, or remove the actuators",
+                                "attitude.no_mode"))
     if axis is not None and css and np.linalg.norm(axis) > 0:
         axis = axis / np.linalg.norm(axis)
 

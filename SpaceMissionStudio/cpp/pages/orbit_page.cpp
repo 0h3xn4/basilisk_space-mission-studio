@@ -73,9 +73,11 @@ classicalElements(Form& form)
     form.slot("inclination_deg mark");
     form.button("inclination_deg compute",
                 "Compute Sun-sync inclination for this altitude",
-                "Overwrites Inclination above with the exact value whose J2 secular nodal regression rate matches the "
+                "Overwrites Inclination above with the value whose J2 secular nodal regression rate matches the "
                 "Sun's own apparent motion, computed from the Semi-major axis and Eccentricity above "
-                "(engine.orbit_design.sun_synchronous_inclination_deg()).");
+                "(engine.orbit_design.sun_synchronous_inclination_deg()). It leaves out that the Earth's axis has "
+                "moved since 2000: in 2030 the local time can drift by up to half an hour a year. Orbit › Orbit "
+                "design includes it.");
     auto* ltan = new NumberField(0, 24, 10.5, 2, "h LTAN");
     ltan->setSingleStep(0.5);
     ltan->setMaximumWidth(kNumberWidth);

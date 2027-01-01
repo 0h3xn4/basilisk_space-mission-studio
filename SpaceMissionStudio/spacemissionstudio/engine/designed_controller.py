@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema.attitude_names import SCHEMA_18_FSW_MODES
 from ..schema.designed_controller import (AXES, MAX_FILTERS, MAX_STATES, DesignedControllerConfig,
                                           StateSpaceConfig, TorqueFilterConfig)
 from ..schema.flight_software import CONTROL, DESIGNED
@@ -327,6 +328,23 @@ def problem(sc, inertia_kg_m2, step_s: float) -> str:
         return str(error)
     grows = np.abs(np.linalg.eigvals(closed)).max() > 1.0 + 1.0e-6
     return "the calculated loop is not stable: a small attitude error grows" if grows else ""
+
+
+def standard_gains_unstable(sc, inertia_kg_m2, step_s: float) -> bool:
+    """Whether a small attitude error grows with the gains of the app's own
+    controller (mrpFeedback) at the flight software's step. ``False`` for a
+    spacecraft that flies another controller."""
+    section = sc.flight_software
+    if (not sc.fsw_mode or sc.fsw_mode in SCHEMA_18_FSW_MODES
+            or (section is not None and next(iter(section.modules(CONTROL)), None) is not None)):
+        return False
+    gains = control_gains.applied_gains(sc.control_params, inertia_kg_m2)
+    try:
+        made = table(DesignedControllerConfig(kp=[gains["K"] / 4.0] * 3, kd=[gains["P"]] * 3), step_s)
+        closed = _closed_loop(made, inertia_kg_m2, 0)[0]
+        return bool(np.abs(np.linalg.eigvals(closed)).max() > 1.0 + 1.0e-6)
+    except (ValueError, np.linalg.LinAlgError):  # gains or an inertia that the other checks report
+        return False
 
 
 def lines(loop: Loop) -> list[tuple[list[str], AxisMargins]]:

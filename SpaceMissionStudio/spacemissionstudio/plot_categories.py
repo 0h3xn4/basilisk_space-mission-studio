@@ -897,6 +897,8 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
     spacecraft its series belongs to (None for a run-wide one, such as the
     Sun's position), the group of related plots it sits in (None alone),
     and its title with the spacecraft and the group's prefix left out."""
+    if name.startswith("@"):  # a chart of the whole run, not a series (gui.plot_catalog.ACCESS_TIMELINE)
+        return group, None, None, label[:1] + label[1:].lower()
     if name.startswith("ephemeris."):
         body = name.split(".")[1]
         return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (EME2000)"

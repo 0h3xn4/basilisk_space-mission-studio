@@ -553,10 +553,11 @@ class OrbitIcWidget(QWidget):
         sso_incl_button = QPushButton("Compute Sun-sync inclination for this altitude")
         self.sso_inclination_button = sso_incl_button
         sso_incl_button.setToolTip(
-            "Overwrites Inclination above with the exact value whose J2 secular nodal "
-            "regression rate matches the Sun's own apparent motion, computed from the "
-            "Semi-major axis and Eccentricity above (engine.orbit_design"
-            ".sun_synchronous_inclination_deg())."
+            "Overwrites Inclination above with the value whose J2 secular nodal regression "
+            "rate matches the Sun's own apparent motion, computed from the Semi-major axis "
+            "and Eccentricity above (engine.orbit_design.sun_synchronous_inclination_deg()). "
+            "It leaves out that the Earth's axis has moved since 2000: in 2030 the local time "
+            "can drift by up to half an hour a year. Orbit › Orbit design includes it."
         )
         form.addRow(sso_incl_button)
 

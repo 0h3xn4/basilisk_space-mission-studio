@@ -752,7 +752,9 @@ def readable(path: str, root: str = "Scenario") -> tuple[str, str]:
             where[-1:] = [f"{where[-1] if where else ''} {int(item) + 1}".strip()]
         else:  # a named one stands for its list: "my-sat", not "spacecraft my-sat"
             where[-1:] = [item]
-    label = _words(leaf) + (f"[{index}]" if index is not None else "")
+    # A named item is the user's own name, kept as it is ("gs-1", not "Gs-1").
+    words = _words(leaf) if parts[-1][0] else leaf
+    label = words + (f"[{index}]" if index is not None else "")
     if where:
         label += f" ({' › '.join(where)})"
     unit = found.unit if found is not None else unit_of(leaf)

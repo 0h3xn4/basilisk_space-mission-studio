@@ -21,6 +21,7 @@ the methods moved here unchanged and use the window's attributes as before."""
 
 from __future__ import annotations
 
+import re
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QMessageBox
 from pathlib import Path
@@ -314,7 +315,7 @@ class DocumentMixin:
         self._mark_clean()
         self._set_scenario_open(True)
         self._refresh_history()
-        self.statusBar().showMessage("New blank scenario, in Orbit only: the Scenario page guides the next steps.")
+        self.statusBar().showMessage("New blank scenario: the Scenario page guides the next steps.")
         self.scenario_editor.show_scenario_page()
         self.show_view(self.scenario_editor)
         show_toast(self, "New blank scenario")  # once the page it must not cover is shown (UI-54)
@@ -433,9 +434,13 @@ class DocumentMixin:
         self._save_to(self._current_path)
 
     def on_save_as(self) -> None:
-        # From a template, the dialog starts in the home folder under the
-        # template's file name; otherwise where the dialog last was.
-        start = str(Path.home() / self._current_path.name) if _is_template(self._current_path) else ""
+        # The dialog proposes a name: the file's own, in its folder; from a template or for a new scenario, the
+        # template's file name or the scenario's name, in the home folder.
+        if self._current_path is None:
+            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", self.scenario_editor.name_edit.text()).strip(" .")
+            start = str(Path.home() / f"{name or 'scenario'}.json")
+        else:
+            start = str(Path.home() / self._current_path.name if _is_template(self._current_path) else self._current_path)
         path_str, _selected_filter = QFileDialog.getSaveFileName(self, "Save scenario as", start, _FILE_FILTER)
         if not path_str:
             return
