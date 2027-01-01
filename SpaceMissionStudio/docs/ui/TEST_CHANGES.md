@@ -7459,3 +7459,48 @@ No test was removed or made weaker.
   ground link is the first page beside the manual with a picture, and
   `scripts/sync_help.py` did not copy it.
 - No older test changed.
+
+## The workarounds that Basilisk 2.13.0 no longer needs (2027-01-01, B213-12 to B213-14)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `test_planet_rotation.py` | Checks of the app's mid-step orientation: the rotation of a spinning frame, the repair of a stretched matrix, the untouched SPICE message | A two-body day against Kepler at several steps, and that the gravity model reads the same SPICE message as the other models | Basilisk turns the planet (B213-12) |
+| `test_prince_dormand.py` | dp87 within 0.5 m of Kepler at 600 s and 1800 s, rkf78 over 1 km off at 1800 s; only dp87 had the exact mid-step orientation; the app's rotation of a spinning frame | dp87 within 0.02 m, rkf78 between 1 m and 20 m off. The two checks of the app's orientation are gone | The same |
+| `test_scenario_checks.py` | The warning about a long step gave 11 m at 300 s and 8.6 km at 1800 s | The newly measured distances | The same |
+| `test_gravity_field.py`, `test_task_rates.py`, `test_pipeline.py`, `test_build_journal.py`, `test_deep_trace.py`, `gui/test_deep_trace_gui.py`, `test_cli.py`, `test_script_export.py`, `test_no_python_in_timed_paths.py` | Named the modules `midStepOrientation_*` and `geodeticProxy_*` | Name the modules that a run has now | The modules are gone |
+| `test_geodesy.py` | The stand-in position had the geodetic altitude and latitude on a sphere | Basilisk's atmosphere, with the radii of `use_wgs84`, gives the density at the geodetic altitude | B213-13 |
+| `test_offline.py` | Importing Basilisk through the app made no connection to another computer, and the proxy settings came back; two copies of the guard did not call each other | Importing it tries no connection and no name lookup at all | B213-14. The guard is gone, and its two own tests with it |
+| `test_network.py` | The audit of network code allowed `_offline.py` | It no longer does | The same |
+| `cpp/tests/test_native_step_modules.py` | The C++ and the Python version of the mid-step orientation and the stand-in position agree | Those of the module for the axes of a gravity field agree | B213-12, B213-13 |
+| `cpp/tests/test_native_modules.py` | Places for the Jacchia-Roberts model on a sphere; 142 densities above 0 | Places at geodetic heights; every density below 2000 km is above 0 | The model calculates the geodetic altitude itself. Near 2500 km its density can round to 0 |
+| `test_golden_outputs.py` | – | The golden files are written again | `docs/changes.md`, 2027-01-01 |
+| `test_template_claims.py`, template 37 | 1 of 30 cases loses more than 19 m, with a bound of 0.12 | 2 of 30 cases, with a bound of 0.17, as the text of the template says now | The same seed draws other drag coefficients and masses, because a run has fewer modules |
+| `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_cfs_run.py` | Without the C++ modules, a step had more than 100 calls of Python | More than 50 | Two Python modules are gone, so a step has 57 calls. The check only shows that the count works |
+
+## The end-to-end test before release 2.40.0 (2027-01-01, E2E-D5)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `gui/test_home_start.py`, `test_recovered_work_is_a_card_on_home_not_a_box` | This session's autosave replaces the file of the crash | The file of the crash stays until Restore or Discard; the session writes one of its own | Two copies of the app, or other work first, lost the recovered work (E2E-19) |
+
+- `tests/test_series_categories.py`: `earth.dcm_PN` is no longer in the
+  list of series without a category. The plot of the Earth's rotation
+  matrix has a title and a unit now.
+
+## A faster app (2027-01-01)
+
+- `tests/gui/test_value_mark_views.py`,
+  `test_a_generated_constellation_is_marked_computed`: the stand-in for the
+  constellation dialog has `deleteLater()` too, as each Qt dialog has. The
+  window calls it now, so that the dialog gives its memory back (decision
+  FAST-8). What the test checks is the same.
+
+## The visual review of January 2027 (2027-01-01, LK-1 to LK-22)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `tests/gui/test_look.py` | – | New: the group title, a form narrower than its page, a wrapping row, an empty list, the picture of each template, the side bar at 1280 x 720, the status bar, nine digits, labels of the Sky View, the Customize window, the sort arrow | The fixes of the review |
+| `tests/gui/test_home_palette_run.py::test_a_card_is_as_tall_as_its_title_and_kind_and_has_no_buttons` | A card is as tall as its texts | As tall as its texts or its picture, whichever is taller | A card has a picture (LK-10) |
+| `tests/gui/test_sky_view_widget.py::test_the_sky_view_shows_the_run_and_follows_the_time_cursor` | Read the heading "Earth exclusion [deg]" on one line | Reads it with its line break as a space | Headings of two lines (LK-12) |
+| `tests/gui/test_window_fits_the_screen.py::test_a_page_larger_than_the_window_scrolls` | Opened the Timeline, whose row of kinds was wider than the window | Opens Orbit and lifetime | The Timeline's kinds wrap, so its page is no longer wider (LK-8) |
+| `cpp/tests/test_native_style.py` | – | Compares more controls in both looks: a form with labels, a group that is off, a button with an icon | LK-1, LK-2, LK-4 |
