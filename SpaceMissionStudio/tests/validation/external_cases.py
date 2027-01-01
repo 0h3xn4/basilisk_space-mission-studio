@@ -405,3 +405,28 @@ CIRCUITS = {"coil": {"ohm": 30.0, "henry": 0.012, "volts": (14.0, 14.0, -7.0, 0.
             "period_s": 0.001}
 #: PNT-01: probabilities, and lengths of a window in periods of a sinusoid.
 POINTING = {"probabilities": (0.6827, 0.9, 0.95, 0.9973), "windows": (0.1, 0.3, 0.5, 0.8, 1.0, 1.3, 2.5)}
+#: ATT-20: an attitude timeline: when an entry starts [s], the body axis that points at a target, and the one that comes
+#: as near as it can to a second target. Each entry is checked from 900 s after its start until the next.
+TIMELINE = (
+    (0.0, (0.0, 0.0, 1.0), "sun", (1.0, 0.0, 0.0), "nadir"), (1500.0, (1.0, 0.0, 0.0), "velocity", (0.0, 0.0, 1.0), "orbit_normal"),
+    (3000.0, (0.0, 1.0, 1.0), "nadir", (1.0, 0.0, 0.0), "velocity"),
+    (4500.0, (0.0, 0.0, -1.0), "inertial", (0.0, 1.0, 0.0), "sun"))
+TIMELINE_INERTIAL = (0.3, -0.5, 0.8)
+#: SOL-01: two burns along the velocity, half an orbit apart, whose sizes are solved for.
+TRANSFER = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_s": (0.0, 7.546053290107541, 0.0),
+            "first_coast_s": 1000.0, "between_s": 3100.0, "guess_m_s": (100.0, 100.0), "apoapsis_km": 7500.0,
+            "axis_km": 7480.0}
+#: ORB-36: air of one density, and sunlight, with coefficients that are not the app's first ones.
+PUSHES = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "mass_kg": 100.0, "density_kg_m3": 2e-12,
+          "drag_coeff": 1.7, "drag_area_m2": 2.0, "srp_coeff": 1.6, "srp_area_m2": 3.0, "hours": 24.0}
+#: CON-01: a cube that falls on flat ground of the Moon and bounces. MuJoCo's spring does not give way under the weight
+#: alone, as SciPy's does, so the ground is stiff here.
+BOUNCE = {"mass_kg": 50.0, "edge_m": 0.5, "gravity_m_s2": 1.62, "fall_m": 0.2, "down_m_s": 0.1, "stiffness_n_m": 5.0e6,
+          "restitution": 0.6, "seconds": 3.0, "sample_s": 0.02}
+#: DOC-01: two cubes that are joined at their ports and tumble as one body, until the port lets go. They are far from the
+#: Earth, whose pull would turn the long pair.
+JOINED = {"mass_kg": (200.0, 100.0), "inertia": ((40.0, 50.0, 60.0), (20.0, 25.0, 15.0)), "apart_m": 1.5, "omega_rad_s":
+          (0.02, -0.01, 0.015), "seconds": 400.0, "release_s": 200.0, "output_s": 20.0}
+#: THM-07: a box in the dark whose power follows a table that repeats.
+SCHEDULE = {"edge_m": 0.3, "emissivity": 0.7, "capacity_j_k": 2000.0, "power_w": 40.0, "start_k": 280.0,
+            "table": ((0.0, 0.2), (600.0, 1.0), (1500.0, 0.5)), "repeat_s": 2400.0, "seconds": 9600.0, "sample_s": 300.0}

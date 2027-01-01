@@ -322,7 +322,27 @@ def elements(gmat: Gmat, only) -> None:
                          "without the true anomaly")
 
 
-JOBS = {"orbits": orbits, "impulses": impulses, "finite": finite, "low_thrust": low_thrust, "events": events,
+def transfer(gmat: Gmat, only) -> None:
+    """SOL-01: GMAT's own targeter (differential corrector) finds two burns."""
+    case = cases.TRANSFER
+    lines = [*solar_system(), *spacecraft("earth", case["epoch_utc"], case["r_km"], case["v_km_s"]), *force_model(gmat, "earth"),
+             "Create DifferentialCorrector dc;", *report_file()]
+    for k in (1, 2):
+        lines += [f"Create ImpulsiveBurn b{k};", f"b{k}.CoordinateSystem = Local;", f"b{k}.Origin = Earth;", f"b{k}.Axes = VNB;"]
+    lines += ["BeginMissionSequence;", f"Propagate prop(sat) {{sat.ElapsedSecs = {case['first_coast_s']!r}}};", "Target dc;"]
+    vary = "Vary dc(b{k}.Element1 = {guess}, {{Perturbation = 1e-5, Lower = 0, Upper = 1, MaxStep = 0.2}});"
+    lines += [vary.format(k=1, guess=case["guess_m_s"][0] / 1e3), "Maneuver b1(sat);",
+              f"Achieve dc(sat.Earth.RadApo = {case['apoapsis_km']!r}, {{Tolerance = 1e-6}});",
+              f"Propagate prop(sat) {{sat.ElapsedSecs = {case['between_s']!r}}};",
+              vary.format(k=2, guess=case["guess_m_s"][1] / 1e3), "Maneuver b2(sat);",
+              f"Achieve dc(sat.Earth.SMA = {case['axis_km']!r}, {{Tolerance = 1e-6}});", "EndTarget;",
+              "Report rep b1.Element1 b2.Element1 sat.Earth.RadApo sat.Earth.SMA;"]
+    rows = gmat.rows("transfer", lines)
+    reference_file.write("gmat_transfer", gmat.program, "gmat_refs.py", case, {"burns_m_s": [1e3 * x for x in rows[-1][:2]]},
+                         "the sizes of the two burns")
+
+
+JOBS = {"orbits": orbits, "transfer": transfer, "impulses": impulses, "finite": finite, "low_thrust": low_thrust, "events": events,
         "eclipses": eclipses, "elements": elements}
 
 

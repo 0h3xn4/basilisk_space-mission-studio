@@ -1,0 +1,20 @@
+{
+ "reference": "gmat_transfer",
+ "program": "GMAT R2026a (build Mar 30 2026  10:09:27)",
+ "made_with": "compliance/validation/external/gmat_refs.py",
+ "made_on": "2027-01-01",
+ "note": "the sizes of the two burns",
+ "inputs": {
+  "epoch_utc": "2026-03-01T00:00:00",
+  "r_km": [7000.0, 0.0, 0.0],
+  "v_km_s": [0.0, 7.54605329011, 0.0],
+  "first_coast_s": 1000.0,
+  "between_s": 3100.0,
+  "guess_m_s": [100.0, 100.0],
+  "apoapsis_km": 7500.0,
+  "axis_km": 7480.0
+ },
+ "results": {
+  "burns_m_s": [129.001666882, 117.041095286]
+ }
+}

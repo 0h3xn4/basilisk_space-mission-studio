@@ -41,6 +41,7 @@ import jdk4py
 import reference_file
 
 os.environ.setdefault("JAVA_HOME", str(jdk4py.JAVA_HOME))
+import jpype  # noqa: E402
 import orekit_jpype  # noqa: E402
 
 orekit_jpype.initVM()
@@ -482,6 +483,64 @@ def guidance() -> None:
         rows.append(row)
     write("orekit_guidance", case, {"rows": rows}, "time [s], axes of the radial frame (QSW) and of the frame along the "
           "velocity (TNW), unit vectors to the Sun, the Moon and the station, all in EME2000; the Sun's distance [au]")
+
+
+def timeline() -> None:
+    """ATT-20: the attitude that points one axis and brings a second one as near as it can."""
+    from org.orekit.attitudes import AlignedAndConstrained, PredefinedTarget
+
+    @jpype.JImplements("org.orekit.attitudes.TargetProvider")
+    class Fixed:
+        """A direction that stays in the inertial frame."""
+
+        @jpype.JOverride
+        def getTargetDirection(self, *_of):
+            return vector(cases.TIMELINE_INERTIAL).normalize()
+
+        @jpype.JOverride
+        def getDerivative2TargetDirection(self, *_of):
+            raise NotImplementedError
+
+    targets = {"sun": PredefinedTarget.SUN, "nadir": PredefinedTarget.EARTH, "velocity": PredefinedTarget.VELOCITY,
+               "orbit_normal": PredefinedTarget.MOMENTUM, "inertial": Fixed()}
+    case, earth = cases.GUIDANCE, OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    laws = [(start, AlignedAndConstrained(vector(first), targets[one], vector(second), targets[two],
+                                          CelestialBodyFactory.getSun(), earth))
+            for start, first, one, second, two in cases.TIMELINE]
+    rows = []
+    for t, when, state in places(case, case["step_s"]):
+        start, law = [(s, x) for s, x in laws if s <= t][-1]
+        if t >= start + 900.0:
+            turn = law.getAttitudeRotation(state.getOrbit(), when, eme2000())  # from the inertial frame to the body
+            rows.append([t, *(c for axis in (Vector3D.PLUS_I, Vector3D.PLUS_J, Vector3D.PLUS_K)
+                              for c in numbers(turn.applyInverseTo(axis)))])
+    write("orekit_timeline", {"orbit": case, "timeline": cases.TIMELINE, "inertial": cases.TIMELINE_INERTIAL}, {"rows": rows},
+          "time [s], the body's axes in EME2000")
+
+
+def pushes() -> None:
+    """ORB-36: constant air and sunlight on a sphere."""
+    from org.orekit.forces.drag import DragForce, IsotropicDrag
+    from org.orekit.forces.radiation import IsotropicRadiationSingleCoefficient, SolarRadiationPressure
+    from org.orekit.models.earth.atmosphere import SimpleExponentialAtmosphere
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    case, results = cases.PUSHES, {}
+    earth, ball = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf()), OneAxisEllipsoid(6378136.6, 0.0, itrf())
+    for name in ("drag", "sunlight"):
+        path = NumericalPropagator(DormandPrince853Integrator(1e-3, 30.0, 1e-4, 1e-7))
+        path.setOrbitType(OrbitType.CARTESIAN)
+        if name == "drag":
+            air = SimpleExponentialAtmosphere(earth, case["density_kg_m3"], 4e5, 1e15)
+            path.addForceModel(DragForce(air, IsotropicDrag(case["drag_area_m2"], case["drag_coeff"])))
+        else:
+            light = SolarRadiationPressure(AU, 1361.0 / 299792458.0, CelestialBodyFactory.getSun(), ball,
+                                           IsotropicRadiationSingleCoefficient(case["srp_area_m2"], case["srp_coeff"]))
+            path.addForceModel(light)
+        path.setInitialState(SpacecraftState(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])).withMass(case["mass_kg"]))
+        end = path.propagate(date(case["epoch_utc"]).shiftedBy(case["hours"] * 3600.0))
+        results[name] = numbers(end.getPVCoordinates(eme2000()).getPosition())
+    write("orekit_pushes", case, results, "position [m] in EME2000 at the end, with the air and with the sunlight alone")
 
 
 def faces() -> None:
@@ -970,7 +1029,7 @@ def refound() -> None:
     write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
 
 
-JOBS = {"keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+JOBS = {"timeline": timeline, "pushes": pushes, "keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

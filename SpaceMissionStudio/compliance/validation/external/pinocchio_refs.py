@@ -33,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pinocchio as pin
 import reference_file
+import scipy
 from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
@@ -521,7 +522,58 @@ def jitter() -> None:
     reference_file.write("pinocchio_jitter", PROGRAM, MADE_WITH, case, results, "swing about each body axis [rad]")
 
 
-JOBS = {"control": control, "jitter": jitter, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
+def joined() -> None:
+    """DOC-01: two bodies as one rigid body, and the speed of each centre at the release."""
+    case = cases.JOINED
+    bodies = [pin.Inertia(m, np.array(place), np.diag(i)) for m, place, i in
+              zip(case["mass_kg"], ((0.0, 0.0, 0.0), (case["apart_m"], 0.0, 0.0)), case["inertia"], strict=True)]
+    pair = bodies[0] + bodies[1]
+    inertia, inverse = pair.inertia, np.linalg.inv(pair.inertia)
+
+    def rates(_t, y):
+        x, y_, z, w = y[:4]
+        a, b, c = y[4:]
+        return np.concatenate([0.5 * np.array([w * a + y_ * c - z * b, w * b + z * a - x * c, w * c + x * b - y_ * a,
+                                               -x * a - y_ * b - z * c]), inverse @ np.cross(inertia @ y[4:], y[4:])])
+
+    times = np.arange(0.0, case["release_s"] + 1e-9, case["output_s"])
+    run = solve_ivp(rates, (0.0, case["release_s"]), [0.0, 0.0, 0.0, 1.0, *case["omega_rad_s"]], "DOP853", rtol=1e-12, atol=1e-14,
+                    t_eval=times)
+    turn, omega = pin.Quaternion(run.y[:4, -1]).toRotationMatrix(), run.y[4:, -1]
+    speeds = [turn @ np.cross(omega, body.lever - pair.lever) for body in bodies]
+    reference_file.write("pinocchio_joined", PROGRAM, MADE_WITH, case, {"rows": np.column_stack([run.t, run.y.T]), "centre_m": pair.lever,
+                                     "speeds_m_s": speeds, "released_rad_s": omega},
+          "time [s], quaternion (x, y, z, w; body to inertial), rate [rad/s]; the joint centre of mass from the first body's; each "
+          "centre's velocity in the inertial frame, relative to the joint one, when the port lets go")
+
+
+def bounce() -> None:
+    """CON-01: a mass on a spring and a damper that only push, from the equation of motion (SciPy). The damping gives
+    the restitution back: the root is found by flying one touch."""
+    from scipy.optimize import brentq
+
+    case = cases.BOUNCE
+    mass, stiffness, g = case["mass_kg"], case["stiffness_n_m"], case["gravity_m_s2"]
+
+    def push(y, damping):
+        return max(0.0, -stiffness * y[0] - damping * y[1]) if y[0] < 0.0 else 0.0
+
+    def after_touch(damping):  # without gravity, as the restitution is defined
+        def leaves(_t, y):
+            return y[0] * stiffness + damping * y[1]
+        leaves.terminal, leaves.direction = True, 1.0
+        flown = solve_ivp(lambda _t, y: [y[1], push(y, damping) / mass], (0.0, 10.0), [-1e-12, -1.0], "DOP853", rtol=1e-11,
+                          atol=1e-14, events=leaves, max_step=1e-3)
+        return flown.y[1, -1]
+    damping = brentq(lambda c: after_touch(c) - case["restitution"], 1.0, 2.0 * math.sqrt(mass * stiffness))
+    times = np.arange(0.0, case["seconds"] + 1e-9, case["sample_s"])
+    run = solve_ivp(lambda _t, y: [y[1], push(y, damping) / mass - g], (0.0, case["seconds"]), [case["fall_m"], -case["down_m_s"]],
+                    "DOP853", rtol=1e-9, atol=1e-11, t_eval=times, max_step=1e-3)
+    reference_file.write("scipy_bounce", f"SciPy {scipy.__version__}", MADE_WITH, case,
+                         {"rows": np.column_stack([run.t, run.y[0]])}, "time [s], height of the lowest point [m]")
+
+
+JOBS = {"joined": joined, "bounce": bounce, "control": control, "jitter": jitter, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
 
 
 def main() -> None:

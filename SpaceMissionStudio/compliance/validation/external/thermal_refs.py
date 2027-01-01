@@ -110,6 +110,29 @@ def network() -> None:
                          f"time [s], temperature [K] of {', '.join(case['boxes'])}")
 
 
+def schedule() -> None:
+    """THM-07: a source that follows a table and starts again."""
+    case, points = cases.SCHEDULE, []
+    for turn in range(math.ceil(case["seconds"] / case["repeat_s"]) + 1):
+        begin = turn * case["repeat_s"]
+        points += [f"{begin + t + (1e-3 if turn and not t else 0.0)} {case['power_w'] * f}" for t, f in case["table"]]
+        points.append(f"{begin + case['repeat_s']} {case['power_w'] * case['table'][-1][1]}")
+    lines = ["* a box in the dark", f"C1 box 0 {case['capacity_j_k']} IC={case['start_k']}", f"I1 0 box PWL({' '.join(points)})",
+             f"B1 box 0 I={case['emissivity'] * 6.0 * case['edge_m'] ** 2 * SIGMA}*V(box)^4",
+             ".options reltol=1e-7 abstol=1e-7 vntol=1e-6", f".tran 2 {case['seconds']} 0 2 uic", ".control",
+             "set wr_singlescale", "set numdgt=10", "run", "wrdata out.txt v(box)", ".endc", ".end"]
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "s.cir").write_text("\n".join(lines) + "\n")
+        said = run("ngspice", "-b", "s.cir", folder=Path(folder))
+        if not (Path(folder) / "out.txt").exists():
+            raise RuntimeError(said[-3000:])
+        table = np.loadtxt(Path(folder) / "out.txt")
+        of = re.search(r"ngspice-(\d+)", said + run("ngspice", "--version", folder=Path(folder)))
+    times = np.arange(0.0, case["seconds"] + 1.0, case["sample_s"])
+    reference_file.write("ngspice_schedule", f"ngspice {of.group(1)}", MADE_WITH, case,
+                         {"rows": np.column_stack([times, np.interp(times, table[:, 0], table[:, 1])])}, "time [s], temperature [K]")
+
+
 def circuits() -> None:
     """FIL-05: a coil and a motor's winding, each a resistor and an inductor (and the voltage that the turning motor makes)."""
     case, results = cases.CIRCUITS, {}
@@ -330,7 +353,7 @@ def clipped(corners: np.ndarray, above: np.ndarray) -> np.ndarray:
     return found[np.linalg.norm(found - np.roll(found, 1, axis=0), axis=1) > 1e-12]
 
 
-JOBS = {"circuits": circuits, "exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
+JOBS = {"schedule": schedule, "circuits": circuits, "exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
 
 
 def main() -> None:
