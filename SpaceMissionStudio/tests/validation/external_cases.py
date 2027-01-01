@@ -142,3 +142,23 @@ OREKIT_ORBITS = (
     OrbitCase("jupiter_jup365", "jupiter barycenter", "2026-03-01T00:00:00", (75000.0, 0.0, 0.0), (0.0, 10.0, 39.87),
               24.0, 1200.0, 10.0, "Jupiter's field JUP365 to degree 10, 3500 km near-polar orbit", 10),
 )
+
+# --- The environment ------------------------------------------------------------------------------------------------
+
+#: ENV-01: the density at places in space: time, latitude and longitude [deg], height [km].
+DENSITY_POINTS = tuple((when, lat, lon, height) for when in ("2024-05-11T03:00:00", "2019-12-15T15:30:00")
+                       for lat, lon in ((0.0, 0.0), (52.0, 120.0), (-75.0, -60.0)) for height in (200.0, 400.0, 800.0))
+#: ENV-02, ENV-03: the magnetic field at places in space: year, latitude and longitude [deg], height [km].
+FIELD_POINTS = tuple((lat, lon, height) for lat, lon in ((0.0, 0.0), (52.0, 13.0), (-30.0, -45.0), (85.0, 100.0),
+                                                         (-70.0, 140.0), (30.0, -100.0)) for height in (0.0, 500.0, 2000.0))
+FIELD_YEARS = (1960.0, 1970.0, 2026.5)
+#: ENV-04: the flux in the radiation belts at B/B0 and L, above energies [MeV].
+BELT_POINTS = tuple((ratio, shell) for shell in (1.2, 1.5, 2.0, 3.0, 4.5, 6.0) for ratio in (1.0, 1.3, 2.5))
+BELT_ENERGIES = {"proton": (0.5, 1.0, 10.0, 30.0, 100.0), "electron": (0.1, 0.5, 1.0, 2.0, 4.0)}
+#: ENV-05: the dose behind aluminium of two spectra n(E) = A exp(-E / E0) [1/(cm^2 MeV)], E in MeV.
+DOSE = {"electron": {"amplitude": 1e12, "folding_mev": 0.6, "low_mev": 0.05, "high_mev": 8.0},
+        "proton": {"amplitude": 1e9, "folding_mev": 25.0, "low_mev": 1.0, "high_mev": 300.0},
+        "depths_mm": tuple(0.3 * 10.0 ** (k / 20.0) for k in range(29)), "materials": {"silicon": 3, "aluminium": 1, "water": 11,
+                                                                       "gallium_arsenide": 7}}
+#: ENV-06: the magnetic field that a magnetometer measures along an orbit.
+MAGNETOMETER = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "hours": 1.5, "step_s": 300.0}

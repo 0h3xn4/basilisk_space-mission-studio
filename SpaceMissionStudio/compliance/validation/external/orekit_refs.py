@@ -30,8 +30,11 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import re
 import sys
+import tempfile
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 import jdk4py
@@ -64,6 +67,7 @@ GM_EARTH, R_EARTH, R_SUN = 3.986004360e14, 6378136.6, 6.957e8
 EARTH_FLATTENING = 1.0 / 298.257223563
 C_LIGHT = 299792458.0
 MADE_WITH = "orekit_refs.py"
+DATA = Path()  # Orekit's data folder (--data)
 
 
 def version() -> str:
@@ -382,7 +386,64 @@ def fields() -> None:
         write(f"orekit_{case.name}", asdict(case), {"state_km_km_s": rows}, "state in the axes of EME2000 [km, km/s]")
 
 
-JOBS = {"fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def observed_weather() -> Path:
+    """GMAT's older copy of CelesTrak's file, which Orekit can read, with the days until 2024 of the app's copy."""
+    ours = Path(__file__).resolve().parents[3] / "spacemissionstudio" / "data" / "spaceweather" / "SW-All.txt"
+    days = {line[:10]: line for line in ours.read_text(encoding="utf-8").splitlines() if re.match(r"\d{4} \d\d \d\d ", line)}
+    older = next(DATA.rglob("SpaceWeather-All-v1.2.txt")).read_text(encoding="utf-8").splitlines()
+    out = Path(tempfile.mkdtemp(prefix="sms-refs-")) / "SW-All-v1.2.txt"
+    out.write_text("\n".join(days.get(line[:10], line) if line[:4] < "2025" else line for line in older) + "\n",
+                   encoding="utf-8")
+    return out
+
+
+def density() -> None:
+    """ENV-01: NRLMSISE-00 in Orekit, which reads the observed Sun from the same file of CelesTrak as the app, at the times and places
+    of the points."""
+    from org.orekit.bodies import GeodeticPoint
+    from org.orekit.data import DataSource
+    from org.orekit.models.earth.atmosphere import NRLMSISE00
+    from org.orekit.models.earth.atmosphere.data import CssiSpaceWeatherData
+
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    weather = CssiSpaceWeatherData(DataSource(str(observed_weather())))
+    model = NRLMSISE00(weather, CelestialBodyFactory.getSun(), earth)
+    rows = []
+    for when, lat, lon, height in cases.DENSITY_POINTS:
+        now = date(when)
+        place = earth.transform(GeodeticPoint(math.radians(lat), math.radians(lon), height * 1e3))
+        there = itrf().getStaticTransformTo(eme2000(), now).transformPosition(place)
+        rows.append([*numbers(there), model.getDensity(now, place, itrf()), weather.getDailyFlux(now),
+                     weather.getAverageFlux(now), *(float(x) for x in weather.getAp(now))])
+    write("orekit_density", cases.DENSITY_POINTS, {"points": rows}, "position in EME2000 [m], density [kg/m^3], the "
+          "solar flux of the day before and its mean of 81 days, and the magnetic indices that Orekit took")
+
+
+def magnetometer() -> None:
+    """ENV-06: the World Magnetic Model 2025 of NOAA along an orbit."""
+    from org.orekit.models.earth import GeoMagneticModelLoader
+
+    case, loader = cases.MAGNETOMETER, GeoMagneticModelLoader()
+    DataContext.getDefault().getDataProvidersManager().feed("WMM2025.COF", loader)
+    now = datetime.fromisoformat(case["epoch_utc"])
+    year = now.year + (now - datetime(now.year, 1, 1)).total_seconds() / (365.0 * 86400.0)
+    model = loader.getModels()[0].transformModel(year)
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    path, start, rows = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])), \
+        date(case["epoch_utc"]), []
+    for k in range(round(case["hours"] * 3600 / case["step_s"]) + 1):
+        when = start.shiftedBy(k * case["step_s"])
+        place = earth.transform(path.getPVCoordinates(when, eme2000()).getPosition(), eme2000(), when)
+        field = model.calculateField(place.getLatitude(), place.getLongitude(), place.getAltitude())
+        north_east_down = field.getFieldVector()
+        fixed = Vector3D(north_east_down.getX(), place.getNorth(), north_east_down.getY(), place.getEast(),
+                         north_east_down.getZ(), place.getNadir())
+        there = itrf().getStaticTransformTo(eme2000(), when).transformVector(fixed)
+        rows.append([k * case["step_s"], *(x * 1e9 for x in numbers(there))])
+    write("orekit_magnetometer", case, {"field_nt": rows}, "time [s] and field in EME2000 [nT]")
+
+
+JOBS = {"density": density, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 
@@ -391,7 +452,9 @@ def main() -> None:
     parser.add_argument("--data", required=True, type=Path)
     parser.add_argument("--only", nargs="+", choices=sorted(JOBS))
     options = parser.parse_args()
-    DataContext.getDefault().getDataProvidersManager().addProvider(DirectoryCrawler(File(str(options.data.resolve()))))
+    global DATA
+    DATA = options.data.resolve()
+    DataContext.getDefault().getDataProvidersManager().addProvider(DirectoryCrawler(File(str(DATA))))
     for name in options.only or JOBS:
         JOBS[name]()
 
