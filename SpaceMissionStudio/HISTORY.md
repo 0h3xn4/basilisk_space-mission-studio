@@ -26529,3 +26529,30 @@ editions are new.
 
 The space weather is not refreshed: no package carries it since #440, and
 the app fetches it on its first start.
+
+## Release 2.40.0 published (2027-01-01)
+
+2.40.0 is published for Linux and Windows:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.40.0>.
+
+- The release pull request #688 was merged at 20:10:57 UTC as `5fed5df`,
+  with a merge commit and the tree of its head `58d7c88`. On that head,
+  the pull request's run of "SpaceMissionStudio" (run 53179199607) passed.
+  One Linux test job lost its GitHub machine and passed on its one re-run.
+- CI on `5fed5df` (run 53193037752) passed at 21:13 UTC.
+- The tag workflow (run 53200723428) passed the release check and
+  tagged `spacemissionstudio-v2.40.0` on `5fed5df` at 21:17:29 UTC. The
+  tag is annotated and not signed (tag object `ddbac9d`).
+- The release workflow (run 53201031865) passed.
+  It attached the 11 files and published the release at 22:20:55 UTC.
+  It was never public without its files.
+
+The release was checked on 2027-01-01: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux`, `SHA256SUMS-windows`
+and `SHA256SUMS-sources`.
+
+The records: SRelD issue 104 ("How 2.40.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md`, the front-page `README.md` and the examples in the issue
+forms (2.40.0).
