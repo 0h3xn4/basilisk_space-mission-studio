@@ -5889,9 +5889,9 @@ a new export replaces it. A Python starter needs `sms_sil.py` and
 is of the file you choose, not of the Python files it imports.
 
 **A complete flight software in C.** The app can write one for your
-spacecraft: an attitude filter, a detumble, a safe mode and Earth
-pointing, in C files for you to read and change. It needs a star tracker,
-an IMU and three wheels. A program that you build in the app, this one
+spacecraft, for you to read and change. It has an attitude filter, a
+detumble, a safe mode and Earth pointing. It needs a star tracker, an IMU
+and three wheels. A program that you build in the app, this one
 too, can also read the sensors of the spacecraft. An exported starter
 cannot.
 

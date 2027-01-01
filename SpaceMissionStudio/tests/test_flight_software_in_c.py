@@ -233,7 +233,7 @@ def test_only_the_adapter_knows_the_simulation(built, compiler, tmp_path):
             assert "fsw_adapter" not in text.replace("fsw_adapter.c", ""), source.name
             if not compiler.msvc_style:
                 done = subprocess.run([*compiler.command, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(folder),
-                                       "-c", str(source), "-o", str(tmp_path / "one.o")], capture_output=True, text=True)
+                                       "-c", str(source), "-o", str(tmp_path / "one.o")], capture_output=True, text=True, timeout=60)  # [s]
                 assert done.returncode == 0, done.stderr
 
 

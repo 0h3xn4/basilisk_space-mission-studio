@@ -8,8 +8,8 @@
   tracker fails. It is plain C in 17 files, filled with the values of your
   spacecraft. It is an example for simulation, not qualified flight
   software. It needs a star tracker, an IMU and three reaction wheels.
-  [Write your flight software in C](docs/user-manual/flight-software-in-c.md)
-  has the steps.
+  The page "Write your flight software in C" of the user manual's
+  how-to guides has the steps.
 - **Template 58, Your own flight software in C.** A satellite tumbles
   after the separation. The C code stops it, turns it to the Sun and, on
   command, points it at the Earth to 0.02 deg. It loses its star tracker

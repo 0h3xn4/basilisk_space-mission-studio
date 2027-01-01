@@ -383,15 +383,18 @@ vector first and its scalar last.
 | Wheels | The pseudo-inverse of the wheel axes. Over a wheel's limit, all get smaller, so that the direction stays |
 | Unloading | The rods take the momentum **h** of the wheels out with -**h** / 1000 s, as far as the field allows. The wheels take up the torque of the rods |
 
-Here *n* is the mean motion, *i* the inclination of the orbit to the
-magnetic equator, *J*min the smallest inertia, *ω*c the bandwidth of
-0.05 rad/s, ζ the damping of 0.9 and φ the angle to the target.
+Here *n* is the mean motion, and *i* the inclination of the orbit to the
+magnetic equator. *J*min is the smallest inertia. *ω*c is the bandwidth
+of 0.05 rad/s, ζ the damping of 0.9, and φ the angle to the target.
 
 **What the program reads.** A program that the app builds gets the
-outputs of the spacecraft's star trackers, IMUs, coarse Sun sensors and
-magnetometers, and the position of the navigation (decision CFT-1). The
+outputs of the spacecraft's sensors (decision CFT-1). They are its star
+trackers, IMUs, coarse Sun sensors and magnetometers, and the position of
+the navigation. The
 app's own modules do not read these sensors. They read the navigation,
-with its error. So a program that estimates its attitude gives other
+with its error.
+
+So a program that estimates its attitude gives other
 commands than they do, and its residuals are not errors. An exported
 project has no sensors among its inputs, as before.
 

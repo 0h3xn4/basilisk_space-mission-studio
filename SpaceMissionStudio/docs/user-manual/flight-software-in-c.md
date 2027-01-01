@@ -14,7 +14,7 @@ torque rods, as the software on a satellite does:
 It is a simple, readable example for simulation. It is not qualified
 flight software ([disclaimer](../disclaimer.md)).
 
-**Before you start:** you need a C compiler
+**Before you start:** you need a C compiler.
 The app finds one by itself, and **Settings › Firmware** shows it
 ([Test your own firmware](firmware-in-the-loop.md) has the details).
 
@@ -25,14 +25,14 @@ The app finds one by itself, and **Settings › Firmware** shows it
    The C files go next to it.
 3. Click **Software** on the navigation rail, then **Firmware** in its
    list.
-4. On the tab **Source**, click **Create Starter Files** and choose
-   **Complete Flight Software in C**.
+4. On the tab **Source**, click **Create Starter Files**.
+5. Click **Complete Flight Software in C** in its menu.
    You should see 17 files in the list, without the `README.md`.
-5. Click **Build**.
+6. Click **Build**.
    The badge changes to **Built**.
-6. Click **Fly in SIL Mode...**.
+7. Click **Fly in SIL Mode...**.
    The page **Run › Run** opens with your program chosen.
-7. Click **Run**.
+8. Click **Run**.
    At the end, **Software › SIL runs** opens with the result.
 
 ![Software › Firmware for template 58: the project with its C files, built, and the buttons Build and Fly in SIL Mode](../images/flight_software_in_c_source.png)
@@ -115,9 +115,9 @@ All of this also works in a new scenario.
 8. Click **Next** two times, then **Create**.
 9. Click **Build**, then **Fly in SIL Mode...** and **Run**.
 
-The app fills `mission_config.h` with values for your spacecraft: the
-axis of the solar cells, the noise of its sensors, the gain of the
-detumble, and a turn rate that its wheels can do.
+The app fills `mission_config.h` with values for your spacecraft. They
+are the axis of the solar cells, the noise of its sensors and the gain of
+the detumble. The largest turn rate is one that its wheels can do.
 
 ## Give it commands, faults and criteria
 

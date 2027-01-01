@@ -576,10 +576,10 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
   residuals and the criteria as outcomes (`monte-carlo --sil`).
 - Each export includes the host harness and starters for third-party
   flight software in C, C++ and Python. The Python one needs no build.
-- The app can write a complete attitude flight software in C for a
-  spacecraft, for the user to change: an attitude filter, a detumble, a
-  safe mode and Earth pointing. A program built in the app can read the
-  spacecraft's sensors ([how to](../user-manual/flight-software-in-c.md)).
+- The app can write a complete attitude flight software in C, for the
+  user to change. It has an attitude filter, a detumble, a safe mode and
+  Earth pointing ([how to](../user-manual/flight-software-in-c.md)).
+- A program built in the app can read the sensors of the spacecraft.
 - The exported flight software in the loop reproduces the normal run bit
   for bit.
 
