@@ -181,11 +181,11 @@ Fly it:
 needs a C compiler on your computer.
 - Run on its own uses the app's flight software, not the C code.
 
-What to look at, in the results of the SIL run, under Flight software:
+What to look at, in Software › SIL runs, tab Residuals, under Flight software:
 - Debug value mode: 0 (detumble) until 39 min, then 1 (Sun), 2 (Earth) at 60 min, 1 at 91 min when the star tracker \
 has failed for a minute, and 2 again at 120 min.
 - Debug value target_error_deg: below 0.1 deg 10 min after the first command to point at the Earth.
-- The three pass or fail criteria: the pointing error stays below 0.02 deg, the limit is 0.1 deg.
+- The three pass or fail criteria at the top: the pointing error stays below 0.02 deg, the limit is 0.1 deg.
 
 Try changing:
 - mission_config.h, SLEW_RATE_MAX_RAD_S to 0.0105, then Build: the turn to the Earth takes 5 min.

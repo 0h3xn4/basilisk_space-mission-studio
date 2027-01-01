@@ -27,7 +27,7 @@ The app finds one by itself, and **Settings › Firmware** shows it
    list.
 4. On the tab **Source**, click **Create Starter Files** and choose
    **Complete Flight Software in C**.
-   You should see 17 files in the list.
+   You should see 17 files in the list, without the `README.md`.
 5. Click **Build**.
    The badge changes to **Built**.
 6. Click **Fly in SIL Mode...**.
@@ -48,12 +48,14 @@ does:
 | 91 min | SAFE (1) | The star tracker failed at 90 min. The gyro carries the attitude for 60 s, then the code goes to safe mode |
 | 120 min | EARTH (2) | By your command, with the star tracker back |
 
-To see it, open **Results › Plots** and the group **Flight software**.
+To see it, stay on **Software › SIL runs**, open the tab **Residuals**
+and look in the group **Flight software**.
 **Debug value mode** is the mode, and **Debug value target_error_deg**
 is the angle to its target. The tab **Commands and events** of the
-comparison lists each change of the mode with its reason.
+page lists each change of the mode with its reason. **Results** shows the
+satellite itself, as after each run.
 
-![The values that the C code sends, in Results › Plots: the mode, the body rate and the angle to the target over the run of template 58](../images/flight_software_in_c_run.png)
+![Software › SIL runs for template 58: the three criteria passed, and on the tab Residuals the mode of the C code over the run](../images/flight_software_in_c_run.png)
 
 The app compares each command with its own flight software. Your code
 points in its own way, so these differences are not errors. Judge it by
@@ -81,7 +83,7 @@ More to try:
 - Point another side at the Earth with `EARTH_AXIS`.
 - Add a mode of your own. `README.md` says where.
 
-**To send a value of your own to the plots,** call
+**To send a value of your own to these plots,** call
 `fsw_debug("name", value)` in `fsw_adapter.c`.
 
 ## Use it for your own spacecraft

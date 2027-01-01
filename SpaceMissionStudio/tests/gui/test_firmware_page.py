@@ -260,6 +260,25 @@ def test_a_project_without_its_files_gets_them_on_the_source_tab(qtbot, home, tm
     assert row.note.text().startswith("Wrote nothing. Kept") and (folder / "mission_config.h").read_text() == "mine"
 
 
+@pytest.mark.requires_basilisk
+def test_a_failure_while_the_ports_are_read_is_said(qtbot, home, tmp_path, monkeypatch):
+    """Reference data that is not installed stops the short run that reads
+    the ports: the row says so, and the button works again."""
+    from spacemissionstudio.engine.kernels import KernelError
+
+    def missing_data(*_args):
+        raise KernelError("support-data file GGM03S.txt is not installed")
+
+    monkeypatch.setattr("spacemissionstudio.fil.attitude.ports", missing_data)
+    scenario = load_scenario(next((Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates")
+                                  .glob("58_*.json")))
+    page = _page(qtbot, scenario, tmp_path / "s.json")
+    page.starter.menu.actions()[0].trigger()
+    row = _starter_row(page, qtbot)
+    assert row.note.text().startswith("No starter files:") and "GGM03S.txt is not installed" in row.note.text()
+    assert row.button.isEnabled() and not (tmp_path / "flight-software-c").exists()
+
+
 def test_a_devices_starter_files_are_written_without_a_menu(qtbot, home, tmp_path):
     """A wheel has one starter: the button writes it at once, next to the
     C file that is there. A project whose wheel is gone gets a reason."""

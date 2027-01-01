@@ -788,8 +788,9 @@ class FirmwarePage(QWidget):
         self._set_status(project_id, "Built" if result.succeeded else "Build failed")
         if self._project is not None and self._project.id == project_id:
             self._show_build(result, None)
-        if not result.succeeded:
-            self.job_line.setText(f"The build failed: {result.error}")
+        warnings = sum(finding.severity == "warning" for finding in result.findings)
+        self.job_line.setText(f"The build failed: {result.error}" if not result.succeeded else
+                              f"Built, {warnings or 'no'} warning{'' if warnings == 1 else 's'}.")
 
     def _on_case(self, result) -> None:
         self._live.append(result)

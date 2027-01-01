@@ -5905,7 +5905,7 @@ The code is an example for simulation, not qualified flight software.
 [Write your flight software in C](docs/user-manual/flight-software-in-c.md)
 has each step, for the template and for a new scenario.
 
-![The values that the C code sends, in Results › Plots: the mode, the body rate and the angle to the target over the run of template 58](docs/images/flight_software_in_c_run.png)
+![Software › SIL runs for template 58: the three criteria passed, and on the tab Residuals the mode of the C code over the run](docs/images/flight_software_in_c_run.png)
 
 **Remembered choices.** When a SIL run starts, the app keeps its
 program, link, step deadline, step timeout, **Stop above** and

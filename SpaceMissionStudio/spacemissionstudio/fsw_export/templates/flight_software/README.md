@@ -13,8 +13,8 @@ software: test and review it for any other use.
 1. Open **Software › Firmware** in SpaceMissionStudio and press **Build**.
 2. Press **Fly in SIL Mode...** and start the run. The simulation then
    flies with the commands of this code.
-3. Look at the values that the code sends, such as `mode`, under
-   **Flight software** in the plots of the run.
+3. Look at the values that the code sends, such as `mode`, in **Software ›
+   SIL runs** on the tab **Residuals**, under **Flight software**.
 4. Change a value in `mission_config.h`, build again, and compare.
 
 ## Where to start reading

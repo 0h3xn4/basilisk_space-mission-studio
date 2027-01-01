@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (QDialog, QFileDialog, QFormLayout, QHBoxLayout, Q
 
 from .background_threads import start_detached
 from .data_table import DataTable, Row
+from .run_worker import failure_text
 from .theme import set_role
 from .value_sheet import ValueSheet
 from .widgets import ComboBox
@@ -71,6 +72,8 @@ class PortsJob(QThread):
             self.done.emit(ports(self.scenario, self.spacecraft))
         except (ProjectError, ImportError) as exc:
             self.done.emit(str(exc))
+        except Exception as exc:  # noqa: BLE001 -- such as reference data that is not installed: said, never a crashed thread
+            self.done.emit(failure_text(exc))
 
 
 def starter_note(scenario, choice, folder: Path, capture) -> str:

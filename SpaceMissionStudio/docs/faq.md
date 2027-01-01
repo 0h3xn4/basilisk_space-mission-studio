@@ -136,7 +136,7 @@ Yes, through standard files:
 | 3D shapes, in and out | Wavefront `.obj` | [3D model](user-manual/3d-model.md) |
 | Results | CSV in SI units | [Read the results](user-manual/read-the-results.md) |
 | Scenarios | JSON | [Build your own scenario](user-manual/build-your-own-scenario.md) |
-| Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python | [Flight software and SIL](user-manual/flight-software-and-sil.md) |
+| Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python. Also a complete flight software in C to change | [Flight software and SIL](user-manual/flight-software-and-sil.md), [Write your flight software in C](user-manual/flight-software-in-c.md) |
 
 A run can also send its telemetry to a ground tool, such as Yamcs, and take
 its commands ([See a run in a ground tool](user-manual/ground-link.md)). Its
