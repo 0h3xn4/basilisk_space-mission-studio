@@ -22,8 +22,9 @@ import math
 
 import numpy as np
 import pytest
-from external_cases import CONTROL, CONTROLLED, MOVING_PARTS, TUMBLE
-from external_check import agrees, at, cartesian, fly, reference, scenario, series
+from external_cases import (BIAS, CONTROL, CONTROLLED, DETUMBLE, FACES, GRADIENT, GUIDANCE, MOVING_PARTS, SPIN,
+                            TUMBLE)
+from external_check import agrees, at, change, cartesian, fly, reference, scenario, series
 
 pytest.importorskip("Basilisk")
 
@@ -136,3 +137,143 @@ def test_a_turn_with_wheels_or_control_moment_gyros(name):
     when, angles = series(result, "sat-1.cmg_gimbal_angles")
     off = np.max(np.abs(at(when, angles, rows[:, 0]) - np.degrees(rows[:, 8:12])))
     agrees(f"ATT {name}", "angles of the gimbals", off, 0.3, "deg")
+
+
+def attitude_scenario(case, seconds=None, **changes):
+    """The orbit, the mass and the inertia of ``case`` with the attitude dynamics on."""
+    made = scenario(**{
+        "epoch_utc": case["epoch_utc"], **cartesian(case["r_km"], case["v_km_s"]), "simulation_mode": "full_attitude",
+        "sim_settings.duration_days": (seconds or case["seconds"]) / 86400.0, "sat.dry_mass_kg": case["mass_kg"],
+        "sim_settings.dynamics_task_rate_s": case["step_s"], "sat.inertia_kg_m2": list(case["inertia_kg_m2"])})
+    change(made, changes)
+    return made
+
+
+@pytest.mark.parametrize("name", GRADIENT["cases"])
+def test_the_gravity_gradient_turns_a_spacecraft_as_in_tudat(name):
+    """ATT-12 and ATT-13: a swing that the gradient holds, and a tumble, for two orbits."""
+    sigma, omega = GRADIENT["cases"][name]
+    result = fly(attitude_scenario(GRADIENT, **{"sat.enable_gravity_gradient": True, "sat.sigma_bn_init": list(sigma),
+                                                "sat.omega_bn_b_init_rad_s": list(omega)}))
+    rows = np.array(reference("tudat_gradient")["results"][name])
+    agrees(f"ATT-12 gradient {name}", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), 0.05, "deg")
+
+
+def test_the_spin_mode_turns_the_momentum_to_its_target():
+    """ATT-14: the spin rate, the nutation and the turn of the momentum, with ideal torques."""
+    case = {**TUMBLE, **SPIN}
+    result = fly(attitude_scenario(case, **{
+        "sat.sigma_bn_init": list(SPIN["sigma0"]), "sat.omega_bn_b_init_rad_s": list(SPIN["omega0_rad_s"]),
+        "sat.fsw_mode": "spinStabilised", "sat.fsw_params": {
+            "spin_axis_b": [0.0, 0.0, 1.0], "spin_rate_rpm": SPIN["spin_rate_rpm"], "spin_axis_target_n": list(SPIN["target_n"]),
+            "precession_time_constant_s": SPIN["precession_s"], "nutation_time_constant_s": SPIN["nutation_s"],
+            "spin_rate_time_constant_s": SPIN["spin_s"], "max_torque_nm": 0.0}}))
+    rows = np.array(reference("pinocchio_modes")["results"]["spin"])
+    agrees("ATT-14 spin", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), 0.01, "deg")
+
+
+def test_the_momentum_bias_mode_holds_the_pitch_with_one_wheel():
+    """ATT-15: a wheel against the orbit's normal; roll and yaw are stiff by its momentum."""
+    from spacemissionstudio.schema.scenario import ActuatorConfig
+
+    results = reference("pinocchio_modes")["results"]
+    made = attitude_scenario(BIAS, **{
+        "sat.sigma_bn_init": results["bias_start_sigma"], "sat.omega_bn_b_init_rad_s": results["bias_start_rate"],
+        "sat.fsw_mode": "momentumBias", "sat.fsw_params": {"nadir_axis_b": [0.0, 0.0, 1.0],
+                                                           "pitch_time_constant_s": BIAS["pitch_time_s"]}})
+    made.spacecraft[0].actuators = [ActuatorConfig("reaction_wheel", "bias", {
+        "gsHat_B": list(BIAS["wheel_axis"]), "rw_type": "custom", "Omega_max": 10000.0, "u_max": 1.0,
+        "Js": BIAS["wheel_inertia"], "Omega": BIAS["wheel_speed_rpm"]})]
+    result, rows = fly(made), np.array(results["bias"])
+    agrees("ATT-15 momentum bias", "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), 0.05, "deg")
+    when, speed = series(result, "sat-1.rw_speeds")
+    agrees("ATT-15 momentum bias", "speed of the wheel", np.max(np.abs(at(when, speed, rows[:, 0])[:, 0] - rows[:, 8])),
+           0.1, "rad/s")
+
+
+def test_the_detumble_with_torque_rods():
+    """ATT-16: the B-dot law in the Earth's field, for one orbit. The body turns by many whole turns, so the size of
+    the body's rate is compared."""
+    from spacemissionstudio.schema.scenario import ActuatorConfig, DetumbleConfig
+
+    made = attitude_scenario(DETUMBLE, **{
+        "sat.omega_bn_b_init_rad_s": list(DETUMBLE["omega0_rad_s"]), "sat.fsw_mode": "inertial3D",
+        "sat.detumble": DetumbleConfig(until_rate_deg_s=0.01, gain_n_m_s=DETUMBLE["gain"])})
+    made.spacecraft[0].actuators = [ActuatorConfig("magnetic_torque_rod", f"m{k}", {
+        "gtHat_B": [float(k == n) for n in range(3)], "max_dipole_a_m2": DETUMBLE["most_dipole_a_m2"]}) for k in range(3)] + [
+        ActuatorConfig("reaction_wheel", f"w{k}", {"gsHat_B": [float(k == n) for n in range(3)], "rw_type": "custom",
+                                                   "Omega_max": 6000.0, "u_max": 1e-3, "Js": 1e-5}) for k in range(3)]
+    made.validate()
+    result, rows = fly(made), np.array(reference("pinocchio_detumble")["results"]["rows"])
+    when, rate = series(result, "sat-1.body_rate_omega_BN_B")
+    ours, theirs = np.linalg.norm(at(when, rate, rows[:, 0]), axis=1), np.linalg.norm(rows[:, 5:8], axis=1)
+    agrees("ATT-16 detumble", "size of the body's rate", np.degrees(np.max(np.abs(ours - theirs))), 0.05, "deg/s")
+
+
+AXES = {"hillPoint": slice(1, 10), "velocityPoint": slice(10, 19)}
+
+
+@pytest.mark.parametrize("name", ["hillPoint", "velocityPoint", "sun", "moon", "station"])
+def test_the_pointing_modes_point_where_orekit_says(name, real_earth_orientation):
+    """ATT-17: the orbit frames, the Sun, the Moon and a ground station, once the control has settled."""
+    from spacemissionstudio.schema.scenario import GroundStationConfig
+
+    rows = np.array(reference("orekit_guidance")["results"]["rows"])
+    mode, settings = {"sun": ("sunSafePoint", {"sHatBdyCmd": [0.0, 0.0, 1.0]}),
+                      "moon": ("locationPointing", {"pHat_B": [0.0, 0.0, 1.0], "target_body": "moon"}),
+                      "station": ("locationPointing", {"pHat_B": [0.0, 0.0, 1.0], "target_ground_station": "berlin"}),
+                      }.get(name, (name, {}))
+    quick = name == "station"  # it turns fast at its highest point: a stiff control follows it
+    case = {**GUIDANCE, "step_s": 0.1 if quick else 0.5, "mass_kg": 100.0, "inertia_kg_m2": (10.0, 0, 0, 0, 10.0, 0, 0, 0, 10.0)}
+    made = attitude_scenario(case, **{"sat.fsw_mode": mode, "sat.fsw_params": settings,
+                                      "sat.control_params": {"K": 100.0, "P": 50.0} if quick else {"K": 5.0, "P": 12.0}})
+    made.gravity.third_body_perturbers = ["sun", "moon"]
+    latitude, longitude, height = GUIDANCE["station"]
+    made.ground_stations = [GroundStationConfig("berlin", latitude, longitude, altitude_m=height)]
+    made.validate()
+    result = fly(made)
+    when, sigma = series(result, "sat-1.attitude_sigma_BN")
+    off = []
+    for row in rows:
+        ours = from_mrp(sigma[np.argmin(np.abs(when - row[0]))])
+        if name in AXES:
+            r1, r2, r3 = row[AXES[name]].reshape(3, 3)
+            theirs = np.column_stack([r1, r2, r3]) if name == "hillPoint" else np.column_stack([np.cross(r1, r3), r1, r3])
+            off.append(turn_deg(ours, theirs))
+        else:
+            target = row[19:].reshape(3, 3)[["sun", "moon", "station"].index(name)]
+            off.append(math.degrees(math.atan2(np.linalg.norm(np.cross(ours[:, 2], target)), ours[:, 2] @ target)))
+    agrees(f"ATT-17 pointing {name}", "direction", max(off), 0.05, "deg")
+
+
+def test_the_torques_of_the_air_the_sunlight_and_a_magnetic_moment(real_earth_orientation):
+    """ATT-18 and ATT-19: the disturbance torques that a run records, for seven flat faces at a fixed attitude. The
+    spacecraft is so heavy to turn that it keeps its attitude. Drag is compared per density (ENV-01 compares that)."""
+    from spacemissionstudio.schema.model import ModelAnalysesConfig
+    from spacemissionstudio.schema.scenario import FacetConfig
+
+    rows = np.array(reference("orekit_faces")["results"]["rows"])
+    case = {**FACES, "step_s": 10.0, "inertia_kg_m2": (1e9, 0, 0, 0, 1e9, 0, 0, 0, 1e9)}
+    made = attitude_scenario(case, **{
+        "sat.sigma_bn_init": list(FACES["sigma"]), "sat.enable_drag": True, "sat.enable_srp": True,
+        "sat.center_of_mass_b_m": list(FACES["center_of_mass_b_m"]), "gravity.third_body_perturbers": ["sun"],
+        "sat.facets": [FacetConfig(f"f{k}", face["area_m2"], list(face["normal_b"]), list(face["location_b"]),
+                                   face["drag_coeff"], face["specular_coeff"], face["diffuse_coeff"])
+                       for k, face in enumerate(FACES["faces"])],
+        "sat.model_analyses": ModelAnalysesConfig(disturbance_torques=True,
+                                                  residual_dipole_a_m2=list(FACES["dipole_a_m2"]))})
+    made.validate()
+    result = fly(made)
+    when, light = series(result, "sat-1.eclipse.illumination_factor")
+    lit = np.interp(rows[1:, 0], when, light[:, 0]) == 1.0
+    assert lit.sum() >= 6
+    for k, name in enumerate(("srp_force", "srp_torque", "aero_force", "aero_torque", "magnetic_torque")):
+        when, ours = series(result, f"sat-1.disturbance.{name}")
+        ours, theirs = at(when, ours, rows[1:, 0]), rows[1:, 1 + 3 * k:4 + 3 * k]
+        if name.startswith("aero"):  # the density of the run, from the force
+            ours = ours / np.sum(ours * theirs, axis=1, keepdims=True) * np.sum(theirs ** 2, axis=1, keepdims=True)
+        if name.startswith("srp"):
+            ours, theirs = ours[lit], theirs[lit]
+        off = np.linalg.norm(ours - theirs, axis=1) / np.linalg.norm(theirs, axis=1)
+        print(name, off, ours[0], theirs[0], ours[-1]/theirs[-1])
+        agrees("ATT-19 magnetic moment" if "magnetic" in name else "ATT-18 faces", f"{name} (relative)", np.max(off), 0.01, "-")

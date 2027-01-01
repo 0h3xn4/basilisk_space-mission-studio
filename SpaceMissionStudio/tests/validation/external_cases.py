@@ -220,3 +220,36 @@ CONTROLLED = {
     "cmg": {"cmgs": [{"gimbal": (x, y, z), "spin": (-y * 2 ** 0.5, x * 2 ** 0.5, 0.0), "wheel_inertia": 0.01,
                       "gimbal_inertia": 0.01, "speed_rpm": 3000.0} for x, y, z in PYRAMID], "step_s": 0.01, "seconds": 60.0},
 }
+
+#: ATT-12: the swing of a long spacecraft that the gravity gradient holds, and ATT-13: the same with a fast turn.
+GRADIENT = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "mass_kg": 100.0,
+            "inertia_kg_m2": (100.0, 0.0, 0.0, 0.0, 90.0, 0.0, 0.0, 0.0, 10.0), "seconds": 12000.0, "output_s": 300.0,
+            "step_s": 5.0, "cases": {"swing": ((0.05, 0.3, 0.2), (0.0, 0.0011, 0.0)),
+                                     "tumble": ((0.4, -0.1, 0.1), (0.002, -0.004, 0.01))}}
+#: ATT-14: a spin about the axis of the largest inertia, turned to a fixed direction, and ATT-15: one wheel with a bias
+#: momentum. The laws are on docs/models (after Wertz, 1978, and Sidi, 1997).
+SPIN = {"mass_kg": 100.0, "inertia_kg_m2": (20.0, 0, 0, 0, 22.0, 0, 0, 0, 35.0), "sigma0": (0.1, -0.05, 0.2),
+        "omega0_rad_s": (0.02, -0.03, 0.2), "spin_rate_rpm": 5.0, "target_n": (0.0, 0.0, 1.0), "precession_s": 400.0,
+        "nutation_s": 60.0, "spin_s": 200.0, "most_torque": 0.0, "step_s": 0.1, "seconds": 900.0, "output_s": 30.0}
+#: ATT-16: the B-dot detumble with three rods.
+DETUMBLE = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "mass_kg": 12.0,
+            "inertia_kg_m2": (0.10, 0, 0, 0, 0.13, 0, 0, 0, 0.08), "omega0_rad_s": (0.08, -0.10, 0.06), "gain": 4e-4,
+            "most_dipole_a_m2": 0.1, "step_s": 1.0, "seconds": 6000.0, "output_s": 100.0, "field_step_s": 30.0}
+#: ATT-17: where the pointing modes point.
+GUIDANCE = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "start_s": 1200.0,
+            "seconds": 6000.0, "step_s": 300.0, "station": (52.0, 13.0, 50.0)}
+#: ATT-18: the forces and torques of the air and the sunlight on flat faces, at a fixed attitude; ATT-19: the torque
+#: of a magnetic moment in the Earth's field.
+FACES = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (-6778.137, 0.0, 0.0), "v_km_s": (0.0, -4.668322, -6.083876),
+         "mass_kg": 100.0, "sigma": (0.2, -0.3, 0.1), "center_of_mass_b_m": (0.05, -0.02, 0.1),
+         "dipole_a_m2": (1.0, -2.0, 0.5), "seconds": 2400.0, "step_s": 200.0, "sunlight_n_m2": 1361.0 / 299792458.0,
+         "faces": tuple({"area_m2": area, "normal_b": normal, "location_b": tuple(0.6 * x + 0.1 for x in normal),
+                         "drag_coeff": 2.2, "specular_coeff": spec, "diffuse_coeff": diff}
+                        for area, normal, spec, diff in ((1.0, (1.0, 0.0, 0.0), 0.3, 0.1), (1.2, (-1.0, 0.0, 0.0), 0.2, 0.3),
+                                                         (0.8, (0.0, 1.0, 0.0), 0.0, 0.5), (1.5, (0.0, -1.0, 0.0), 0.6, 0.1),
+                                                         (2.0, (0.0, 0.0, 1.0), 0.1, 0.1), (0.7, (0.0, 0.0, -1.0), 0.0, 0.0),
+                                                         (1.0, (0.6, 0.0, 0.8), 0.25, 0.25)))}
+BIAS = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_s": (0.0, 5.3358654138, 5.3358654138),
+        "orbit_rate_rad_s": 1.078007605030e-03, "mass_kg": 100.0, "inertia_kg_m2": (12.0, 0, 0, 0, 15.0, 0, 0, 0, 10.0),
+        "wheel_axis": (0.0, 1.0, 0.0), "wheel_inertia": 9.56e-3, "wheel_speed_rpm": 4000.0, "pitch_time_s": 60.0,
+        "tilt_deg": (1.0, 20.0, -1.5), "step_s": 0.2, "seconds": 1800.0, "output_s": 60.0}

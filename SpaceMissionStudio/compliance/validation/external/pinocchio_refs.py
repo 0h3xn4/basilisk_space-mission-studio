@@ -25,6 +25,7 @@ them to a relative error of 1e-11.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -33,6 +34,7 @@ import numpy as np
 import pinocchio as pin
 import reference_file
 from scipy.integrate import solve_ivp
+from scipy.interpolate import CubicSpline
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests" / "validation"))
 import external_cases as cases  # noqa: E402
@@ -367,7 +369,110 @@ def control() -> None:
                          "then the wheels' speeds [rad/s], or the gimbals' angles [rad] and the wheels' speeds [rad/s]")
 
 
-JOBS = {"control": control, "moving_parts": moving_parts}
+def rigid(case, inertia, law, sigma0, omega0, seconds, step, output, spin=None):
+    """A body of one piece, or with one wheel (``spin``: axis, inertia, speed), under a law of (time, rotation, body
+    rate, wheel speed) that gives the torque on the body and on the wheel, held for a step."""
+    model = pin.Model()
+    model.gravity = pin.Motion.Zero()
+    body = model.addJoint(0, pin.JointModelSpherical(), pin.SE3.Identity(), "body")
+    own = np.array(inertia, dtype=float).reshape(3, 3)
+    if spin:
+        axis = np.array(spin[0])
+        own = own - spin[1] * np.outer(axis, axis)
+        joint = model.addJoint(body, pin.JointModelRevoluteUnaligned(axis), pin.SE3.Identity(), "wheel")
+        model.appendBodyToJoint(joint, body_inertia(0.0, np.zeros(3), spin[1] * np.outer(axis, axis)), pin.SE3.Identity())
+    model.appendBodyToJoint(body, body_inertia(case["mass_kg"], np.zeros(3), own), pin.SE3.Identity())
+    data, extra = model.createData(), 1 if spin else 0
+    q = np.concatenate([pin.Quaternion(rotation_from_mrp(sigma0)).coeffs(), np.zeros(extra)])
+    v = np.concatenate([omega0, [spin[2]] if spin else []])
+    rows = []
+    for k in range(round(seconds / step) + 1):
+        if k % round(output / step) == 0:
+            rows.append([k * step, *q[:4], *v])
+        on_body, on_wheel = law(k * step, pin.Quaternion(q[:4]).toRotationMatrix(), v[:3], v[3] if spin else 0.0)
+        now = [k * step]
+
+        def rates(t, y, now=now, on_body=on_body, on_wheel=on_wheel):
+            q, v = y[:4 + extra].copy(), y[4 + extra:]
+            q[:4] /= np.linalg.norm(q[:4])
+            torque = on_body(now[0] + t, pin.Quaternion(q[:4]).toRotationMatrix()) if callable(on_body) else on_body
+            x, y_, z, w = q[:4]
+            a, b, c = v[:3]
+            turn = 0.5 * np.array([w * a + y_ * c - z * b, w * b + z * a - x * c, w * c + x * b - y_ * a,
+                                   -x * a - y_ * b - z * c])
+            change = pin.aba(model, data, q, v, np.concatenate([torque, [on_wheel] if spin else []]))
+            return np.concatenate([turn, v[3:], change])
+
+        y = solve_ivp(rates, (0.0, step), np.concatenate([q, v]), "DOP853", rtol=1e-10, atol=1e-13).y[:, -1]
+        q, v = y[:4 + extra], y[4 + extra:]
+        q[:4] /= np.linalg.norm(q[:4])
+    return rows
+
+
+def modes() -> None:
+    """ATT-14 and ATT-15: the spin and the bias momentum, with the laws of docs/models."""
+    case = cases.SPIN
+    inertia, axis = np.array(case["inertia_kg_m2"]).reshape(3, 3), np.array([0.0, 0.0, 1.0])
+    along, across = inertia[2, 2], 0.5 * (inertia[0, 0] + inertia[1, 1])
+
+    def spin_law(_t, rotation, omega, _speed):
+        momentum = inertia @ omega
+        size = np.linalg.norm(momentum)
+        target = rotation.T @ np.array(case["target_n"])
+        torque = -along / case["spin_s"] * (omega[2] - case["spin_rate_rpm"] * 2.0 * math.pi / 60.0) * axis \
+            - across / case["nutation_s"] * np.array([omega[0], omega[1], 0.0]) \
+            + size / case["precession_s"] * (target - (target @ momentum) * momentum / size ** 2)
+        return torque, 0.0
+
+    spun = rigid(case, case["inertia_kg_m2"], spin_law, case["sigma0"], case["omega0_rad_s"], case["seconds"],
+                 case["step_s"], case["output_s"])
+    bias = cases.BIAS
+    r, v = np.array(bias["r_km"]), np.array(bias["v_km_s"])
+    out, normal, rate = r / np.linalg.norm(r), np.cross(r, v) / np.linalg.norm(np.cross(r, v)), bias["orbit_rate_rad_s"]
+
+    def orbit_axes(t):  # the body's axes in the inertial frame: x along the orbit, y against its normal, z to the Earth
+        down = -pin.exp3(normal * rate * t) @ out
+        return np.column_stack([np.cross(-normal, down), -normal, down])
+
+    w = 1.0 / bias["pitch_time_s"]
+    pitch = np.array(bias["inertia_kg_m2"]).reshape(3, 3)[1, 1]
+
+    def pitch_law(t, rotation, omega, _speed):
+        error = pin.log3(orbit_axes(t).T @ rotation)  # from the orbit's axes to the body's
+        relative = omega - rotation.T @ (rate * normal)
+        return np.zeros(3), pitch * (w * w * error[1] + 2.0 * math.sqrt(0.5) * w * relative[1])
+
+    start = orbit_axes(0.0) @ pin.exp3(np.radians(bias["tilt_deg"]))
+    biased = rigid(bias, bias["inertia_kg_m2"], pitch_law, to_mrp(start), start.T @ (rate * normal), bias["seconds"],
+                   bias["step_s"], bias["output_s"],
+                   (bias["wheel_axis"], bias["wheel_inertia"], bias["wheel_speed_rpm"] * 2.0 * math.pi / 60.0))
+    reference_file.write("pinocchio_modes", PROGRAM, MADE_WITH, {"spin": case, "bias": bias},
+                         {"spin": spun, "bias": biased, "bias_start_sigma": to_mrp(start),
+                          "bias_start_rate": start.T @ (rate * normal)},
+                         "rows: time [s], quaternion body to inertial (x, y, z, w), body rate [rad/s], wheel [rad/s]")
+
+
+def detumble() -> None:
+    """ATT-16: the B-dot law in the magnetic field that Orekit gives along the orbit (orekit_detumble_field)."""
+    case = cases.DETUMBLE
+    rows = np.array(json.loads((reference_file.DATA / "orekit_detumble_field.json").read_text())["results"]["field_nt"])
+    field = CubicSpline(rows[:, 0], rows[:, 1:] * 1e-9)
+    last = []
+
+    def law(t, rotation, _omega, _speed):
+        here, dipole = rotation.T @ field(t), np.zeros(3)
+        if last:
+            dipole = -case["gain"] / (here @ here) * (here - last[0]) / case["step_s"]
+            dipole /= max(1.0, np.max(np.abs(dipole)) / case["most_dipole_a_m2"])
+        last[:] = [here]
+        return (lambda at, turned: np.cross(dipole, turned.T @ field(at))), 0.0
+
+    reference_file.write("pinocchio_detumble", PROGRAM + " in the field of Orekit", MADE_WITH, case, {"rows": rigid(
+        case, case["inertia_kg_m2"], law, np.zeros(3), case["omega0_rad_s"], case["seconds"], case["step_s"],
+        case["output_s"])}, "rows: time [s], quaternion body to inertial (x, y, z, w), body rate [rad/s]")
+
+
+JOBS = {"control": control, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
 
 
 def main() -> None:

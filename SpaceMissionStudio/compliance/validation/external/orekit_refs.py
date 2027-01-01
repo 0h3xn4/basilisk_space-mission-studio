@@ -51,7 +51,7 @@ from java.io import File  # noqa: E402
 from org.hipparchus.geometry.euclidean.threed import Vector3D  # noqa: E402
 from org.hipparchus.ode.events import Action  # noqa: E402, F401
 from org.hipparchus.ode.nonstiff import DormandPrince853Integrator  # noqa: E402
-from org.orekit.bodies import CelestialBodyFactory, OneAxisEllipsoid  # noqa: E402
+from org.orekit.bodies import CelestialBodyFactory, GeodeticPoint, OneAxisEllipsoid  # noqa: E402
 from org.orekit.data import DataContext, DirectoryCrawler  # noqa: E402
 from org.orekit.frames import FramesFactory, LOFType, TopocentricFrame  # noqa: E402
 from org.orekit.orbits import CartesianOrbit, KeplerianOrbit, OrbitType, PositionAngleType  # noqa: E402
@@ -64,6 +64,7 @@ from org.orekit.utils import IERSConventions, PVCoordinates  # noqa: E402
 
 #: The GM values [m^3/s^2] and the radius [m] that the app uses (Basilisk's), so that only the methods differ.
 GM_EARTH, R_EARTH, R_SUN = 3.986004360e14, 6378136.6, 6.957e8
+AU = 149597870700.0  # [m]
 EARTH_FLATTENING = 1.0 / 298.257223563
 C_LIGHT = 299792458.0
 MADE_WITH = "orekit_refs.py"
@@ -230,7 +231,6 @@ def station() -> None:
     case = cases.STATION
     start, seconds = date(case["epoch_utc"]), case["hours"] * 3600.0
     earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
-    from org.orekit.bodies import GeodeticPoint
 
     site = TopocentricFrame(earth, GeodeticPoint(math.radians(case["latitude_deg"]),
                                                  math.radians(case["longitude_deg"]), case["height_m"]), "station")
@@ -400,7 +400,6 @@ def observed_weather() -> Path:
 def density() -> None:
     """ENV-01: NRLMSISE-00 in Orekit, which reads the observed Sun from the same file of CelesTrak as the app, at the times and places
     of the points."""
-    from org.orekit.bodies import GeodeticPoint
     from org.orekit.data import DataSource
     from org.orekit.models.earth.atmosphere import NRLMSISE00
     from org.orekit.models.earth.atmosphere.data import CssiSpaceWeatherData
@@ -419,31 +418,112 @@ def density() -> None:
           "solar flux of the day before and its mean of 81 days, and the magnetic indices that Orekit took")
 
 
-def magnetometer() -> None:
-    """ENV-06: the World Magnetic Model 2025 of NOAA along an orbit."""
+def wmm(epoch: str):
+    """The World Magnetic Model 2025 at an orbit's place: a function of the position and the time to the field [nT]
+    along the axes of EME2000."""
     from org.orekit.models.earth import GeoMagneticModelLoader
 
-    case, loader = cases.MAGNETOMETER, GeoMagneticModelLoader()
+    loader = GeoMagneticModelLoader()
     DataContext.getDefault().getDataProvidersManager().feed("WMM2025.COF", loader)
-    now = datetime.fromisoformat(case["epoch_utc"])
+    now = datetime.fromisoformat(epoch)
     year = now.year + (now - datetime(now.year, 1, 1)).total_seconds() / (365.0 * 86400.0)
     model = loader.getModels()[0].transformModel(year)
     earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
-    path, start, rows = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])), \
-        date(case["epoch_utc"]), []
-    for k in range(round(case["hours"] * 3600 / case["step_s"]) + 1):
-        when = start.shiftedBy(k * case["step_s"])
-        place = earth.transform(path.getPVCoordinates(when, eme2000()).getPosition(), eme2000(), when)
-        field = model.calculateField(place.getLatitude(), place.getLongitude(), place.getAltitude())
-        north_east_down = field.getFieldVector()
+
+    def field(position, when) -> list[float]:
+        place = earth.transform(position, eme2000(), when)
+        north_east_down = model.calculateField(place.getLatitude(), place.getLongitude(), place.getAltitude()) \
+            .getFieldVector()
         fixed = Vector3D(north_east_down.getX(), place.getNorth(), north_east_down.getY(), place.getEast(),
                          north_east_down.getZ(), place.getNadir())
         there = itrf().getStaticTransformTo(eme2000(), when).transformVector(fixed)
-        rows.append([k * case["step_s"], *(x * 1e9 for x in numbers(there))])
-    write("orekit_magnetometer", case, {"field_nt": rows}, "time [s] and field in EME2000 [nT]")
+        return [x * 1e9 for x in numbers(there)]
+    return field
 
 
-JOBS = {"density": density, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def places(case, step_s: float):
+    """Times [s], dates and states of the case's Keplerian orbit."""
+    path, start = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])), date(case["epoch_utc"])
+    seconds = case["seconds"] if "seconds" in case else case["hours"] * 3600
+    for k in range(round(seconds / step_s) + 1):
+        when = start.shiftedBy(k * step_s)
+        yield k * step_s, when, path.propagate(when)
+
+
+def magnetometer() -> None:
+    """ENV-06 and ATT-16: the World Magnetic Model 2025 of NOAA along an orbit."""
+    for name, case, step in (("magnetometer", cases.MAGNETOMETER, cases.MAGNETOMETER["step_s"]),
+                             ("detumble_field", cases.DETUMBLE, cases.DETUMBLE["field_step_s"])):
+        field = wmm(case["epoch_utc"])
+        rows = [[t, *field(state.getPosition(eme2000()), when)] for t, when, state in places(case, step)]
+        write(f"orekit_{name}", case, {"field_nt": rows}, "time [s] and field in EME2000 [nT]")
+
+
+def guidance() -> None:
+    """ATT-17: the axes of the orbit frames and the directions to the targets."""
+    from org.orekit.frames import LOFType
+
+    case, earth = cases.GUIDANCE, OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    station = TopocentricFrame(earth, GeodeticPoint(math.radians(case["station"][0]), math.radians(case["station"][1]),
+                                                    case["station"][2]), "station")
+    rows = []
+    for t, when, state in places(case, case["step_s"]):
+        if t < case["start_s"]:
+            continue
+        pv, row = state.getPVCoordinates(eme2000()), [t]
+        for kind in (LOFType.QSW, LOFType.TNW):  # radial, along the orbit, normal; then along the speed
+            turn = kind.rotationFromInertial(pv)
+            for axis in (Vector3D.PLUS_I, Vector3D.PLUS_J, Vector3D.PLUS_K):
+                row += numbers(turn.applyInverseTo(axis))
+        own = pv.getPosition()
+        for target in (CelestialBodyFactory.getSun(), CelestialBodyFactory.getMoon(), station):
+            row += numbers(target.getPosition(when, eme2000()).subtract(own).normalize())
+        rows.append(row)
+    write("orekit_guidance", case, {"rows": rows}, "time [s], axes of the radial frame (QSW) and of the frame along the "
+          "velocity (TNW), unit vectors to the Sun, the Moon and the station, all in EME2000")
+
+
+def faces() -> None:
+    """ATT-18 and ATT-19: each face is a spacecraft of its own, so its force has its own arm."""
+    from java.util import Collections
+    from org.hipparchus.geometry.euclidean.threed import Rotation
+    from org.orekit.attitudes import FrameAlignedProvider
+    from org.orekit.forces import BoxAndSolarArraySpacecraft, FixedPanel
+
+    case, n2 = cases.FACES, sum(x * x for x in cases.FACES["sigma"])
+    scalar, part = (1.0 - n2) / (1.0 + n2), [2.0 * x / (1.0 + n2) for x in case["sigma"]]
+    law = FrameAlignedProvider(Rotation(scalar, *part, True), eme2000())
+    field, sun, rows = wmm(case["epoch_utc"]), CelestialBodyFactory.getSun(), []
+    for t, when, kept in places(case, case["step_s"]):
+        pv = kept.getPVCoordinates(eme2000())
+        state = SpacecraftState(kept.getOrbit(), law.getAttitude(kept.getOrbit(), when, eme2000())) \
+            .withMass(case["mass_kg"])
+        turn = state.getAttitude().getRotation()
+        away = pv.getPosition().subtract(sun.getPosition(when, eme2000()))
+        light = away.normalize().scalarMultiply(case["sunlight_n_m2"] * (AU / away.getNorm()) ** 2)
+        fixed = eme2000().getStaticTransformTo(itrf(), when).transformPosition(pv.getPosition())
+        with_earth = itrf().getTransformTo(eme2000(), when).transformPVCoordinates(PVCoordinates(fixed, Vector3D.ZERO))
+        air = with_earth.getVelocity().subtract(pv.getVelocity())
+        sums = [[0.0] * 3 for _ in range(4)]
+        for face in case["faces"]:
+            panel = FixedPanel(vector(face["normal_b"]), face["area_m2"], False, face["drag_coeff"], 0.0,
+                               1.0 - face["specular_coeff"] - face["diffuse_coeff"], face["specular_coeff"])
+            body = BoxAndSolarArraySpacecraft(Collections.singletonList(panel))
+            arm = [a - b for a, b in zip(face["location_b"], case["center_of_mass_b_m"], strict=True)]
+            for k, push in enumerate((body.radiationPressureAcceleration(state, light, [1.0]),
+                                      body.dragAcceleration(state, 1e-12, air, [1.0]))):
+                force = turn.applyTo(push).scalarMultiply(case["mass_kg"])
+                torque = Vector3D.crossProduct(vector(arm), force)
+                sums[2 * k] = [a + b for a, b in zip(sums[2 * k], numbers(force), strict=True)]
+                sums[2 * k + 1] = [a + b for a, b in zip(sums[2 * k + 1], numbers(torque), strict=True)]
+        there = turn.applyTo(vector([x * 1e-9 for x in field(pv.getPosition(), when)]))
+        magnetic = numbers(Vector3D.crossProduct(vector(case["dipole_a_m2"]), there))
+        rows.append([t, *(x for part in sums for x in part), *magnetic])
+    write("orekit_faces", case, {"rows": rows}, "time [s]; force [N] and torque [N m] about the center of mass of the "
+          "sunlight, then of air of 1e-12 kg/m^3; torque [N m] of the magnetic moment; all in the body's axes")
+
+
+JOBS = {"density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 
