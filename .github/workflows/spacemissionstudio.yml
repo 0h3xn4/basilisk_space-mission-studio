@@ -262,6 +262,10 @@ jobs:
           fi
       # --dist worksteal: a worker with nothing left takes queued tests
       # from a busy one, so no test waits behind a long one (decision CI-5).
+      # The watch (scripts/ci_test_watch.py, decision CI-17) prints each
+      # worker's memory and test every 5 minutes, and stops a worker that
+      # leaves under 1 GB free or runs one test for over 30 minutes, so the
+      # crash evidence names it. A runner out of memory loses its whole log.
       - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 4
         id: tests
         env:
@@ -270,11 +274,16 @@ jobs:
           SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
+          python scripts/ci_test_watch.py "$SMS_CRASH_EVIDENCE_DIR" &
+          watch=$!
+          status=0
           python -m pytest tests -q -n auto --dist worksteal -p no:cacheprovider -o faulthandler_timeout=600 \
             --shard ${{ matrix.shard }}/4 -m "not timing" \
             --cov=spacemissionstudio --cov-branch --cov-report= \
             --record-durations="$RUNNER_TEMP/durations-${{ matrix.shard }}.json" \
-            --junitxml=test-report-${{ matrix.shard }}.xml
+            --junitxml=test-report-${{ matrix.shard }}.xml || status=$?
+          kill "$watch" 2>/dev/null || true
+          exit "$status"
       # The slowest tests, and one DURATION line for each test of a second
       # or more, from which scripts/test_durations.py update refreshes
       # tests/shard_durations.json (decision CI-5).
