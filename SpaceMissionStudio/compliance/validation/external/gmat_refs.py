@@ -47,10 +47,14 @@ BODY = {"sun": "Sun", "mercury": "Mercury", "venus": "Venus", "earth": "Earth", 
 STATE = "sat.{cs}.X sat.{cs}.Y sat.{cs}.Z sat.{cs}.VX sat.{cs}.VY sat.{cs}.VZ"
 
 
-def gm_km3_s2(body: str) -> float:
+def gm_km3_s2(body: str, central: bool = False) -> float:
+    """The GM that a body pulls with from far away (Basilisk's, which the app has), or that of an orbit around it: then a
+    planet has its own, without its moons, as JPL gives it (NAIF's gm_de440.tpc)."""
     from Basilisk.utilities.simIncludeGravBody import BODY_DATA
 
-    return BODY_DATA[body].mu / 1e9
+    planets = {"mercury": 22031.868551400003, "venus": 324858.592, "mars barycenter": 42828.37362069909,
+               "jupiter barycenter": 126686531.9003704}
+    return planets[body] if central and body in planets else BODY_DATA[body].mu / 1e9
 
 
 class Gmat:
@@ -84,7 +88,7 @@ class Gmat:
         degree = max(degree, 2)
         path = self.folder / f"{body.split()[0]}_{degree}.grv"
         head = ["stk.v.4.3", f"Model {body.split()[0]}", f"Degree {degree}", f"Order {degree}",
-                f"Gm {gm_km3_s2(body) * 1e9:.12e}"]
+                f"Gm {gm_km3_s2(body, central=True) * 1e9:.12e}"]
         if body not in FIELD_FILES:
             rows, radius = [], 1.0e6
         else:

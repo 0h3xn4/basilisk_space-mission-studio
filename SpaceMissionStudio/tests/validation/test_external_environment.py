@@ -132,22 +132,16 @@ def test_the_magnetometer_agrees_with_orekit(real_earth_orientation):
            "nT")
 
 
-#: The table's heights are geopotential, and the app takes them as geometric.
-VAL_10 = pytest.mark.xfail(strict=True, reason="known fault VAL-10: the heights of the US Standard Atmosphere 1976")
-
-
-@VAL_10
 def test_the_standard_atmosphere_agrees_with_tudat():
     """ENV-07: the table of the US Standard Atmosphere 1976."""
     from spacemissionstudio.engine.lifetime import TabularDensity
 
     air = TabularDensity("us_standard_1976")
     ours = air(0.0, np.array([[6378137.0 + height * 1e3, 0.0, 0.0] for height in STANDARD_KM]))
-    agrees("ENV-07", "density of the US Standard Atmosphere 1976, 0 to 800 km (relative)",
+    agrees("ENV-07", "density of the US Standard Atmosphere 1976, 0 to 85 km (relative)",
            np.abs(ours / np.array(reference("tudat_us76")["results"]) - 1.0).max(), 0.01, "-")
 
 
-@VAL_10
 def test_a_part_that_falls_heats_and_lands_as_in_tudat():
     """REE-01: the descent of the re-entry estimate, with a part that does not melt."""
     from spacemissionstudio.analyses import reentry

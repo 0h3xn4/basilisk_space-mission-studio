@@ -289,7 +289,7 @@ from Basilisk.utilities.MonteCarlo.Dispersions import (
 )
 from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 
-from .. import output_provenance
+from .. import constants, output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
 from ..schema.scenario import (ATTRIBUTE_DISPERSION_QUANTITIES, BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MONTE_CARLO_SAMPLING, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
@@ -731,7 +731,7 @@ def _central_body_mu(scenario: Scenario) -> float:
     """[m^3/s^2] the central body's mu, from the same gravity factory the
     service builds the run with."""
     body = scenario.gravity.central_body
-    return simIncludeGravBody.gravBodyFactory().createBodies([body])[body].mu
+    return constants.central_gm(body, simIncludeGravBody.gravBodyFactory().createBodies([body])[body].mu)
 
 
 def nominal_elements(scenario: Scenario, sc_config):

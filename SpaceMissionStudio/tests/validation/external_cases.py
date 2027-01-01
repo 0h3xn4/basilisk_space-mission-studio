@@ -390,7 +390,7 @@ KEPLER = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_
 #: ORB-22: planar periodic orbits about a libration point: their amplitude in units of the primaries' distance.
 LYAPUNOVS = {"sun_earth L1": (1.0e-3,), "sun_earth L2": (1.0e-3,), "earth_moon L1": (0.02,), "earth_moon L2": (0.02,)}
 #: ENV-07: heights [km] in the US Standard Atmosphere 1976.
-STANDARD_KM = (0.0, 5.0, 20.0, 50.0, 80.0, 100.0, 150.0, 300.0, 500.0, 800.0)
+STANDARD_KM = (0.0, 5.0, 20.0, 35.0, 50.0, 65.0, 80.0, 85.0)
 #: REE-01: parts that fall from 78 km without melting: mass [kg] and whole surface [m2].
 FALLS = {"light_panel": (0.5, 0.5), "box": (20.0, 1.5), "dense_wheel": (8.0, 0.12)}
 #: SKP-01: a year over 10 deg east, held by the app, and left alone in Orekit; SKP-02: 14 days at 400 km against drag.

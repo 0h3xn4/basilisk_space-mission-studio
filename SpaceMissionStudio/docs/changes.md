@@ -17,6 +17,34 @@ case; and how it was checked.
 
 Newest first.
 
+## 2027-01-02: six faults that the comparison with other programs found (EV-2, EV-3, EV-4, EV-7, EV-8, EV-10)
+
+**Of the 57 templates, one run changes (30), two lists of windows (35, 36) and
+five re-entry estimates (32, 33, 34, 38, 48).** The comparison is on
+[Validation against other programs](validation.md).
+
+| What changes | Before | Now | Checked with |
+|---|---|---|---|
+| EV-3: an orbit around Jupiter | The GM of Jupiter with its moons, 126712767.881 km³/s². In an orbit 3500 km high, 1480 km from the right place after a day | The planet's own GM, 126686531.900 km³/s² | Orekit, 4.5 m after a day |
+| EV-4: an orbit around Mercury, Mars or Venus | Rounded GM values: 4.6, 0.8 and 0.03 km from the right place after a day | The values of JPL's DE440 | GMAT (Mars, Venus) and Orekit (Mercury) |
+| EV-2: a Lambert transfer with whole turns on the way | The first of its two solutions, for example a burn of 3.78 km/s | The solution with the smaller burn, 1.05 km/s in that case | Tudat |
+| EV-10: the table of the US Standard Atmosphere 1976 | Its altitudes, which are geopotential, were taken as heights. The air was too thin by 1 % at 20 km, 4.8 % at 50 km and 15 % at 80 km, and the heat of a re-entry up to 6 % too high | The altitudes are turned into heights | Tudat, density within 0.1 % and heat within 0.002 % |
+| EV-7: the Sun for the eclipses of an imported orbit, and for a thermal case at a beta angle | In the equator of the date, 0.37° from J2000 in 2026 | In J2000 | ERFA and Orekit |
+| EV-8: the windows of targets in the planner | The edge of a window was up to about half a step too early or too late, and the window always too short | Each limit gives its own edge, and the nearest one counts | Orekit, within 0.2 s at a step of 10 s |
+
+In the templates:
+
+| Template | Before | Now |
+|---|---|---|
+| 30, position after 2 days | | at most 0.19 km from before |
+| 30, error of the estimated position at the end | 1667 m | 1659 m |
+| 35, mean length of the 46 windows | 69.7 s | 70.3 s. Four windows change, by up to 9.5 s. The plan is the same |
+| 36, mean length of the 20 windows | 65.0 s | 65.3 s. Four windows change, by up to 2.0 s. The plan is the same |
+| 32, 33, 34, 38, 48, height at which parts burn up | | at most 0.21 km from before. The casualty area is the same |
+
+- **Why:** each is a fault, which a program of others showed. A planet that
+  pulls from far away keeps the GM with its moons, which is right there.
+
 ## 2027-01-01: an orbit-only run does not use the centre of mass (decision E2E-D9)
 
 **No template changes.** Only an orbit-only scenario whose spacecraft has

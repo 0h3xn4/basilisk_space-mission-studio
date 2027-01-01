@@ -75,8 +75,8 @@ def test_the_tables_are_basilisks_and_as_recorded():
     for name, table in atmosphere_tables.TABLES.items():
         altitudes, densities, temperatures = atmosphere_tables.load(
             name, kernels.cached_path(atmosphere_tables.data_file(name)))
-        assert altitudes[0] == pytest.approx(table.bottom_km * 1e3) and altitudes[-1] == pytest.approx(
-            table.top_km * 1e3), name
+        assert altitudes[0] == pytest.approx(table.bottom_km * 1e3, abs=0.5) and altitudes[-1] == pytest.approx(
+            table.top_km * 1e3, abs=0.5), name
         assert all(a < b for a, b in zip(altitudes, altitudes[1:])), name
         assert densities[-1] < densities[0] / 1e5, name
         assert len(densities) == len(temperatures) == len(altitudes)
@@ -84,6 +84,8 @@ def test_the_tables_are_basilisks_and_as_recorded():
         "us_standard_1976", kernels.cached_path(atmosphere_tables.data_file("us_standard_1976")))
     sea_level = altitudes.index(0)
     assert (densities[sea_level], temperatures[sea_level]) == (pytest.approx(1.225), pytest.approx(288.15))
+    # The standard lists 1.8459e-5 kg/m^3 at the height Z = 80 km, and 1.5706e-5 at H = 80 km of geopotential altitude.
+    assert np.exp(np.interp(80e3, altitudes, np.log(densities))) == pytest.approx(1.8459e-5, rel=2e-3)
 
 
 def _run(scenario):
@@ -118,13 +120,13 @@ def test_a_tabular_run_reads_the_table_at_the_spacecrafts_altitude():
 
 @pytest.mark.requires_basilisk
 def test_above_the_table_there_is_no_drag_and_the_run_says_so():
-    """The US Standard Atmosphere stops at 86 km: at 400 km the density is
+    """The US Standard Atmosphere stops at 86 km of geopotential altitude, 87.179 km of height: at 400 km the density is
     0 and the run warns, naming the rule, the perigee and the top."""
     service, result = _run(_scenario("us_standard_1976", 400.0))
     assert service.atmosphere_module.envOutMsgs[0].read().neutralDensity == 0.0
     warning = next(w for w in result.warnings if getattr(w, "rule_id", "") == "run.above_atmosphere_table")
-    assert (warning.actual, warning.limit) == ("400 km", "86 km")
-    assert "above the top of the U.S. Standard Atmosphere, 1976 table (86 km)" in str(warning)
+    assert (warning.actual, warning.limit) == ("400 km", "87.179 km")
+    assert "above the top of the U.S. Standard Atmosphere, 1976 table (87.179 km)" in str(warning)
 
 
 @pytest.mark.requires_basilisk

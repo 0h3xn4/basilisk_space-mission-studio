@@ -50,13 +50,13 @@ def planned(real_earth_orientation):
 
 
 def test_the_windows_of_targets_agree_with_orekit(planned):
-    """OPS-01: off-nadir angle, daylight and the horizon. Half a step of the planner's grid is allowed (VAL-8)."""
+    """OPS-01: off-nadir angle, daylight and the horizon."""
     theirs = reference("orekit_windows")["results"]
     for name, spans in theirs.items():
         ours = sorted((w.start_s, w.end_s) for w in planned.opportunities.windows if w.target == name)
         assert len(ours) == len(spans), name
         if spans:
-            agrees("OPS-01", "start and end of the windows of a target", worst(ours, spans), 5.1, "s")
+            agrees("OPS-01", "start and end of the windows of a target", worst(ours, spans), 0.5, "s")
 
 
 def test_the_plan_is_near_the_best_that_highs_finds(planned):

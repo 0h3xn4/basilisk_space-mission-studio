@@ -48,10 +48,10 @@ class AtmosphereTable:
 TABLES: dict[str, AtmosphereTable] = {table.name: table for table in (
     AtmosphereTable(
         "us_standard_1976", "U.S. Standard Atmosphere, 1976", "USStandardAtmosphere1976", "StdAtm76",
-        -5.0, 86.0,  # [km]
+        -4.996, 87.179,  # [km] -5 and 86 km of geopotential altitude
         "U.S. Standard Atmosphere, 1976 (NOAA, NASA, USAF; NOAA-S/T 76-1562); the table was generated with "
         "digitaldutch.com's atmosphere calculator, every 500 m (Basilisk's AtmosphereData README).",
-        "The standard's mid-latitude year-round mean; it is not defined above 86 km."),
+        "The standard's mid-latitude year-round mean; the table ends at 86 km of geopotential altitude, 87.2 km of height."),
     AtmosphereTable(
         "earthgram_2016_nominal", "Earth-GRAM 2016, nominal profile", "EarthGRAMNominal", "EarthGRAM",
         0.0, 200.0,  # [km]
@@ -65,6 +65,12 @@ TABLES: dict[str, AtmosphereTable] = {table.name: table for table in (
         "40 deg N, 40 deg E, 2021-04-01 21 h UT; the solar and geomagnetic indices were ModelWeb's defaults "
         "and are not recorded in the file."),
 )}
+
+
+#: The tables whose altitudes are geopotential ones, and the radius [m] of the Earth that the US Standard Atmosphere,
+#: 1976, turns them into heights with (its equation 19).
+GEOPOTENTIAL = ("us_standard_1976",)
+_STANDARD_RADIUS_M = 6356766.0  # [m]
 
 
 def table(name: str) -> AtmosphereTable:
@@ -81,11 +87,16 @@ def data_file(name: str):
 
 def load(name: str, path) -> tuple[list, list, list]:
     """``(altitudes [m], densities [kg/m^3], temperatures [K])`` of the
-    table at ``path``, ascending, by Basilisk's own reader (Basilisk)."""
+    table at ``path``, ascending, by Basilisk's own reader (Basilisk). The
+    altitudes are heights above the surface: the US Standard Atmosphere
+    lists geopotential altitudes, which are less by 0.3 % at 20 km and
+    1.3 % at 86 km."""
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities.readAtmTable import readAtmTable
 
     altitudes, densities, temperatures = readAtmTable(str(path), TABLES[name].reader)
+    if name in GEOPOTENTIAL:
+        altitudes = [_STANDARD_RADIUS_M * h / (_STANDARD_RADIUS_M - h) for h in altitudes]
     return list(altitudes), list(densities), list(temperatures)
 
 

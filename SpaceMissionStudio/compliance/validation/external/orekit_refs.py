@@ -362,8 +362,8 @@ def fields() -> None:
     from org.orekit.propagation.numerical import NumericalPropagator
 
     data = Path(__file__).resolve().parents[3] / "spacemissionstudio" / "data" / "gravity"
-    setup = {"mercury": ("hgm008.txt", 2.2032080e13, mercury_rotation),
-             "jupiter barycenter": ("jup365.txt", 1.26712767881e17, jupiter_rotation)}
+    setup = {"mercury": ("hgm008.txt", 2.2031868551400003e13, mercury_rotation),
+             "jupiter barycenter": ("jup365.txt", 1.266865319003704e17, jupiter_rotation)}
     for case in cases.OREKIT_ORBITS:
         file, gm, axes = setup[case.central_body]
         lines = [line.split(",") for line in (data / file).read_text(encoding="utf-8").splitlines() if line.strip()]

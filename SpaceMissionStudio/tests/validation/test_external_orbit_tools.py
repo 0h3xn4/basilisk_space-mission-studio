@@ -119,13 +119,14 @@ def test_relative_motion_agrees_with_orekit():
 
 @pytest.mark.parametrize("name", LAMBERT)
 def test_a_lambert_transfer_agrees_with_orekit(name):
-    """ORB-24: the speed after the burn. A transfer with whole turns has two solutions. The app flies Basilisk's
-    first one, Tudat's "left" branch (finding VAL-2: the other one can need less delta-V)."""
+    """ORB-24: the speed after the burn. A transfer with whole turns has two solutions, which Tudat gives; the app
+    flies the one with the smaller burn (finding EV-2)."""
     from spacemissionstudio import api
     from spacemissionstudio.schema.command import Command
 
     r_km, v_km_s, target_km, seconds, turns = LAMBERT[name]
-    theirs = np.array(reference("tudat_lambert")["results"][name]["left"][0]) / 1e3 if turns else \
+    theirs = min((np.array(branch[0]) / 1e3 for branch in reference("tudat_lambert")["results"][name].values()),
+                 key=lambda v: np.linalg.norm(v - np.array(v_km_s))) if turns else \
         np.array(reference("orekit_lambert")["results"][name]["velocity_km_s"])
     made = scenario(**cartesian(r_km, v_km_s))
     made.mission_sequence = [

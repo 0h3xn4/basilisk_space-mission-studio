@@ -844,28 +844,32 @@ class MissionEngine:
         lam_solver.ModelTag = "lambertSolver"
         lam_solver.lambertProblemInMsg.subscribeTo(lam_planner.lambertProblemOutMsg)
 
-        lam_validator = lambertValidator.LambertValidator()
-        lam_validator.ModelTag = "lambertValidator"
-        lam_validator.setFinalTime(time_of_flight_s)
-        lam_validator.setManeuverTime(0.0)
-        lam_validator.setMaxDistanceTarget(max_distance_target_m)
-        lam_validator.setMinOrbitRadius(min_orbit_radius_m)
-        lam_validator.setUncertaintyStates(np.zeros((6, 6)))
-        lam_validator.setUncertaintyDV(0.0)
-        lam_validator.setDvConvergenceTolerance(1.0)
-        lam_validator.navTransInMsg.subscribeTo(nav_msg)
-        lam_validator.lambertProblemInMsg.subscribeTo(lam_planner.lambertProblemOutMsg)
-        lam_validator.lambertPerformanceInMsg.subscribeTo(lam_solver.lambertPerformanceOutMsg)
-        lam_validator.lambertSolutionInMsg.subscribeTo(lam_solver.lambertSolutionOutMsg)
-
         lamSim.AddModelToTask(lam_task_name, lam_planner, 98)
         lamSim.AddModelToTask(lam_task_name, lam_solver, 97)
-        lamSim.AddModelToTask(lam_task_name, lam_validator, 96)
 
-        dv_rec = lam_validator.dvBurnCmdOutMsg.recorder()
-        lamSim.AddModelToTask(lam_task_name, dv_rec)
-        val_rec = lam_validator.lambertValidatorOutMsg.recorder()
-        lamSim.AddModelToTask(lam_task_name, val_rec)
+        # With whole revolutions on the way two orbits reach the target in time (validation EV-2): both are
+        # tried, and the one with the smaller burn flies.
+        validators, recorders = [], []
+        for solution in (1, 2) if num_revolutions else (1,):
+            lam_validator = lambertValidator.LambertValidator()
+            lam_validator.ModelTag = f"lambertValidator{solution}"
+            lam_validator.setLambertSolutionSpecifier(solution)
+            lam_validator.setFinalTime(time_of_flight_s)
+            lam_validator.setManeuverTime(0.0)
+            lam_validator.setMaxDistanceTarget(max_distance_target_m)
+            lam_validator.setMinOrbitRadius(min_orbit_radius_m)
+            lam_validator.setUncertaintyStates(np.zeros((6, 6)))
+            lam_validator.setUncertaintyDV(0.0)
+            lam_validator.setDvConvergenceTolerance(1.0)
+            lam_validator.navTransInMsg.subscribeTo(nav_msg)
+            lam_validator.lambertProblemInMsg.subscribeTo(lam_planner.lambertProblemOutMsg)
+            lam_validator.lambertPerformanceInMsg.subscribeTo(lam_solver.lambertPerformanceOutMsg)
+            lam_validator.lambertSolutionInMsg.subscribeTo(lam_solver.lambertSolutionOutMsg)
+            lamSim.AddModelToTask(lam_task_name, lam_validator, 96)
+            validators.append(lam_validator)
+            recorders.append((lam_validator.dvBurnCmdOutMsg.recorder(), lam_validator.lambertValidatorOutMsg.recorder()))
+            for recorder in recorders[-1]:
+                lamSim.AddModelToTask(lam_task_name, recorder)
 
         lamSim.InitializeSimulation()
         lamSim.ConfigureStopTime(macros.sec2nano(60.0))  # 2 identical ticks -- see docstring
@@ -876,15 +880,19 @@ class MissionEngine:
             "failedXSolutionConvergence", "failedDvSolutionConvergence",
             "failedDistanceTargetConstraint", "failedOrbitRadiusConstraint",
         ]
-        last_failures = {f: int(getattr(val_rec, f)[-1]) for f in failed_fields}
-        if any(last_failures.values()):
+        found = []
+        for commands, checks in recorders:
+            last_failures = {f: int(getattr(checks, f)[-1]) for f in failed_fields}
+            if not any(last_failures.values()):
+                found.append(np.array(commands.dvInrtlCmd)[-1])
+        if not found:
             reasons = ", ".join(f for f, failed in last_failures.items() if failed)
             raise MissionEngineError(
                 f"{path}: lambert_transfer found no valid Delta-V solution for spacecraft "
                 f"{spacecraft_name!r} -- lambertValidator reported: {reasons}"
             )
 
-        delta_v_n = np.array(dv_rec.dvInrtlCmd)[-1]
+        delta_v_n = min(found, key=np.linalg.norm)
         apply_burn(self.service, vel_ref, spacecraft_name, r_bn_n, v_bn_n, delta_v_n, path)
 
     # -- assignment ----------------------------------------------------------
