@@ -20,6 +20,9 @@
 
 ### Fixed
 
+- **The CCSDS OEM of a long run is written and opened in seconds.** The
+  check of the file read its whole text again for each state: 18 minutes
+  for the 60,000 states of template 35, now under one second.
 - **Recovered work is not lost when two copies of the app run**, or when
   you open another file before you choose Restore or Discard (decision
   E2E-D5).
