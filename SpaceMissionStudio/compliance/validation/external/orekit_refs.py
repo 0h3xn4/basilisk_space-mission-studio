@@ -1,0 +1,400 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""References for the external validation from Orekit (CS Group, Apache-2.0),
+run through ``orekit-jpype`` (see README.md in this folder).
+
+    python orekit_refs.py --data <folder> [--only eclipses tle ...]
+
+``--data`` is a folder with Orekit's data: the leap seconds (``tai-utc.dat``),
+the Earth orientation (``eopc04.62``), and a JPL ephemeris (``lnxp1800.424``).
+Orekit has its own code for all that is calculated here; it gets only the
+inputs of ``tests/validation/external_cases.py``."""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+import jdk4py
+import reference_file
+
+os.environ.setdefault("JAVA_HOME", str(jdk4py.JAVA_HOME))
+import orekit_jpype  # noqa: E402
+
+orekit_jpype.initVM()
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests" / "validation"))
+
+import external_cases as cases  # noqa: E402
+from java.io import File  # noqa: E402
+from org.hipparchus.geometry.euclidean.threed import Vector3D  # noqa: E402
+from org.hipparchus.ode.events import Action  # noqa: E402, F401
+from org.hipparchus.ode.nonstiff import DormandPrince853Integrator  # noqa: E402
+from org.orekit.bodies import CelestialBodyFactory, OneAxisEllipsoid  # noqa: E402
+from org.orekit.data import DataContext, DirectoryCrawler  # noqa: E402
+from org.orekit.frames import FramesFactory, LOFType, TopocentricFrame  # noqa: E402
+from org.orekit.orbits import CartesianOrbit, KeplerianOrbit, OrbitType, PositionAngleType  # noqa: E402
+from org.orekit.propagation import SpacecraftState  # noqa: E402
+from org.orekit.propagation.analytical import KeplerianPropagator  # noqa: E402
+from org.orekit.propagation.events import ElevationDetector, EventsLogger  # noqa: E402
+from org.orekit.propagation.events.handlers import ContinueOnEvent  # noqa: E402
+from org.orekit.time import AbsoluteDate, TimeScalesFactory  # noqa: E402
+from org.orekit.utils import IERSConventions, PVCoordinates  # noqa: E402
+
+#: The GM values [m^3/s^2] and the radius [m] that the app uses (Basilisk's), so that only the methods differ.
+GM_EARTH, R_EARTH, R_SUN = 3.986004360e14, 6378136.6, 6.957e8
+EARTH_FLATTENING = 1.0 / 298.257223563
+C_LIGHT = 299792458.0
+MADE_WITH = "orekit_refs.py"
+
+
+def version() -> str:
+    from org.orekit.orbits import Orbit
+
+    package = Orbit.class_.getPackage().getImplementationVersion()
+    from importlib.metadata import version as installed
+
+    return f"Orekit {package or installed('orekit-jpype')}"
+
+
+def write(name: str, inputs, results, note: str) -> None:
+    reference_file.write(name, version(), MADE_WITH, inputs, results, note)
+
+
+def date(text: str) -> AbsoluteDate:
+    return AbsoluteDate(text, TimeScalesFactory.getUTC())
+
+
+def vector(xyz, scale: float = 1.0) -> Vector3D:
+    return Vector3D(*(float(x) * scale for x in xyz))
+
+
+def numbers(v) -> list[float]:
+    return [v.getX(), v.getY(), v.getZ()]
+
+
+def eme2000():
+    return FramesFactory.getEME2000()
+
+
+def itrf():
+    return FramesFactory.getITRF(IERSConventions.IERS_2010, False)
+
+
+def orbit(epoch: str, r_km, v_km_s, gm: float = GM_EARTH):
+    return CartesianOrbit(PVCoordinates(vector(r_km, 1e3), vector(v_km_s, 1e3)), eme2000(), date(epoch), gm)
+
+
+def with_sun(case) -> object:
+    """A numerical propagator: the Earth as a point mass and the Sun."""
+    from org.orekit.forces.gravity import ThirdBodyAttraction
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    steps = DormandPrince853Integrator(1e-3, 300.0, 1e-6, 1e-9)
+    found = NumericalPropagator(steps)
+    found.setOrbitType(OrbitType.CARTESIAN)
+    found.addForceModel(ThirdBodyAttraction(CelestialBodyFactory.getSun()))
+    found.setInitialState(SpacecraftState(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"])))
+    return found
+
+
+def logged(propagator, detector, start, seconds: float) -> list[tuple[float, bool]]:
+    """The times [s] of a detector's events and whether its function increases there."""
+    log = EventsLogger()
+    propagator.addEventDetector(log.monitorDetector(detector))
+    propagator.propagate(start, start.shiftedBy(seconds))
+    return [(e.getState().getDate().durationFrom(start), bool(e.isIncreasing())) for e in log.getLoggedEvents()]
+
+
+def spans(events, seconds: float, inside_first: bool) -> list[list[float]]:
+    """Times from an entry to the next exit; an entry is a falling event."""
+    found, entry = [], 0.0 if inside_first else None
+    for time_s, rises in events:
+        if not rises:
+            entry = time_s
+        elif entry is not None:
+            found.append([entry, time_s])
+            entry = None
+    return found + ([[entry, seconds]] if entry is not None else [])
+
+
+def eclipses() -> None:
+    """ORB-11: the whole eclipse, penumbra and umbra, with the Earth as a sphere and as an ellipsoid."""
+    from org.orekit.propagation.events import EclipseDetector
+
+    results = {}
+    for shape, flattening in (("sphere", 0.0), ("ellipsoid", EARTH_FLATTENING)):
+        for name, case in cases.ECLIPSES.items():
+            start, seconds = date(case["epoch_utc"]), case["hours"] * 3600.0
+            detector = EclipseDetector(CelestialBodyFactory.getSun(), R_SUN,
+                                       OneAxisEllipsoid(R_EARTH, flattening, itrf())) \
+                .withPenumbra().withMaxCheck(10.0).withThreshold(1e-4).withHandler(ContinueOnEvent())
+            propagator = with_sun(case)
+            results[f"{name}_{shape}"] = spans(logged(propagator, detector, start, seconds), seconds, False)
+    write("orekit_eclipses", cases.ECLIPSES, results, "start and end of each eclipse, with the penumbra [s]")
+
+
+def tle() -> None:
+    """ORB-20: SGP4, and the turn from TEME to EME2000."""
+    from org.orekit.propagation.analytical.tle import TLE, TLEPropagator
+
+    results = {}
+    for name, (line1, line2, when) in cases.TLES.items():
+        pv = TLEPropagator.selectExtrapolator(TLE(line1, line2)).getPVCoordinates(date(when), eme2000())
+        results[name] = [*(x / 1e3 for x in numbers(pv.getPosition())), *(x / 1e3 for x in numbers(pv.getVelocity()))]
+    write("orekit_tle", cases.TLES, results, "state in EME2000 [km, km/s]")
+
+
+def walker() -> None:
+    """ORB-21: the slots of a Walker constellation."""
+    from org.orekit.orbits import WalkerConstellation
+
+    case = cases.WALKER
+    first = KeplerianOrbit(R_EARTH + case["altitude_km"] * 1e3, 0.0, math.radians(case["inclination_deg"]), 0.0, 0.0,
+                           0.0, PositionAngleType.MEAN, eme2000(), date("2026-03-01T00:00:00"), GM_EARTH)
+    slots = []
+    for plane in WalkerConstellation(case["satellites"], case["planes"], case["phasing"]).buildRegularSlots(first):
+        for slot in plane:
+            found = OrbitType.KEPLERIAN.convertType(slot.getOrbit())
+            slots.append([slot.getPlane(), slot.getSatellite(),
+                          math.degrees(found.getRightAscensionOfAscendingNode()) % 360.0,
+                          math.degrees(found.getPerigeeArgument() + found.getMeanAnomaly()) % 360.0])
+    write("orekit_walker", case, {"slots": slots}, "plane, satellite, right ascension of the node and argument of "
+          "latitude [deg]")
+
+
+def halos() -> None:
+    """ORB-22: periodic orbits of the circular restricted three-body problem. Orekit corrects Richardson's first
+    guess; its own propagation gives the largest height."""
+    from org.orekit.bodies import CR3BPFactory
+    from org.orekit.orbits import (CR3BPDifferentialCorrection, HaloOrbit, LibrationOrbitFamily, LibrationOrbitType,
+                                   RichardsonExpansion)
+    from org.orekit.utils import LagrangianPoints
+
+    systems = {"sun_earth": CR3BPFactory.getSunEarthCR3BP(date("2026-03-01T00:00:00"), TimeScalesFactory.getUTC()),
+               "earth_moon": CR3BPFactory.getEarthMoonCR3BP()}
+    results = {}
+    for where, heights in cases.HALOS.items():
+        system_name, point = where.split()
+        system = systems[system_name]
+        for height in heights:
+            expansion = RichardsonExpansion(system, LagrangianPoints.valueOf(point))
+            guess = HaloOrbit(expansion, height * system.getDdim(), LibrationOrbitFamily.NORTHERN)
+            correction = CR3BPDifferentialCorrection(guess.getInitialPV(), system, guess.getOrbitalPeriod())
+            pv = correction.compute(LibrationOrbitType.HALO)
+            period = correction.getOrbitalPeriod()
+            results[f"{where} {height:g}"] = {
+                "mu": system.getMassRatio(), "state": numbers(pv.getPosition()) + numbers(pv.getVelocity()),
+                "period": period}
+    write("orekit_halos", cases.HALOS, results, "the corrected state and the period in the units of the three-body "
+          "problem (distance and mean motion of the primaries 1)")
+
+
+def relative() -> None:
+    """ORB-23: a spacecraft seen from another one (radial, along the orbit, across it)."""
+    case = cases.RELATIVE
+    chief, deputy = (KeplerianPropagator(orbit(case["epoch_utc"], *case[who])) for who in ("chief", "deputy"))
+    start, rows = date(case["epoch_utc"]), []
+    for k in range(round(case["hours"] * 3600 / case["step_s"]) + 1):
+        now = start.shiftedBy(k * case["step_s"])
+        turn = LOFType.QSW.transformFromInertial(now, chief.getPVCoordinates(now, eme2000()))
+        seen = turn.transformPVCoordinates(deputy.getPVCoordinates(now, eme2000()))
+        rows.append(numbers(seen.getPosition()) + numbers(seen.getVelocity()))
+    write("orekit_relative", case, {"states": rows}, "position [m] and speed [m/s] in the chief's turning frame QSW")
+
+
+def station() -> None:
+    """LNK-01: elevation, azimuth, range and range rate each 60 s, and the passes."""
+    case = cases.STATION
+    start, seconds = date(case["epoch_utc"]), case["hours"] * 3600.0
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    from org.orekit.bodies import GeodeticPoint
+
+    site = TopocentricFrame(earth, GeodeticPoint(math.radians(case["latitude_deg"]),
+                                                 math.radians(case["longitude_deg"]), case["height_m"]), "station")
+    propagator = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"]))
+    rows = []
+    for k in range(round(seconds / 60.0) + 1):
+        now = start.shiftedBy(k * 60.0)
+        pv = propagator.getPVCoordinates(now, eme2000())
+        tracking = site.getTrackingCoordinates(pv.getPosition(), eme2000(), now)
+        rate = site.getRangeRate(pv, eme2000(), now)
+        if tracking.getElevation() > 0.0:
+            rows.append([k * 60.0, math.degrees(tracking.getElevation()), math.degrees(tracking.getAzimuth()),
+                         tracking.getRange(), rate])
+    detector = ElevationDetector(30.0, 1e-4, site).withConstantElevation(math.radians(case["min_elevation_deg"])) \
+        .withHandler(ContinueOnEvent())
+    found = [(t, not rises) for t, rises in logged(KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"],
+                                                                             case["v_km_s"])), detector, start, seconds)]
+    write("orekit_station", case, {"above_horizon": rows, "passes": spans(found, seconds, False)},
+          "time [s], elevation and azimuth [deg], range [m], range rate [m/s]; start and end of each pass [s]")
+
+
+def times() -> None:
+    """TIM-01: time scales, the direction to the Sun and the Moon, and the rotation of other bodies."""
+    utc, tai, tt, tdb = (getattr(TimeScalesFactory, f"get{x}")() for x in ("UTC", "TAI", "TT", "TDB"))
+    results = {"scales": {}, "bodies": {}}
+    for when in cases.TIMES:
+        now = date(when)
+        results["scales"][when] = [tai.offsetFromTAI(now).toDouble() - utc.offsetFromTAI(now).toDouble(),
+                                   tt.offsetFromTAI(now).toDouble(),
+                                   tdb.offsetFromTAI(now).toDouble() - tt.offsetFromTAI(now).toDouble()]
+    names = {"moon": "Moon", "mars": "Mars", "venus": "Venus", "mercury": "Mercury", "jupiter barycenter": "Jupiter"}
+    for body in cases.BODIES:
+        source = getattr(CelestialBodyFactory, f"get{names[body]}")()
+        results["bodies"][body] = {}
+        for when in cases.TIMES:
+            turn = eme2000().getTransformTo(source.getBodyOrientedFrame(), date(when)).getRotation().getMatrix()
+            results["bodies"][body][when] = [list(map(float, row)) for row in turn]
+    write("orekit_times", {"times": cases.TIMES, "bodies": cases.BODIES}, results,
+          "TAI-UTC, TT-TAI and TDB-TT [s]; the matrix from EME2000 to each body's own axes")
+
+
+def lambert() -> None:
+    """ORB-24: the speed that takes a spacecraft to a point in a given time."""
+    from org.orekit.estimation.iod import IodLambert
+
+    start, results = date("2026-03-01T00:00:00"), {}
+    for name, (r_km, v_km_s, target_km, seconds, turns) in cases.LAMBERT.items():
+        normal = vector(r_km).crossProduct(vector(v_km_s))
+        short = vector(r_km).crossProduct(vector(target_km)).dotProduct(normal) > 0.0
+        # Orekit's "posigrade" is true when the angle between the two places is below 180 deg along the motion.
+        found = IodLambert(GM_EARTH).estimate(eme2000(), short, turns, vector(r_km, 1e3), start, vector(target_km, 1e3),
+                                              start.shiftedBy(seconds))
+        pv = found.getPVCoordinates(start, eme2000())
+        arrived = KeplerianPropagator(found).getPVCoordinates(start.shiftedBy(seconds), eme2000()).getPosition()
+        results[name] = {"velocity_km_s": [x / 1e3 for x in numbers(pv.getVelocity())],
+                         "miss_m": arrived.distance(vector(target_km, 1e3))}
+    write("orekit_lambert", cases.LAMBERT, results, "the speed after the burn [km/s], and how far Orekit's own "
+          "propagation of it passes the target [m]")
+
+
+def earthshine() -> None:
+    """ORB-25: Knocke's model of the light and the heat of the Earth, each on its own."""
+    from org.orekit.forces.radiation import IsotropicRadiationSingleCoefficient, KnockeRediffusedForceModel
+
+    case = cases.EARTHSHINE
+    path = KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"]))
+    model = KnockeRediffusedForceModel(CelestialBodyFactory.getSun(),
+                                       IsotropicRadiationSingleCoefficient(case["area_m2"], case["coefficient"]),
+                                       R_EARTH, math.radians(3.0))
+    start, rows = date(case["epoch_utc"]), []
+    for k in range(round(case["seconds"] / case["step_s"]) + 1):
+        now = start.shiftedBy(k * case["step_s"])
+        state = SpacecraftState(path.propagate(now).getOrbit()).withMass(case["mass_kg"])
+        push = model.acceleration(state, model.getParameters())
+        rows.append([k * case["step_s"], *(x * case["mass_kg"] for x in numbers(push))])
+    write("orekit_earthshine", case, {"force_n": rows}, "time [s] and force [N] in EME2000, reflected light and "
+          "infrared together (Knocke's albedo and infrared vary with the latitude and the season)")
+
+
+#: Mercury's axes in the label of the field HgM008 (NASA PDS): the pole's right ascension and declination, and the
+#: prime meridian with its rate [deg, deg/day]. The app gets them through SPICE's axes and a constant turn.
+MERCURY_AXES = (281.0082, 61.4164, 329.75, 6.138505441)
+
+
+def turning(rotation_at):
+    """A frame with the origin of the orbit and the axes that ``rotation_at(date)`` gives."""
+    from jpype import JImplements, JOverride
+    from org.orekit.frames import Frame, KinematicTransform, StaticTransform, Transform
+
+    @JImplements("org.orekit.frames.TransformProvider")
+    class Axes:
+        @JOverride
+        def getTransform(self, when):  # noqa: N802 -- Orekit's names
+            return Transform(when, rotation_at(when))
+
+        @JOverride
+        def getStaticTransform(self, when):  # noqa: N802
+            return StaticTransform.of(when, rotation_at(when))
+
+        @JOverride
+        def getKinematicTransform(self, when):  # noqa: N802
+            return KinematicTransform.of(when, rotation_at(when), Vector3D.ZERO)
+
+    return Frame(eme2000(), Axes(), "body axes", False)
+
+
+def mercury_rotation(when):
+    """Mercury's axes of the label of HgM008."""
+    from org.hipparchus.geometry.euclidean.threed import Rotation, RotationConvention, RotationOrder
+
+    ra, dec, meridian, rate = MERCURY_AXES
+    angle = (meridian + rate * when.durationFrom(AbsoluteDate.J2000_EPOCH) / 86400.0) % 360.0
+    return Rotation(RotationOrder.ZXZ, RotationConvention.FRAME_TRANSFORM, math.radians(ra + 90.0),
+                    math.radians(90.0 - dec), math.radians(angle))
+
+
+def jupiter_rotation(when):
+    """Jupiter's axes of the IAU, as Orekit has them."""
+    return eme2000().getTransformTo(CelestialBodyFactory.getJupiter().getBodyOrientedFrame(), when).getRotation()
+
+
+def fields() -> None:
+    """ORB-01: orbits of Mercury and Jupiter. The coefficients are the app's data files (NASA PDS and NAIF), the
+    GM is the app's; the sum of the harmonics and the integrator are Orekit's."""
+    from jpype import JArray, JDouble
+    from org.orekit.forces.gravity import HolmesFeatherstoneAttractionModel
+    from org.orekit.forces.gravity.potential import GravityFieldFactory, TideSystem
+    from org.orekit.propagation.numerical import NumericalPropagator
+
+    data = Path(__file__).resolve().parents[3] / "spacemissionstudio" / "data" / "gravity"
+    setup = {"mercury": ("hgm008.txt", 2.2032080e13, mercury_rotation),
+             "jupiter barycenter": ("jup365.txt", 1.26712767881e17, jupiter_rotation)}
+    for case in cases.OREKIT_ORBITS:
+        file, gm, axes = setup[case.central_body]
+        lines = [line.split(",") for line in (data / file).read_text(encoding="utf-8").splitlines() if line.strip()]
+        radius = float(lines[0][0])
+        c = [[0.0] * (n + 1) for n in range(case.degree + 1)]
+        s = [[0.0] * (n + 1) for n in range(case.degree + 1)]
+        c[0][0] = 1.0
+        for n, m, c_nm, s_nm in lines[1:]:
+            if int(n) <= case.degree:
+                c[int(n)][int(m)], s[int(n)][int(m)] = float(c_nm), float(s_nm)
+        provider = GravityFieldFactory.getNormalizedProvider(radius, gm, TideSystem.UNKNOWN, JArray(JArray(JDouble))(c),
+                                                             JArray(JArray(JDouble))(s))
+        path = NumericalPropagator(DormandPrince853Integrator(1e-3, 300.0, 1e-5, 1e-8))
+        path.setOrbitType(OrbitType.CARTESIAN)
+        path.addForceModel(HolmesFeatherstoneAttractionModel(turning(axes), provider))
+        path.setInitialState(SpacecraftState(orbit(case.epoch_utc, case.r_km, case.v_km_s, gm)))
+        start, rows = date(case.epoch_utc), []
+        for k in range(round(case.hours * 3600 / case.output_step_s) + 1):
+            pv = path.propagate(start.shiftedBy(k * case.output_step_s)).getPVCoordinates(eme2000())
+            rows.append([x / 1e3 for x in numbers(pv.getPosition()) + numbers(pv.getVelocity())])
+        write(f"orekit_{case.name}", asdict(case), {"state_km_km_s": rows}, "state in the axes of EME2000 [km, km/s]")
+
+
+JOBS = {"fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+        "times": times}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--data", required=True, type=Path)
+    parser.add_argument("--only", nargs="+", choices=sorted(JOBS))
+    options = parser.parse_args()
+    DataContext.getDefault().getDataProvidersManager().addProvider(DirectoryCrawler(File(str(options.data.resolve()))))
+    for name in options.only or JOBS:
+        JOBS[name]()
+
+
+if __name__ == "__main__":
+    main()
