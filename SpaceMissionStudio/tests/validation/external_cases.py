@@ -325,3 +325,17 @@ EXCHANGE = {"edge_m": 1.0, "thickness_m": 0.01, "gap_m": 0.5, "emissivity": 0.7,
 SPHERE = {"distances": (1.06, 1.3, 3.0, 6.6), "angles_deg": (0.0, 20.0, 45.0, 70.0, 90.0, 110.0, 130.0)}
 #: THM-06: the angle of the Sun to the plane of an orbit over a year, and the dates of its extremes.
 BETA = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "days": 365.25}
+#: STA-01: two outcomes of twenty runs, with equal values, and the questions put to them.
+STATISTICS = {"first": (1.2, 3.4, 2.2, 5.9, 2.2, 7.1, 0.4, 3.3, 8.8, 6.5, 4.1, 2.9, 3.4, 9.7, 1.1, 0.2, 5.5, 6.1, 4.9, 7.7),
+              "second": (2.1, 3.0, 2.9, 4.4, 1.9, 9.1, 0.9, 2.0, 30.5, 7.7, 2.0, 4.1, 3.3, 41.0, 0.3, 0.3, 4.8, 8.0, 3.9, 12.2),
+              "percents": (0.0, 1.0, 5.0, 12.5, 50.0, 84.13, 95.0, 99.0, 100.0),
+              "counts": ((0, 20), (1, 20), (7, 50), (3, 300), (0, 1000), (999, 1000)), "confidences": (0.5, 0.9, 0.95, 0.997),
+              "shows": ((0.01, 0.95, 0), (0.05, 0.9, 2), (0.0027, 0.9, 1), (0.1, 0.99, 5))}
+#: OPS-01: when a camera can see twelve cities in 36 hours, with the Sun at least 10 deg high there; OPS-02: how many
+#: pictures of 20 s, 10 s apart or more, can be taken of them.
+CITIES = (("rotterdam", 51.92, 4.48, 1), ("munich", 48.14, 11.58, 2), ("lyon", 45.76, 4.84, 3), ("prague", 50.08, 14.44, 1),
+          ("milan", 45.46, 9.19, 2), ("vienna", 48.21, 16.37, 3), ("zurich", 47.37, 8.54, 1), ("hamburg", 53.55, 9.99, 2),
+          ("krakow", 50.06, 19.94, 3), ("turin", 45.07, 7.69, 1), ("leipzig", 51.34, 12.37, 2), ("graz", 47.07, 15.44, 3))
+OPERATIONS = {"epoch_utc": "2030-01-01T08:30:00", "days": 1.5, "cities": CITIES, "off_nadir_deg": 45.0,
+              "sun_elevation_deg": 10.0, "picture_s": 20.0, "apart_s": 10.0,
+              "elements": {"axis_km": 6928.0, "inclination_deg": 97.59, "node_deg": 251.0}}

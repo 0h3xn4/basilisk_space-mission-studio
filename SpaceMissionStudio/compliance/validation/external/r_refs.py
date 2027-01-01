@@ -19,7 +19,7 @@
 the limits of statistical tests. ``Rscript`` must be on the path, or in the
 environment variable ``RSCRIPT``.
 
-    python r_refs.py [--only noise]"""
+    python r_refs.py [--only noise statistics]"""
 
 from __future__ import annotations
 
@@ -63,7 +63,33 @@ def noise() -> None:
                          "and limits of the number of samples below each")
 
 
-JOBS = {"noise": noise}
+def statistics() -> None:
+    """STA-01: what a Monte Carlo batch is summed up by."""
+    case = cases.STATISTICS
+
+    def listed(values) -> str:
+        return f"c({', '.join(map(repr, values))})"
+
+    limits = "\n".join(f'cat({k}, {n}, {c}, if ({k} < {n}) qbeta({c}, {k} + 1, {n} - {k}) else 1, "\\n")'
+                       for k, n in case["counts"] for c in case["confidences"])
+    fewest = "\n".join(f"n <- {k} + 1; while (qbeta({c}, {k} + 1, n - {k}) > {p}) n <- n + 1; cat(n, '\\n')"
+                       for p, c, k in case["shows"])
+    found = run(f"""
+        a <- {listed(case["first"])}; b <- {listed(case["second"])}
+        cat(quantile(a, {listed(case["percents"])}/100, type=7), "\\n")
+        cat(sd(a), sd(a)*sqrt((length(a)-1)/length(a)), "\\n")
+        cat(cor(a, b), cor(a, b, method="spearman"), "\\n")
+        {limits}
+        {fewest}""")
+    count = len(case["counts"]) * len(case["confidences"])
+    reference_file.write("r_statistics", program(), MADE_WITH, case,
+                         {"percentiles": found[0], "spread": found[1], "correlation": found[2],
+                          "bounds": [row[3] for row in found[3:3 + count]], "runs": [int(r[0]) for r in found[3 + count:]]},
+                         "percentiles; sample and population standard deviation; Pearson's and Spearman's correlation; upper "
+                         "Clopper-Pearson bound for each count and confidence; fewest runs that show a probability")
+
+
+JOBS = {"noise": noise, "statistics": statistics}
 
 
 def main() -> None:

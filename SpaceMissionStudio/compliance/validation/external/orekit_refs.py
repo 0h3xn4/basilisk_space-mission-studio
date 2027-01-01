@@ -607,7 +607,50 @@ def beta() -> None:
     write("orekit_beta", case, {"rows": rows}, "time [s], angle of the Sun above the plane of the orbit [deg]")
 
 
-JOBS = {"beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+def windows() -> None:
+    """OPS-01: when each city is within an angle of the spacecraft's nadir, in daylight."""
+    case = cases.OPERATIONS
+    start, seconds, e = date(case["epoch_utc"]), case["days"] * 86400.0, case["elements"]
+    first = KeplerianOrbit(e["axis_km"] * 1e3, 0.0, math.radians(e["inclination_deg"]), 0.0, math.radians(e["node_deg"]),
+                           0.0, PositionAngleType.TRUE, eme2000(), start, GM_EARTH)
+    pv = first.getPVCoordinates()
+    craft = with_sun({"epoch_utc": case["epoch_utc"], "r_km": [x / 1e3 for x in numbers(pv.getPosition())],
+                      "v_km_s": [x / 1e3 for x in numbers(pv.getVelocity())]})
+    path = craft.getEphemerisGenerator()
+    craft.propagate(start, start.shiftedBy(seconds))
+    flown, sun = path.getGeneratedEphemeris(), CelestialBodyFactory.getSun()
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+    sites = [TopocentricFrame(earth, GeodeticPoint(math.radians(c[1]), math.radians(c[2]), 0.0), c[0]) for c in case["cities"]]
+
+    def room(t: float) -> list[float]:
+        """For each city, the least of its three margins [deg]."""
+        when = start.shiftedBy(t)
+        r, s = flown.getPVCoordinates(when, itrf()).getPosition(), sun.getPosition(when, itrf())
+        found = []
+        for site in sites:
+            place = site.getCartesianPoint()
+            nadir = math.degrees(Vector3D.angle(place.subtract(r), r.negate()))
+            light = math.degrees(site.getElevation(s, itrf(), when))
+            found.append(min(case["off_nadir_deg"] - nadir, light - case["sun_elevation_deg"],
+                             math.degrees(site.getElevation(r, itrf(), when))))
+        return found
+
+    results, before = {c[0]: [] for c in case["cities"]}, room(0.0)
+    for k in range(1, round(seconds / 10.0) + 1):
+        now = room(k * 10.0)
+        for j, city in enumerate(case["cities"]):
+            if (now[j] > 0) != (before[j] > 0):
+                low, high = (k - 1) * 10.0, k * 10.0
+                for _ in range(12):
+                    middle = (low + high) / 2.0
+                    low, high = (middle, high) if (room(middle)[j] > 0) == (before[j] > 0) else (low, middle)
+                results[city[0]].append(high)
+        before = now
+    write("orekit_windows", case, {name: [[a, b] for a, b in zip(x[::2], x[1::2], strict=True)] for name, x in results.items()},
+          "start and end [s] of each window")
+
+
+JOBS = {"windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 
