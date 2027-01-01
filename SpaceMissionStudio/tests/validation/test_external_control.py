@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 import pytest
-from external_cases import FILTERS, IMBALANCE, LOOP_INERTIA, LOOPS, MARGIN_RUN
+from external_cases import COUPLED_INERTIA, COUPLED_LOOPS, FILTERS, IMBALANCE, LOOP_INERTIA, LOOPS, MARGIN_RUN
 from external_check import agrees, reference, worst
 from test_external_attitude import attitude_scenario
 
@@ -52,18 +52,40 @@ def test_the_margins_and_the_response_of_a_loop_are_python_controls(name):
 
     loop = LOOPS[name]
     found = linear(control_config(loop), np.diag(LOOP_INERTIA).ravel().tolist(), loop["step_s"])
+    same_margins(f"CTL-02 loop {name}", found, reference("control_loops")["results"][name], loop["step_s"])
+
+
+def same_margins(where, found, theirs, step_s):
     assert found.stable
-    for axis, theirs in zip(found.axes, reference("control_loops")["results"][name], strict=True):
-        where = f"CTL-02 loop {name}"
-        agrees(where, "phase margin", abs(axis.phase_margin_deg - theirs["phase_deg"]), 0.2, "deg")
-        agrees(where, "crossover (relative)", abs(axis.crossover_hz / theirs["crossover_hz"] - 1.0), 5e-3, "-")
-        agrees(where, "delay margin (relative)", abs(axis.delay_margin_s / theirs["delay_s"] - 1.0), 0.01, "-")
-        agrees(where, "gain margin", abs((-1.0 if axis.gain_margin_db is None else axis.gain_margin_db) - theirs["gain_db"]),
+    for axis, their in zip(found.axes, theirs, strict=True):
+        agrees(where, "phase margin", abs(axis.phase_margin_deg - their["phase_deg"]), 0.2, "deg")
+        agrees(where, "crossover (relative)", abs(axis.crossover_hz / their["crossover_hz"] - 1.0), 5e-3, "-")
+        agrees(where, "delay margin (relative)", abs(axis.delay_margin_s / their["delay_s"] - 1.0), 0.01, "-")
+        agrees(where, "gain margin", abs((-1.0 if axis.gain_margin_db is None else axis.gain_margin_db) - their["gain_db"]),
                0.1, "dB")
         agrees(where, "least gain", abs((1.0 if axis.low_gain_margin_db is None else axis.low_gain_margin_db)
-                                        - theirs["low_gain_db"]), 0.2, "dB")
-        agrees(where, "settling time", abs(axis.settling_s - theirs["settling_s"]), 1.01 * loop["step_s"], "s")
-        agrees(where, "overshoot", abs(axis.overshoot - theirs["overshoot"]), 1e-6, "-")
+                                        - their["low_gain_db"]), 0.2, "dB")
+        agrees(where, "settling time", abs(axis.settling_s - their["settling_s"]), 1.01 * step_s, "s")
+        agrees(where, "overshoot", abs(axis.overshoot - their["overshoot"]), 1e-6, "-")
+
+
+@pytest.mark.parametrize("name", COUPLED_LOOPS)
+def test_the_margins_of_a_loop_with_coupled_axes_are_python_controls(name):
+    """CTL-05: a controller given as a gain matrix or as the matrices of a system with states, continuous or sampled."""
+    from spacemissionstudio.engine.designed_controller import linear
+    from spacemissionstudio.schema.designed_controller import DesignedControllerConfig, StateSpaceConfig
+
+    loop, theirs = COUPLED_LOOPS[name], reference("control_coupled")["results"]
+    if "matrix" in loop:
+        config = DesignedControllerConfig(law="matrix", matrix=[list(row) for row in loop["matrix"]])
+    else:
+        sampled = "method" in loop  # the app gets the sampled matrices themselves
+        given = theirs["sampled"][name] if sampled else {k: [list(row) for row in loop[k]] for k in "abcd"}
+        config = DesignedControllerConfig(law="states", states=StateSpaceConfig(
+            **given, sample_time_s=loop["step_s"] if sampled else 0.0))
+    config.validate("law")
+    same_margins(f"CTL-05 {name.replace('_', ' ')}", linear(config, list(COUPLED_INERTIA), loop["step_s"]),
+                 theirs["loops"][name], loop["step_s"])
 
 
 def test_the_margins_found_in_runs_are_python_controls():

@@ -110,6 +110,52 @@ def network() -> None:
                          f"time [s], temperature [K] of {', '.join(case['boxes'])}")
 
 
+def controls() -> None:
+    """THM-08: as THM-01. A blanket is an outer foil of its own, that stores almost no heat, and the radiation between it and
+    the box."""
+    case, lines = cases.CONTROLS, ["* heaters and blankets"]
+    light = f"{case['flux_w_m2']}*max(0, sin(6.283185307179586*time/{case['period_s']}))"
+    for name, box in case["boxes"].items():
+        area, start = box["edge_m"] ** 2 * box.get("area_scale", 1.0), box["start_c"] + ZERO_C
+        skin = f"{name}_foil" if "blanket" in box else name
+        lines += [f"C{name} {name} 0 {box['mass_kg'] * box['cp']} IC={start}", f"Bp{name} 0 {name} I={box['power_w']}"]
+        for side in range(6):  # the sides see different light, so each has its own foil
+            face = f"{skin}{side}" if "blanket" in box else name
+            heat = {0: f"{box['absorptance'] * area}*{light}", 1: f"{box['emissivity'] * area * case['infrared_w_m2']}"}.get(side, "0")
+            lines.append(f"B{name}{side} 0 {face} I={heat} - {box['emissivity'] * area * SIGMA}*V({face})^4")
+            if face != name:
+                lines += [f"C{face} {face} 0 0.05 IC={start - 50.0}",
+                          f"Bl{face} {name} {face} I={box['blanket'] * area * SIGMA}*(V({name})^4-V({face})^4)"]
+    a, b, rod = case["rod"]
+    lines.append(f"R1 {a} {b} {rod['length_m'] / (rod['conductivity_w_m_k'] * rod['section_m2'])}")
+    a, b, conductance = case["value"]
+    lines.append(f"R2 {a} {b} {1.0 / conductance}")
+    for name, heater in case["heaters"].items():
+        if not heater.get("enabled", True):
+            continue
+        on, off = (x + ZERO_C for x in heater.get("backup_c", (heater["on_c"], heater["off_c"])))  # stuck: the backup switches
+        lines += [f"Bs{name} s{name} 0 V=-V({heater.get('sensor', heater['node'])})", f"Vone{name} one{name} 0 1",
+                  f"S{name} one{name} on{name} s{name} 0 t{name} {'ON' if 'backup_c' in heater else 'OFF'}", f"Rh{name} on{name} 0 1000",
+                  f".model t{name} SW(VT={-(on + off) / 2} VH={(off - on) / 2} RON=1e-3 ROFF=1e9)",
+                  f"Bh{name} 0 {heater['node']} I={heater['power_w'] * heater.get('duty', 1.0)}*(V(on{name}) > 0.5 ? 1 : 0)"]
+    names = [f"v({name})" for name in case["boxes"]] + [f"v(on{name})" for name, h in case["heaters"].items() if h.get("enabled", True)]
+    lines += [".options reltol=1e-6 abstol=1e-6 vntol=1e-5 method=gear", f".tran 2 {case['seconds']} 0 2 uic", ".control",
+              "set wr_singlescale", "set numdgt=10", "run", f"wrdata out.txt {' '.join(names)}", ".endc", ".end"]
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "net.cir").write_text("\n".join(lines) + "\n")
+        said = run("ngspice", "-b", "net.cir", folder=Path(folder))
+        if not (Path(folder) / "out.txt").exists():
+            raise RuntimeError(said[-3000:])
+        table = np.loadtxt(Path(folder) / "out.txt")
+        of = re.search(r"ngspice-(\d+)", said + run("ngspice", "--version", folder=Path(folder)))
+    times, count = np.arange(0.0, case["seconds"] + 1.0, case["sample_s"]), len(case["boxes"])
+    rows = np.column_stack([times, *(np.interp(times, table[:, 0], table[:, k + 1]) for k in range(count))])
+    duty = [float(np.trapezoid((table[:, k] > 0.5).astype(float), table[:, 0]) / case["seconds"])
+            for k in range(count + 1, table.shape[1])]
+    reference_file.write("ngspice_controls", f"ngspice {of.group(1)}", MADE_WITH, case, {"rows": rows, "heater_duty": duty},
+                         f"time [s], temperature [K] of {', '.join(case['boxes'])}")
+
+
 def schedule() -> None:
     """THM-07: a source that follows a table and starts again."""
     case, points = cases.SCHEDULE, []
@@ -353,7 +399,7 @@ def clipped(corners: np.ndarray, above: np.ndarray) -> np.ndarray:
     return found[np.linalg.norm(found - np.roll(found, 1, axis=0), axis=1) > 1e-12]
 
 
-JOBS = {"schedule": schedule, "circuits": circuits, "exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
+JOBS = {"controls": controls, "schedule": schedule, "circuits": circuits, "exchange": exchange, "network": network, "plates": plates, "shell": shell, "sphere": sphere}
 
 
 def main() -> None:

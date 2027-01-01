@@ -583,6 +583,51 @@ def faces() -> None:
           "sunlight, then of air of 1e-12 kg/m^3; torque [N m] of the magnetic moment; all in the body's axes")
 
 
+def sweep() -> None:
+    """ATT-22 and SEN-06: what a spacecraft that turns at a fixed rate points at."""
+    from org.hipparchus.geometry.euclidean.threed import Rotation
+    from org.orekit.attitudes import Attitude, FixedRate
+    from org.orekit.forces import PointingPanel
+    from org.orekit.geometry.fov import CircularFieldOfView
+    from org.orekit.propagation.events import EclipseDetector, FieldOfViewDetector, VisibilityTrigger
+
+    case, n2 = cases.SWEEP, sum(x * x for x in cases.SWEEP["sigma"])
+    start, seconds = date(case["epoch_utc"]), case["seconds"]
+    scalar, part = (1.0 - n2) / (1.0 + n2), [2.0 * x / (1.0 + n2) for x in case["sigma"]]
+    spin = vector([math.radians(x) for x in case["omega_deg_s"]])
+    law = FixedRate(Attitude(start, eme2000(), Rotation(scalar, *part, True), spin, Vector3D.ZERO))
+
+    def turned():
+        return KeplerianPropagator(orbit(case["epoch_utc"], case["r_km"], case["v_km_s"]), law)
+
+    sun, moon, earth = CelestialBodyFactory.getSun(), CelestialBodyFactory.getMoon(), CelestialBodyFactory.getEarth()
+    panel = PointingPanel(vector(case["arrays"]["one"]["deploy_direction_b"]), sun, 1.0, 0.0, 0.0, 0.0, 0.0)
+    path, rows = turned(), []
+    for k in range(round(seconds / case["step_s"]) + 1):
+        t = k * case["step_s"]
+        if t < case["start_s"]:
+            continue
+        state = path.propagate(start.shiftedBy(t))
+        to_sun = sun.getPosition(state.getDate(), eme2000()).subtract(state.getPosition(eme2000())).normalize()
+        rows.append([t, *numbers(panel.getNormal(state)), *numbers(state.getAttitude().getRotation().applyTo(to_sun))])
+    found = {}
+    for name, tracker in case["trackers"].items():
+        found[name] = {}
+        for body, where, radius in (("sun", sun, 6.957e8), ("moon", moon, 1.7374e6),
+                                    ("earth", earth, 6378136.6 + 1e3 * tracker.get("earth_atmosphere_km", 0.0))):
+            cone = CircularFieldOfView(vector(tracker["boresight"]), math.radians(tracker[f"exclusion_{body}_deg"]), 0.0)
+            sees = FieldOfViewDetector(where, radius, VisibilityTrigger.VISIBLE_AS_SOON_AS_PARTIALLY_IN_FOV, cone) \
+                .withMaxCheck(20.0).withThreshold(1e-6).withHandler(ContinueOnEvent())
+            inside = float(sees.g(turned().propagate(start))) < 0.0
+            found[name][body] = spans(logged(turned(), sees, start, seconds), seconds, inside)
+    ball = OneAxisEllipsoid(6378136.6, 0.0, itrf())
+    dark = EclipseDetector(sun, 6.957e8, ball).withUmbra().withHandler(ContinueOnEvent())
+    umbra = spans(logged(turned(), dark, start, seconds), seconds, float(dark.g(turned().propagate(start))) < 0.0)
+    write("orekit_sweep", case, {"rows": rows, "blinded": found, "umbra": umbra},
+          "rows: time [s], the normal of a panel that turns about its axis toward the Sun, the direction of the Sun, both in the "
+          "body's axes; blinded: times [s] when the limb of each body is inside each cone; umbra: of a spherical Earth")
+
+
 def crosslink() -> None:
     """LNK-04: when the signal that arrives now left, the change of its frequency, and the Earth in the way."""
     from org.orekit.propagation.events import InterSatDirectViewDetector
@@ -1029,7 +1074,7 @@ def refound() -> None:
     write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
 
 
-JOBS = {"timeline": timeline, "pushes": pushes, "keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+JOBS = {"sweep": sweep, "timeline": timeline, "pushes": pushes, "keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
         "times": times}
 
 

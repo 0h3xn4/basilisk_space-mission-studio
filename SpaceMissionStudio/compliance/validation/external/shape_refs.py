@@ -19,7 +19,7 @@
 mass and the inertia of parts put together, and VTK (BSD-3-Clause) through
 PyVista (MIT) for what a ray meets.
 
-    python shape_refs.py [--only mass rays]"""
+    python shape_refs.py [--only groups mass rays]"""
 
 from __future__ import annotations
 
@@ -69,6 +69,53 @@ def mass() -> None:
     turn = turn.reshape(3, 3)
     # MuJoCo moves the corners of a mesh to its center of mass, and the place given with them.
     reference_file.write("mujoco_mass", f"MuJoCo {version('mujoco')}", MADE_WITH, cases.PARTS,
+                         {"mass_kg": float(model.body_mass[1]), "center_m": model.body_ipos[1],
+                          "inertia_kg_m2": turn @ np.diag(model.body_inertia[1]) @ turn.T},
+                         "mass, center of mass, and inertia about it in the body's axes")
+
+
+def groups() -> None:
+    """SHP-03: MuJoCo's frames for the groups and for the joint, which turns everything that it carries about its line."""
+    import mujoco
+
+    case, meshes = cases.GROUPS, []
+
+    def placed(name: str) -> str:
+        """The parts and the groups in a group."""
+        text = ""
+        for part, (shape, hollow, weight, size, place, turn, sides, group) in case["parts"].items():
+            if group != name or part in case["left_out"]:
+                continue
+            if shape == "prism":  # with a flat side toward x
+                radius, half = size["width_across_flats"] / 2 / math.cos(math.pi / sides), size["height"] / 2
+                ring = [math.pi * (2 * k + 1) / sides for k in range(sides)]
+                points = [(radius * math.cos(a), radius * math.sin(a), z) for z in (-half, half) for a in ring]
+                meshes.append(f'<mesh name="{part}" vertex="{" ".join(f"{x:.9f}" for p in points for x in p)}"/>')
+                made = f'type="mesh" mesh="{part}"'
+            elif shape == "sphere":
+                made = f'type="sphere" size="{size["diameter"] / 2}"'
+            else:
+                made = f'type="box" size="{" ".join(str(x / 2) for x in size.values())}"'
+            text += (f'<geom {made} mass="{weight}" pos="{" ".join(map(str, place))}" euler="{" ".join(map(str, turn))}"'
+                     f'{" shellinertia=" + chr(34) + "true" + chr(34) if hollow else ""}/>')
+        for group, (place, turn, parent) in case["groups"].items():
+            if parent == name:
+                inside = f'<frame pos="{" ".join(map(str, place))}" euler="{" ".join(map(str, turn))}">{placed(group)}</frame>'
+                if group in joint["groups"]:
+                    at, line = joint["origin_b_m"], (*joint["axis_b"], joint["angle_deg"])
+                    inside = (f'<frame pos="{" ".join(map(str, at))}" axisangle="{" ".join(map(str, line))}">'
+                              f'<frame pos="{" ".join(str(-x) for x in at)}">{inside}</frame></frame>')
+                text += inside
+        return text
+
+    joint = case["joint"]
+    model = mujoco.MjModel.from_xml_string(
+        f'<mujoco><compiler angle="degree" eulerseq="XYZ" balanceinertia="false"/><worldbody><body><freejoint/>{placed("")}'
+        f'</body></worldbody><asset>{"".join(meshes)}</asset></mujoco>')
+    turn = np.zeros(9)
+    mujoco.mju_quat2Mat(turn, model.body_iquat[1])
+    turn = turn.reshape(3, 3)
+    reference_file.write("mujoco_groups", f"MuJoCo {version('mujoco')}", MADE_WITH, case,
                          {"mass_kg": float(model.body_mass[1]), "center_m": model.body_ipos[1],
                           "inertia_kg_m2": turn @ np.diag(model.body_inertia[1]) @ turn.T},
                          "mass, center of mass, and inertia about it in the body's axes")
@@ -156,7 +203,7 @@ def rays() -> None:
                          "area toward each side; shaded share of the top of the bus")
 
 
-JOBS = {"mass": mass, "rays": rays}
+JOBS = {"groups": groups, "mass": mass, "rays": rays}
 
 
 def main() -> None:

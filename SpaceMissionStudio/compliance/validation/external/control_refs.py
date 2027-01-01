@@ -81,6 +81,56 @@ def margins(opened) -> dict:
             "delay_s": delay}
 
 
+def released(whole, axis: int, steps: int, step: float) -> dict:
+    """The settling time and the overshoot of an angle released from 1 at rest."""
+    start = np.zeros(whole.nstates)
+    start[axis] = 1.0
+    answer = control.initial_response(whole, np.arange(steps) * step, start).outputs[axis]
+    outside = np.flatnonzero(np.abs(answer) > 0.02)
+    return {"settling_s": float((outside[-1] + 1) * step), "overshoot": max(0.0, float(-answer.min()))}
+
+
+def coupled() -> None:
+    """CTL-05: loops about three axes that act on each other, each opened at one torque with the others closed."""
+    inverse, found, sampled = np.linalg.inv(np.reshape(cases.COUPLED_INERTIA, (3, 3))), {}, {}
+    none = np.zeros((3, 3))
+    for name, loop in cases.COUPLED_LOOPS.items():
+        step = loop["step_s"]
+        body = control.sample_system(control.ss(np.block([[none, np.eye(3)], [none, none]]), np.vstack([none, inverse]),
+                                                np.eye(6), np.zeros((6, 3))), step, method="zoh")
+        if "matrix" in loop:
+            gains = np.array(loop["matrix"])
+            law = control.ss([], [], [], gains[:, :6], step)
+            if gains.shape[1] == 9:  # the integral of the angle counts this step's angle
+                both = gains[:, :6] + np.hstack([gains[:, 6:] * step, none])
+                law = control.ss(np.eye(3), np.hstack([step * np.eye(3), none]), gains[:, 6:], both, step)
+        else:
+            law = control.sample_system(control.ss(*(np.array(loop[k]) for k in "abcd")), step,
+                                        method=loop.get("method", "bilinear"))
+            sampled[name] = {k: np.asarray(m).tolist() for k, m in zip("abcd", (law.A, law.B, law.C, law.D), strict=True)}
+        opened, whole = control.series(body, law), control.feedback(body, law)
+        slowest = float(-step / math.log(max(abs(whole.poles()))))
+        axes = []
+        for axis in range(3):
+            others = np.diag([0.0 if k == axis else 1.0 for k in range(3)])
+            one = control.feedback(opened, control.ss([], [], [], others, step))[axis, axis]
+            one = control.ss(one.A, one.B, one.C, one.D, step)
+            # From the frequency response: a polynomial of this many states has lost its figures (its gain is not 1 at the
+            # crossover that it gives).
+            seen = control.frequency_response(one, np.geomspace(1e-3, 0.999 * math.pi / step, 20000))
+            measured = margins(control.frd(seen.complex, seen.omega, smooth=True))
+            gain = abs(one(np.exp(2j * math.pi * measured["crossover_hz"] * step)))
+            assert abs(gain - 1.0) < 1e-6, f"{name}: the gain is {gain} at the crossover"
+            still = control.ss([], [], [], [[1.0]], step)
+            axes.append({**measured, "gain_db": limit_db(one, still, True), "low_gain_db": limit_db(one, still, False),
+                         "slowest_s": slowest, **released(whole, axis, math.ceil(12.0 * slowest / step), step)})
+        found[name] = axes
+    reference_file.write("control_coupled", PROGRAM, MADE_WITH, {"loops": cases.COUPLED_LOOPS, "inertia": cases.COUPLED_INERTIA},
+                         {"loops": found, "sampled": sampled},
+                         "margins about each axis with the loops of the others closed; gain_db -1 or low_gain_db 1: none; "
+                         "sampled: the matrices of the laws with states at their step")
+
+
 def loops() -> None:
     step_filters = {name: discrete(given, 0.1) for name, given in cases.FILTERS.items()}
     filters = {name: [*(f.num[0][0] / f.den[0][0][0]), *(f.den[0][0][1:] / f.den[0][0][0])] for name, f in step_filters.items()}
@@ -100,13 +150,7 @@ def loops() -> None:
             closed = control.feedback(opened, 1)
             row["slowest_s"] = float(-step / math.log(max(abs(closed.poles()))))
             # Released from an angle of 1 at rest: the response of the angle.
-            whole = control.feedback(body, law)
-            start = np.zeros(whole.nstates)
-            start[0] = 1.0
-            steps = math.ceil(12.0 * row["slowest_s"] / step)
-            answer = control.initial_response(whole, np.arange(steps) * step, start).outputs[0]
-            outside = np.flatnonzero(np.abs(answer) > 0.02)
-            row.update(settling_s=float((outside[-1] + 1) * step), overshoot=max(0.0, float(-answer.min())))
+            row.update(released(control.feedback(body, law), 0, math.ceil(12.0 * row["slowest_s"] / step), step))
             axes.append(row)
         found[name] = axes
     run = cases.MARGIN_RUN
@@ -132,3 +176,4 @@ def loops() -> None:
 
 if __name__ == "__main__":
     loops()
+    coupled()

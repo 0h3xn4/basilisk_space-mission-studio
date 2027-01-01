@@ -137,18 +137,25 @@ def joints_of(case) -> list[Joint]:
             axis = np.array(part["joint_axis_b"], dtype=float)
             axis /= np.linalg.norm(axis)
             bodies = [body_inertia(p["mass_kg"], p["center_of_mass_b_m"], p["inertia_kg_m2"]) for p in parts]
-            carried = sum(b.mass if sliding else about_axis(b, point, axis) for b in bodies[index:])
+            on = [p.get("attached_to", "") for p in parts]
+            names = [p["name"] for p in parts]
+            outboard = [index]  # the part and every part that it carries
+            for other in range(index + 1, len(parts)):
+                if on[other] in [names[k] for k in outboard]:
+                    outboard.append(other)
+            parent = names.index(on[index]) + 1 if on[index] else 0
+            carried = sum(bodies[k].mass if sliding else about_axis(bodies[k], point, axis) for k in outboard)
             start = unit(part.get("initial_extension_m" if sliding else "initial_angle_deg", 0.0))
             moves = [(when, unit(goal)) for when, goal in part["moves"]]
             if part.get("drive") == "spring":
-                made.append(Joint(index, sliding, point, axis, bodies[index], start, part["drive_frequency_hz"],
+                made.append(Joint(parent, sliding, point, axis, bodies[index], start, part["drive_frequency_hz"],
                                   part["drive_damping_ratio"], carried, lambda _t, goal=moves[0][1]: (goal, 0.0),
                                   locked_until=moves[0][0],
                                   latch=(part["latch_frequency_hz"], part["latch_damping_ratio"])))
                 continue
             plan = profile(start, moves, unit(part["max_speed_m_s" if sliding else "max_rate_deg_s"]),
                            unit(part["max_acceleration_m_s2" if sliding else "max_acceleration_deg_s2"]))
-            made.append(Joint(index, sliding, point, axis, bodies[index], start, part["drive_frequency_hz"],
+            made.append(Joint(parent, sliding, point, axis, bodies[index], start, part["drive_frequency_hz"],
                               part["drive_damping_ratio"], carried, plan))
     return made
 
@@ -245,6 +252,12 @@ def moving_parts() -> None:
     reference_file.write("pinocchio_moving_parts", PROGRAM, MADE_WITH, {"tumble": cases.TUMBLE, "parts": cases.MOVING_PARTS},
                          {name: motion(case, cases.TUMBLE) for name, case in cases.MOVING_PARTS.items()},
                          "rows: time [s], quaternion body to inertial (x, y, z, w), body rate [rad/s], joints [rad or m]")
+
+
+def two_booms() -> None:
+    reference_file.write("pinocchio_two_booms", PROGRAM, MADE_WITH, {"tumble": cases.TUMBLE, "parts": cases.TWO_BOOMS},
+                         motion(cases.TWO_BOOMS, cases.TUMBLE),
+                         "rows: time [s], quaternion body to inertial (x, y, z, w), body rate [rad/s], joints [m]")
 
 
 def to_mrp(rotation) -> np.ndarray:
@@ -573,7 +586,8 @@ def bounce() -> None:
                          {"rows": np.column_stack([run.t, run.y[0]])}, "time [s], height of the lowest point [m]")
 
 
-JOBS = {"joined": joined, "bounce": bounce, "control": control, "jitter": jitter, "detumble": detumble, "modes": modes, "moving_parts": moving_parts}
+JOBS = {"joined": joined, "bounce": bounce, "control": control, "jitter": jitter, "detumble": detumble, "modes": modes, "moving_parts": moving_parts,
+        "two_booms": two_booms}
 
 
 def main() -> None:

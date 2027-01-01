@@ -188,6 +188,10 @@ A difference in percent is relative to the other program's value.
 | ATT-18 faces | torque of the sunlight | 1.1e-5 % | 1 % | Orekit |
 | ATT-19 magnetic moment | torque on the magnetic moment | 0.000607 % | 1 % | Orekit |
 | ATT-20 attitude timeline | attitude at 9 times in four entries | 5.2e-5° | 0.05° | Orekit |
+| ATT-21 two booms | attitude | 0.0369° | 0.1° | Pinocchio |
+| ATT-21 two booms | body rate | 0.000461 deg/s | 0.02 deg/s | Pinocchio |
+| ATT-22 solar array drives | direction of the array with one axis | 0.000652° | 0.01° | Orekit |
+| ATT-22 solar array drives | direction of the array with two axes | 0.297° | 0.5° | Orekit |
 | DOC-01 docked pair | attitude until the release | 0.00262° | 0.05° | Pinocchio |
 | DOC-01 docked pair | speed of the two from each other after the release | 1.2e-6 m/s | 0.0005 m/s | Pinocchio |
 | CON-01 contact | height over three seconds with 16 touches | 0.00221 m | 0.004 m | SciPy |
@@ -199,6 +203,9 @@ A difference in percent is relative to the other program's value.
 | SHP-02 rays and shadows | hidden share of a cone of view | 0.116 % | 0.5 % | VTK |
 | SHP-02 rays and shadows | rays that meet another part | 0 rays | 0 rays | VTK |
 | SHP-02 rays and shadows | shaded share of the top of the bus | 0.0469 % | 0.5 % | VTK |
+| SHP-03 groups on a joint | center of mass | 1.6e-13 m | 1.0e-5 m | MuJoCo |
+| SHP-03 groups on a joint | inertia, of the largest | 1.0e-7 % | 0.01 % | MuJoCo |
+| SHP-03 groups on a joint | mass | 0 kg | 1.0e-9 kg | MuJoCo |
 
 ### Sensors
 
@@ -228,6 +235,10 @@ A difference in percent is relative to the other program's value.
 | SEN-05 GNSS velocity | mean of the noise in units of its spread | 0.037 | 0.0817 | R |
 | SEN-05 GNSS velocity | samples outside the limits at the deciles | 0 samples | 0 samples | R |
 | SEN-05 GNSS velocity | spread of the noise over its setting, less 1 | 1.12 % | 5.75 % | R |
+| SEN-06 blinding of star trackers | when the Earth starts and stops to blind them | 0.978 s | 2 s | Orekit |
+| SEN-06 blinding of star trackers | when the Moon starts and stops to blind them | 0.976 s | 2 s | Orekit |
+| SEN-06 blinding of star trackers | when the Sun starts and stops to blind them | 0.929 s | 2 s | Orekit |
+| SEN-07 navigation errors | samples outside the limits at the deciles | 0 samples | 0 samples | Orekit, R |
 | ENV-06 | magnetic field along an orbit | 0.0124 nT | 50 nT | Orekit |
 
 ### Control design, pointing and statistics
@@ -266,6 +277,34 @@ A difference in percent is relative to the other program's value.
 | CTL-03 margins of a run | predicted phase margin | 1.9e-11° | 0.0001° | python-control |
 | CTL-04 wheel jitter | swing from the dynamic imbalance | 0.0134 % | 2 % | Pinocchio |
 | CTL-04 wheel jitter | swing from the static imbalance | 0.0142 % | 2 % | Pinocchio |
+| CTL-05 gain matrix | crossover | 0.00139 % | 0.5 % | python-control |
+| CTL-05 gain matrix | delay margin | 0.00581 % | 1 % | python-control |
+| CTL-05 gain matrix | gain margin | 5.7e-8 dB | 0.1 dB | python-control |
+| CTL-05 gain matrix | least gain | 0 dB | 0.2 dB | python-control |
+| CTL-05 gain matrix | overshoot | 0 | 1.0e-6 | python-control |
+| CTL-05 gain matrix | phase margin | 0.00373° | 0.2° | python-control |
+| CTL-05 gain matrix | settling time | 3.6e-15 s | 0.101 s | python-control |
+| CTL-05 gain matrix integral | crossover | 0.00134 % | 0.5 % | python-control |
+| CTL-05 gain matrix integral | delay margin | 0.00595 % | 1 % | python-control |
+| CTL-05 gain matrix integral | gain margin | 5.7e-8 dB | 0.1 dB | python-control |
+| CTL-05 gain matrix integral | least gain | 0.00244 dB | 0.2 dB | python-control |
+| CTL-05 gain matrix integral | overshoot | 2.1e-13 | 1.0e-6 | python-control |
+| CTL-05 gain matrix integral | phase margin | 0.00379° | 0.2° | python-control |
+| CTL-05 gain matrix integral | settling time | 0 s | 0.101 s | python-control |
+| CTL-05 sampled states | crossover | 0.000654 % | 0.5 % | python-control |
+| CTL-05 sampled states | delay margin | 0.0163 % | 1 % | python-control |
+| CTL-05 sampled states | gain margin | 0.00332 dB | 0.1 dB | python-control |
+| CTL-05 sampled states | least gain | 0.00755 dB | 0.2 dB | python-control |
+| CTL-05 sampled states | overshoot | 7.2e-15 | 1.0e-6 | python-control |
+| CTL-05 sampled states | phase margin | 0.0104° | 0.2° | python-control |
+| CTL-05 sampled states | settling time | 1.4e-14 s | 0.202 s | python-control |
+| CTL-05 states | crossover | 0.000848 % | 0.5 % | python-control |
+| CTL-05 states | delay margin | 0.00973 % | 1 % | python-control |
+| CTL-05 states | gain margin | 0.000794 dB | 0.1 dB | python-control |
+| CTL-05 states | least gain | 0.00607 dB | 0.2 dB | python-control |
+| CTL-05 states | overshoot | 2.5e-14 | 1.0e-6 | python-control |
+| CTL-05 states | phase margin | 0.00711° | 0.2° | python-control |
+| CTL-05 states | settling time | 0 s | 0.101 s | python-control |
 | PNT-01 pointing budget | factor about one axis | 3.4e-12 | 1.0e-9 | R |
 | PNT-01 pointing budget | factor of a cone | 3.6e-12 | 1.0e-9 | R |
 | PNT-01 pointing budget | share of a sinusoid in a window | 0.000161 % | 0.01 % | R |
@@ -338,6 +377,10 @@ A difference in percent is relative to the other program's value.
 | THM-06 | angle of the Sun to the orbit over a year | 0.984° | 1° | Orekit |
 | THM-06 | largest angle in a year | 0.0382° | 0.5° | Orekit |
 | THM-07 | temperature with a schedule of the power | 0.0642 K | 0.1 K | ngspice |
+| THM-08 heaters and blankets | share of the time that a heater is on | 0.0264 % | 1 % | ngspice |
+| THM-08 heaters and blankets | temperature of node battery | 0.148 K | 0.5 K | ngspice |
+| THM-08 heaters and blankets | temperature of node bus | 0.0256 K | 0.5 K | ngspice |
+| THM-08 heaters and blankets | temperature of node radiator | 0.361 K | 0.5 K | ngspice |
 
 ### Operations
 
@@ -450,8 +493,8 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `DataHandlingConfig` | program | `storage_capacity_gbit`, `instruments` | - |
 | `DataHandlingConfig` | own | `transmitter_power_w` | the power that the transmitter takes |
 | `DataHandlingParameters` | own | `packet_size_bits`, `high_fill_fraction`, `low_fill_fraction` | how full the store is, in a firmware bench |
-| `DesignedControllerConfig` | program | `kp`, `kd`, `ki`, `filters` | - |
-| `DesignedControllerConfig` | own | `law`, `integral_limit_deg_s`, `matrix`, `states`, `deadband_deg`, `deadband_rate_deg_s`, `max_torque_n_m`, `gyroscopic`, `reference_acceleration`, `known_torque_n_m` | the other forms and limits of the controller; the frequency response of the same engine is compared in CTL-01 to CTL-04 |
+| `DesignedControllerConfig` | program | `law`, `kp`, `kd`, `ki`, `matrix`, `states`, `filters` | - |
+| `DesignedControllerConfig` | own | `integral_limit_deg_s`, `deadband_deg`, `deadband_rate_deg_s`, `max_torque_n_m`, `gyroscopic`, `reference_acceleration`, `known_torque_n_m` | the other forms and limits of the controller; the frequency response of the same engine is compared in CTL-01 to CTL-05 |
 | `DetumbleConfig` | program | `until_rate_deg_s`, `gain_n_m_s` | - |
 | `DetumbleConfig` | own | `hold_s` | how long the rate must stay low |
 | `DeviceGroup` | record | `device`, `actuator`, `unit`, `maximum`, `plant`, `fault_kinds`, `collection`, `axes`, `truth_signals`, `fault_unit` | the list of devices that a firmware bench offers; not typed by a user |
@@ -492,9 +535,9 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `GroundStationConfig` | program | `latitude_deg`, `longitude_deg`, `altitude_m`, `min_elevation_deg`, `rx_antenna_gain_dbi`, `system_noise_temp_k` | - |
 | `GroundStationConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `HeaterParameters` | own | `noise_degC`, `bus_voltage_V`, `power_available_W`, `plausible_min_degC`, `plausible_max_degC`, `max_rate_degC_s`, `fail_safe_duty`, `current_fault_fraction`, `duty_min`, `stuck_steps`, `step_max_s` | a model of a device on the firmware bench; no outside model of the same device was found |
-| `HingedSegmentConfig` | program | `attached_to`, `mass_kg`, `joint_position_b_m`, `joint_axis_b`, `center_of_mass_b_m`, `inertia_kg_m2`, `initial_angle_deg`, `max_rate_deg_s`, `max_acceleration_deg_s2`, `drive_frequency_hz`, `drive_damping_ratio`, `moves`, `drive`, `latch_frequency_hz` | - |
+| `HingedSegmentConfig` | program | `attached_to`, `mass_kg`, `joint_position_b_m`, `joint_axis_b`, `center_of_mass_b_m`, `inertia_kg_m2`, `initial_angle_deg`, `max_rate_deg_s`, `max_acceleration_deg_s2`, `drive_frequency_hz`, `drive_damping_ratio`, `moves`, `drive`, `latch_frequency_hz`, `latch_damping_ratio` | - |
 | `HingedSegmentConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `HingedSegmentConfig` | own | `latch_damping_ratio`, `cell_area_m2`, `cell_normal_b`, `cells_covered_until_move` | the damping of the latch, and solar cells on a segment (tests/test_arms.py) |
+| `HingedSegmentConfig` | own | `cell_area_m2`, `cell_normal_b`, `cells_covered_until_move` | solar cells on a segment (tests/test_arms.py) |
 | `ImportRecord` | record | `spacecraft`, `target`, `format`, `source`, `sha256`, `values`, `time_utc`, `author`, `details` | its name, what it belongs to, or where it came from |
 | `ImuParameters` | own | `rate_lsb_rad_s`, `rate_range_rad_s`, `accel_lsb_m_s2`, `accel_range_m_s2`, `rate_bias_x_rad_s`, `rate_bias_y_rad_s`, `rate_bias_z_rad_s`, `accel_bias_x_m_s2`, `accel_bias_y_m_s2`, `accel_bias_z_m_s2`, `mount_yaw_deg`, `mount_pitch_deg`, `mount_roll_deg`, `stale_steps`, `noise_scale` | a model of a device on the firmware bench; no outside model of the same device was found |
 | `InfraredBandConfig` | published | `center_um`, `width_um`, `quantum_efficiency`, `reads` | - |
@@ -523,20 +566,21 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `MaterialConfig` | own | `density_kg_m3`, `melting_temperature_k`, `heat_of_fusion_j_kg`, `specific_heat_j_kg_k`, `emissivity`, `solar_absorptance`, `ao_erosion_yield_cm3_atom`, `conductivity_w_m_k`, `solar_absorptance_eol`, `emissivity_eol`, `eol_years` | values that the user types, or the library's own, which name their source (docs/models/materials.md) |
 | `MaterialLibraryConfig` | record | `path`, `sha256` | its name, what it belongs to, or where it came from |
 | `ModeTransitionConfig` | own | `from_mode`, `to_mode`, `signal`, `test`, `value`, `hold_s` | a rule that changes the mode at a value of a signal |
-| `ModelAnalysesConfig` | program | `disturbance_torques`, `residual_dipole_a_m2` | - |
+| `ModelAnalysesConfig` | program | `sensor_blinding`, `disturbance_torques`, `residual_dipole_a_m2` | - |
 | `ModelAnalysesConfig` | record | `observers` | a list of places |
 | `ModelAnalysesConfig` | run | `samples` | how many rays |
-| `ModelAnalysesConfig` | own | `sensor_blinding`, `antenna_obstruction`, `array_shading`, `surface_exposure`, `brightness` | brightness, exposure, blinding and shading over a run against published formulas and hand calculations (compliance/validation/model-analyses-vv.md); the rays themselves are compared in SHP-02 |
+| `ModelAnalysesConfig` | own | `antenna_obstruction`, `array_shading`, `surface_exposure`, `brightness` | brightness, exposure, blinding and shading over a run against published formulas and hand calculations (compliance/validation/model-analyses-vv.md); the rays themselves are compared in SHP-02 |
+| `ModelGroupConfig` | program | `position_b_m`, `rotation_deg`, `parent` | - |
 | `ModelGroupConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `ModelGroupConfig` | own | `position_b_m`, `rotation_deg`, `parent` | how a group of parts is placed: the same turn and move as for a part, which SHP-01 compares |
+| `ModelJointConfig` | program | `groups`, `origin_b_m`, `axis_b`, `angle_deg` | - |
 | `ModelJointConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `ModelJointConfig` | own | `parts`, `groups`, `origin_b_m`, `axis_b`, `angle_deg`, `stowed_angle_deg`, `min_deg`, `max_deg`, `solar_array` | the angle that a joint of the drawing has |
+| `ModelJointConfig` | own | `parts`, `stowed_angle_deg`, `min_deg`, `max_deg`, `solar_array` | its angle when stowed, its limits, and its link to a solar array |
 | `ModelMassPropertiesConfig` | record | `mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `source_file`, `source_sha256`, `source_path` | values that the user types or reads from a file |
 | `ModelMeshConfig` | record | `path`, `sha256` | its name, what it belongs to, or where it came from |
 | `ModelMeshConfig` | own | `units`, `up_axis` | the unit and the up axis of a 3D file that is read |
-| `ModelPartConfig` | program | `shape`, `dimensions_m`, `position_b_m`, `rotation_deg`, `mass_kg` | - |
+| `ModelPartConfig` | program | `shape`, `dimensions_m`, `sides`, `position_b_m`, `rotation_deg`, `mass_kg`, `distribution`, `counts_toward_mass`, `group` | - |
 | `ModelPartConfig` | record | `name`, `mesh_index`, `mesh_group`, `color`, `visible`, `material`, `maturity`, `source_id` | its name, what it belongs to, or where it came from |
-| `ModelPartConfig` | own | `sides`, `segments`, `scale`, `distribution`, `counts_toward_mass`, `in_surface_model`, `excluded_faces`, `drag_coeff`, `specular_coeff`, `diffuse_coeff`, `subsystem`, `group` | another number of sides, or a scale |
+| `ModelPartConfig` | own | `segments`, `scale`, `in_surface_model`, `excluded_faces`, `drag_coeff`, `specular_coeff`, `diffuse_coeff`, `subsystem` | how it is drawn, which of its faces count for drag and sunlight, and the scale of a 3D file |
 | `MomentumDumpingConfig` | own | `hs_max`, `thr_min_fire_time`, `max_counter_value` | Basilisk's own module for dumping wheels with thrusters |
 | `MonteCarloConfig` | record | `dispersions`, `requirements`, `outcomes` | sections and lists; their own settings have their own answer |
 | `MonteCarloConfig` | run | `enabled`, `num_runs`, `thread_count`, `verbose`, `seed` | how many runs, with which seed |
@@ -545,12 +589,13 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `MonteCarloOutcomeConfig` | record | `spacecraft`, `series`, `reduction`, `column` | which series is reduced to one number |
 | `MonteCarloRequirementConfig` | standard | `at_least`, `at_most`, `confidence`, `max_probability` | the limits of a probability are compared with R in STA-01, by a direct call |
 | `MonteCarloRequirementConfig` | record | `name`, `spacecraft`, `outcome` | its name, what it belongs to, or where it came from |
+| `MountConfig` | program | `boresight`, `exclusion_sun_deg`, `exclusion_earth_deg`, `exclusion_moon_deg`, `earth_atmosphere_km` | - |
 | `MountConfig` | record | `part` | the part that it is on |
-| `MountConfig` | own | `position_m`, `boresight`, `field_of_view_deg`, `exclusion_sun_deg`, `exclusion_earth_deg`, `exclusion_moon_deg`, `earth_atmosphere_km`, `plume_half_angle_deg` | angles to the Sun, the Earth and the Moon, and the cone of a plume, against hand calculations |
+| `MountConfig` | own | `position_m`, `field_of_view_deg`, `plume_half_angle_deg` | where it is, its field of view, and the cone of a plume, against hand calculations |
 | `MountedEquipmentConfig` | record | `name`, `kind`, `mount`, `mass_kg`, `maturity`, `subsystem`, `source_id` | its name, what it belongs to, or where it came from |
 | `MountedEquipmentConfig` | own | `thrust_n` | the torques of a layout of thrusters against a hand calculation |
-| `NavigationErrorConfig` | run | `seed` | the seed of its noise |
-| `NavigationErrorConfig` | own | `attitude_step_deg`, `attitude_bound_deg`, `rate_step_deg_s`, `rate_bound_deg_s`, `sun_step_deg`, `sun_bound_deg`, `position_step_m`, `position_bound_m`, `velocity_step_m_s`, `velocity_bound_m_s`, `blinded_drift_deg_h` | the random walk of Basilisk's own module, held within its bounds, and the drift while a sensor is blinded |
+| `NavigationErrorConfig` | program | `attitude_step_deg`, `attitude_bound_deg`, `rate_step_deg_s`, `rate_bound_deg_s`, `sun_step_deg`, `sun_bound_deg`, `position_step_m`, `position_bound_m`, `velocity_step_m_s`, `velocity_bound_m_s`, `seed` | - |
+| `NavigationErrorConfig` | own | `blinded_drift_deg_h` | the drift while every star tracker is blinded |
 | `ObserverSiteConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ObserverSiteConfig` | own | `latitude_deg`, `longitude_deg`, `altitude_m`, `min_elevation_deg` | a place on the Earth; the same geometry as a ground station in LNK-01 |
 | `OccultationConfig` | published | `gps`, `galileo`, `glonass`, `antennas`, `azimuth_deg`, `bottom_km` | - |
@@ -607,15 +652,15 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `SimSettings` | program | `duration_days`, `dynamics_task_rate_s`, `integrator`, `record_interval_s` | - |
 | `SimSettings` | standard | `ephemeris` | DE430 through SPICE, held at its first value in every comparison with GMAT |
 | `SimSettings` | run | `seed`, `environment_task_rate_s`, `fsw_task_rate_s` | the steps of the tasks, and the seed |
-| `SlidingSegmentConfig` | program | `attached_to`, `mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `initial_extension_m`, `moves` | - |
+| `SlidingSegmentConfig` | program | `attached_to`, `mass_kg`, `joint_axis_b`, `center_of_mass_b_m`, `inertia_kg_m2`, `initial_extension_m`, `max_speed_m_s`, `max_acceleration_m_s2`, `drive_frequency_hz`, `drive_damping_ratio`, `moves`, `drive`, `latch_frequency_hz`, `latch_damping_ratio` | - |
 | `SlidingSegmentConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `SlidingSegmentConfig` | own | `joint_axis_b`, `max_speed_m_s`, `max_acceleration_m_s2`, `drive_frequency_hz`, `drive_damping_ratio`, `drive`, `latch_frequency_hz`, `latch_damping_ratio`, `cell_area_m2`, `cell_normal_b`, `cells_covered_until_move` | its speed, its drive, its latch and its cells; the same equations as for a hinge in ATT-05 to ATT-07 |
+| `SlidingSegmentConfig` | own | `cell_area_m2`, `cell_normal_b`, `cells_covered_until_move` | solar cells on a segment (tests/test_arms.py) |
 | `SloshConfig` | program | `model`, `mass_kg`, `position_b_m`, `axis_b`, `frequency_hz`, `damping_ratio`, `initial_displacement_m`, `length_m` | - |
 | `SloshConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `SloshConfig` | own | `damping_n_s_m` | the damping typed in another unit |
-| `SolarArrayConfig` | program | `mass_kg`, `span_m`, `width_m`, `hinge_position_b`, `deploy_direction_b`, `normal_b`, `first_mode_hz`, `damping_ratio`, `initial_deflection_deg` | - |
+| `SolarArrayConfig` | program | `mass_kg`, `span_m`, `width_m`, `hinge_position_b`, `deploy_direction_b`, `normal_b`, `first_mode_hz`, `damping_ratio`, `initial_deflection_deg`, `drive`, `drive_initial_angle_deg`, `drive_initial_elevation_deg` | - |
 | `SolarArrayConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `SolarArrayConfig` | own | `initial_rate_deg_s`, `generates_power`, `drive`, `drive_max_rate_deg_s`, `drive_initial_angle_deg`, `drive_min_angle_deg`, `drive_max_angle_deg`, `drive_elevation_limit_deg`, `drive_initial_elevation_deg`, `drive_power_w` | the array's drive that follows the Sun, against hand calculations |
+| `SolarArrayConfig` | own | `initial_rate_deg_s`, `generates_power`, `drive_max_rate_deg_s`, `drive_min_angle_deg`, `drive_max_angle_deg`, `drive_elevation_limit_deg`, `drive_power_w` | the end stops of a drive, its highest rate and its power, against hand calculations |
 | `SolveConfig` | program | `variables`, `goals`, `thread_count` | - |
 | `SolveConfig` | run | `max_iterations` | how long the solve tries |
 | `SolveGoalConfig` | program | `command`, `spacecraft`, `quantity`, `target`, `tolerance` | - |
@@ -633,10 +678,10 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `SpacecraftConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `SpacecraftConfig` | record | `orbit`, `facets`, `sensors`, `actuators`, `control_design`, `attitude_timeline`, `flight_software`, `ground_link`, `cfs`, `power`, `rf_link`, `comms_pointing`, `data_handling`, `solar_arrays`, `slosh`, `hinged_segments`, `sliding_segments`, `station_keeping`, `geo_station_keeping`, `libration_station_keeping`, `phasing_keeping`, `roe_formation`, `optical_navigation`, `landmark_navigation`, `constant_thrust`, `momentum_dumping`, `magnetic_momentum_management`, `detumble`, `navigation_error`, `fuel_tank`, `propellant_budget`, `model`, `model_analyses`, `thermal`, `budgets` | sections and lists; their own settings have their own answer |
 | `SpacecraftConfig` | own | `facet_shadowing` | which faces shade each other from the sunlight; the rays are compared in SHP-02 |
-| `SpacecraftModelConfig` | program | `parts` | - |
-| `SpacecraftModelConfig` | record | `meshes`, `mass_properties_source`, `mass_properties`, `apply_mass_properties`, `apply_facets`, `equipment`, `stowed`, `face_properties`, `materials`, `mass_budget`, `launcher`, `groups`, `material_library`, `joints` | sections and lists; their own settings have their own answer |
+| `SpacecraftModelConfig` | program | `parts`, `groups`, `joints` | - |
+| `SpacecraftModelConfig` | record | `meshes`, `mass_properties_source`, `mass_properties`, `apply_mass_properties`, `apply_facets`, `equipment`, `stowed`, `face_properties`, `materials`, `mass_budget`, `launcher`, `material_library` | sections and lists; their own settings have their own answer |
 | `StarTrackerParameters` | own | `mount_yaw_deg`, `mount_pitch_deg`, `mount_roll_deg`, `max_age_s`, `norm_tolerance`, `max_jump_deg`, `noise_scale` | a model of a device on the firmware bench; no outside model of the same device was found |
-| `StateSpaceConfig` | own | `a`, `b`, `c`, `d`, `sample_time_s` | a controller as matrices; the same frequency response as in CTL-01 to CTL-04 |
+| `StateSpaceConfig` | program | `a`, `b`, `c`, `d`, `sample_time_s` | - |
 | `StationKeepingConfig` | program | `target_altitude_km`, `deadband_km`, `thrust_n`, `isp_s`, `propellant_kg` | - |
 | `StationKeepingConfig` | own | `eclipse_sunlit_threshold`, `min_on_time_s`, `eccentricity_neutral_burns` | when a burn may start, and how it is split (tests/test_orbit_maintenance.py) |
 | `SunSensorParameters` | own | `full_sun_current_A`, `noise_scale` | a model of a device on the firmware bench; no outside model of the same device was found |
@@ -646,10 +691,9 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `SweepVariableConfig` | run | `value`, `target`, `values`, `start`, `stop`, `count` | which values a sweep flies |
 | `ThermalCaseConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalCaseConfig` | own | `preset`, `overrides`, `epoch_utc`, `beta_extreme`, `beta_target_deg`, `attitude` | how a case changes the environment (compliance/validation/thermal-vv.md) |
-| `ThermalConductorConfig` | program | `a`, `b`, `kind`, `conductance_w_k`, `length_m`, `section_m2`, `contact_area_m2`, `contact_coefficient_w_m2_k`, `conductivity_table` | - |
+| `ThermalConductorConfig` | program | `a`, `b`, `kind`, `conductance_w_k`, `conductivity_w_m_k`, `length_m`, `section_m2`, `contact_area_m2`, `contact_coefficient_w_m2_k`, `conductivity_table` | - |
 | `ThermalConductorConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalConductorConfig` | record | `material` | a material's name |
-| `ThermalConductorConfig` | own | `conductivity_w_m_k` | one conductivity in place of a table, which THM-01 compares |
 | `ThermalConfig` | program | `nodes`, `faces`, `conductors`, `heat_pipes`, `radiative_links`, `dissipations`, `heaters` | - |
 | `ThermalConfig` | record | `version` | its name, what it belongs to, or where it came from |
 | `ThermalConfig` | record | `environment`, `solver`, `cases`, `monte_carlo`, `margins`, `radiation`, `generation`, `sensors`, `parameters`, `element_moves` | its version, its sections, and what the editor keeps |
@@ -661,29 +705,27 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `ThermalElementMoveConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalElementMoveConfig` | record | `from_node`, `node`, `elements`, `cut` | an element that the user gives to another node |
 | `ThermalEnvironmentConfig` | own | `solar_flux_w_m2`, `albedo`, `planet_ir_w_m2`, `albedo_model`, `age_years` | the flux of the Sun and of the planet, against hand calculations; what a plate sees of a planet is compared in THM-05 |
-| `ThermalFaceConfig` | program | `absorptance`, `emissivity` | - |
+| `ThermalFaceConfig` | program | `absorptance`, `emissivity`, `mli_effective_emittance`, `area_scale` | - |
 | `ThermalFaceConfig` | record | `part`, `face`, `node`, `coating` | which face, its node and the name of its coating |
-| `ThermalFaceConfig` | own | `mli_effective_emittance`, `radiator`, `area_scale` | a factor on an area, a blanket of foils, and which faces count as a radiator |
+| `ThermalFaceConfig` | own | `radiator` | which faces count as a radiator |
 | `ThermalGenerationConfig` | own | `element_size_m`, `element_type`, `contact_coefficient_w_m2_k`, `contacts`, `mounts`, `parts` | how the app proposes a mesh; the solution on a mesh is compared in THM-02 |
 | `ThermalGenerationPartConfig` | own | `part`, `include`, `node`, `element_size_m`, `element_type`, `thickness_m`, `conductivity_w_m_k`, `material`, `coating` | how the app proposes a mesh; the solution on a mesh is compared in THM-02 |
 | `ThermalHeatPipeConfig` | program | `a`, `b`, `conductance_w_k`, `operating_c`, `off_conductance_w_k` | - |
 | `ThermalHeatPipeConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `ThermalHeaterConfig` | program | `node`, `power_w`, `on_c`, `off_c` | - |
+| `ThermalHeaterConfig` | program | `node`, `power_w`, `on_c`, `off_c`, `enabled`, `control` | - |
 | `ThermalHeaterConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `ThermalHeaterConfig` | own | `enabled`, `control` | a heater that is off, and its control by duty or by mode |
-| `ThermalHeaterControlConfig` | own | `sensor_node`, `backup_c`, `failure`, `duty`, `mode_c` | a heater with a duty, a second thermostat or set points for each mode; a simple thermostat is compared in THM-01 |
+| `ThermalHeaterControlConfig` | program | `sensor_node`, `backup_c`, `failure`, `duty` | - |
+| `ThermalHeaterControlConfig` | own | `mode_c` | set points for each pointing mode |
 | `ThermalMarginsConfig` | own | `uncertainty_k`, `acceptance_k`, `qualification_k` | the margins of ECSS-E-ST-31C that are taken from a limit |
 | `ThermalMeshConfig` | program | `element_size_m`, `thickness_m`, `conductivity_w_m_k` | - |
 | `ThermalMeshConfig` | own | `element_type`, `face_sizes_m` | triangles, and other sizes on some faces; a mesh of rectangles is compared in THM-02 |
 | `ThermalMonteCarloConfig` | record | `case`, `dispersions` | sections |
 | `ThermalMonteCarloConfig` | run | `runs`, `seed` | how many runs, with which seed |
 | `ThermalMonteCarloConfig` | own | `confidence` | the confidence of a percentile; compared with R in STA-01 by a direct call |
-| `ThermalNodeConfig` | program | `capacitance_j_k`, `mass_kg`, `specific_heat_table`, `mesh` | - |
+| `ThermalNodeConfig` | program | `capacitance_j_k`, `mass_kg`, `specific_heat_j_kg_k`, `specific_heat_table`, `initial_c`, `mesh` | - |
 | `ThermalNodeConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalNodeConfig` | record | `parts`, `material` | its parts and the name of its material |
 | `ThermalNodeConfig` | record | `operating_c`, `survival_c` | limits that results are held against |
-| `ThermalNodeConfig` | own | `specific_heat_j_kg_k` | one specific heat in place of a table, which THM-01 compares |
-| `ThermalNodeConfig` | own | `initial_c` | its first temperature |
 | `ThermalParameterConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `ThermalParameterConfig` | record | `value`, `targets`, `unit` | a name for a value that is used more than once |
 | `ThermalProfileConfig` | program | `kind`, `table`, `repeat_s` | - |

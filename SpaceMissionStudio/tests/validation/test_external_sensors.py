@@ -18,12 +18,13 @@
 """The sensors: their readings against Orekit's directions and forces, and
 their noise against the limits of R's distributions (docs/validation.md)."""
 
+import functools
 import math
 
 import numpy as np
 import pytest
-from external_cases import FACES, GUIDANCE
-from external_check import agrees, at, fly, normal, reference, series, worst
+from external_cases import FACES, GUIDANCE, SWEEP, WALK
+from external_check import agrees, at, below, fly, normal, reference, series, worst
 from test_external_attitude import attitude_scenario, from_mrp
 
 pytest.importorskip("Basilisk")
@@ -106,3 +107,100 @@ def test_the_noise_of_the_sensors_is_normal_with_the_spread_that_was_set():
     normal("SEN-01 magnetometer", (read("sensor.tam") - read("sensor.clean")) / [1.0, 2.0, 3.0], 1e-7)
     normal("SEN-05 GNSS position", read("sensor.gnss.position") - read("position_N"), 5.0)
     normal("SEN-05 GNSS velocity", read("sensor.gnss.velocity") - read("velocity_N"), 0.05)
+
+
+@functools.cache
+def sweep():
+    """The run of a spacecraft that turns at a fixed rate, with two solar arrays on drives and three star trackers."""
+    from spacemissionstudio.schema.model import ModelAnalysesConfig, MountConfig
+    from spacemissionstudio.schema.scenario import SensorConfig, SolarArrayConfig
+
+    made = attitude_scenario({**SWEEP, **STILL}, **{
+        "gravity.third_body_perturbers": ["sun", "moon"], "sat.sigma_bn_init": list(SWEEP["sigma"]),
+        "sat.omega_bn_b_init_rad_s": [math.radians(x) for x in SWEEP["omega_deg_s"]]})
+    sat = made.spacecraft[0]
+    sat.solar_arrays = [SolarArrayConfig(name=name, mass_kg=5.0, span_m=2.0, width_m=0.8, hinge_position_b=[0.0, 0.0, 0.0],
+                                         first_mode_hz=0.5, damping_ratio=0.05,
+                                         **{k: list(v) if isinstance(v, tuple) else v for k, v in given.items()})
+                        for name, given in SWEEP["arrays"].items()]
+    sat.sensors = [SensorConfig("star_tracker", name, {}, mount=MountConfig(
+        **{k: list(v) if isinstance(v, tuple) else v for k, v in given.items()})) for name, given in SWEEP["trackers"].items()]
+    sat.model_analyses = ModelAnalysesConfig(sensor_blinding=True)
+    made.validate()
+    return fly(made)
+
+
+def turned(vector, axis, angle):
+    """A vector turned about an axis by an angle [rad], by the right-hand rule."""
+    c, s = math.cos(angle), math.sin(angle)
+    vector, axis = np.array(vector), np.array(axis)
+    return c * vector + s * np.cross(axis, vector) + (1.0 - c) * float(axis @ vector) * axis
+
+
+def apart_deg(first, second) -> float:
+    return math.degrees(math.atan2(float(np.linalg.norm(np.cross(first, second))), float(np.dot(first, second))))
+
+
+def test_the_solar_arrays_follow_orekits_sun():
+    """ATT-22: a drive with one axis has the normal of Orekit's panel that turns about its axis toward the Sun; a drive
+    with two axes points at the Sun."""
+    result, rows = sweep(), np.array(reference("orekit_sweep")["results"]["rows"])
+    for name, theirs in (("one", rows[:, 1:4]), ("two", rows[:, 4:7])):
+        given, off = SWEEP["arrays"][name], []
+        angles = at(*series(result, f"sat-1.solar_array.{name}.drive_angle"), rows[:, 0])[:, 0]
+        tips = at(*series(result, f"sat-1.solar_array.{name}.drive_elevation"), rows[:, 0])[:, 0] if name == "two" \
+            else np.zeros(len(rows))
+        axis, first = given["deploy_direction_b"], given["normal_b"]
+        line = np.cross(axis, first)
+        for angle, tip, wanted in zip(angles, tips, theirs, strict=True):
+            off.append(apart_deg(turned(turned(first, line, tip), axis, angle), wanted))
+        # The second axis has no feed-forward, so it stays behind the Sun while the body turns.
+        agrees("ATT-22 solar array drives", f"direction of the array with {name} ax{'i' if name == 'one' else 'e'}s", max(off),
+               0.01 if name == "one" else 0.5, "deg")
+
+
+@pytest.mark.parametrize("body", ["sun", "earth", "moon"])
+def test_the_star_trackers_are_blinded_when_orekit_sees_the_body_in_the_cone(body):
+    """SEN-06: when the limb of the Sun (while it shines), the Earth with its air, and the Moon come into and leave the
+    exclusion cones."""
+    result, theirs = sweep(), reference("orekit_sweep")["results"]
+    off = []
+    for name in SWEEP["trackers"]:
+        when, columns = series(result, f"sat-1.blinding.{name}")
+        ours = columns[:, ["sun", "earth", "moon"].index(body)] > 0.5
+        changes = when[1:][ours[1:] != ours[:-1]]
+        wanted = [[a, b] for a, b in theirs["blinded"][name][body]]
+        if body == "sun":  # not while the Earth hides it
+            for dark, light in theirs["umbra"]:
+                wanted = [piece for a, b in wanted for piece in ([a, min(b, dark)], [max(a, light), b]) if piece[0] < piece[1]]
+        edges = [t for piece in wanted for t in piece if 0.0 < t < SWEEP["seconds"]]
+        assert len(changes) == len(edges), f"{name}: {changes} and {edges}"
+        off += [abs(a - b) for a, b in zip(changes, edges, strict=True)]
+    step = float(when[1] - when[0])
+    agrees("SEN-06 blinding of star trackers", f"when the {'Earth' if body == 'earth' else body.title()} starts and stops to blind them",
+           max(off), step + 1.0, "s")
+
+
+def test_the_navigation_errors_walk_as_in_r():
+    """SEN-07: the errors on what the flight software is told. The body keeps its attitude with the Sun on its z axis,
+    so a turn about that axis does not move the Sun's heading."""
+    from spacemissionstudio.schema.scenario import NavigationErrorConfig
+
+    count, apart, limits = int(reference("r_noise")["inputs"]["samples"]), WALK["apart"], reference("r_walk")["results"]
+    sun = np.array(reference("orekit_guidance")["results"]["rows"][0][19:22])
+    turn = np.cross([0.0, 0.0, 1.0], sun)
+    sigma = turn / np.linalg.norm(turn) * math.tan(math.acos(sun[2]) / 4.0)
+    steps = {k: v for k, v in WALK.items() if "_step_" in k and k != "bound_over_step"}
+    bounds = {k.replace("_step_", "_bound_"): WALK["bound_over_step"] * v for k, v in steps.items()}
+    made = attitude_scenario({**GUIDANCE, **STILL}, (count + 1) * apart, **{
+        "gravity.third_body_perturbers": ["sun"], "sat.fsw_mode": "inertial3D",
+        "sat.fsw_params": {"sigma_R0N": sigma.tolist()}, "sat.sigma_bn_init": sigma.tolist()})
+    made.spacecraft[0].navigation_error = NavigationErrorConfig(**steps, **bounds, seed=7)
+    made.validate()
+    result = fly(made)
+    for channel, name in (("attitude", "attitude_bound_deg"), ("rate", "rate_bound_deg_s"), ("sun_heading", "sun_bound_deg"),
+                          ("position", "position_bound_m"), ("velocity", "velocity_bound_m_s")):
+        when, errors = series(result, f"sat-1.navigation_error.{channel}")
+        assert when[1] - when[0] == pytest.approx(1.0)  # every step
+        below("SEN-07 navigation errors", errors[apart::apart, 0][:count] / bounds[name],
+              limits["two" if channel == "sun_heading" else "three"])

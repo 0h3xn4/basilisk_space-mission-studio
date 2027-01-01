@@ -199,8 +199,16 @@ MOVING_PARTS = {
         {"name": "wing", "mass_kg": 6.0, "joint_position_b_m": (0.5, 0.0, 0.0), "joint_axis_b": (0.0, 1.0, 0.0),
          "center_of_mass_b_m": (1.5, 0.0, 0.0), "inertia_kg_m2": (0.1, 0, 0, 0, 2.0, 0, 0, 0, 2.1),
          "initial_angle_deg": 90.0, "moves": ((10.0, 0.0),), "drive": "spring", "drive_frequency_hz": 0.02,
-         "drive_damping_ratio": 0.3, "latch_frequency_hz": 0.3, "latch_damping_ratio": 0.02},)},
+         "drive_damping_ratio": 0.3, "latch_frequency_hz": 0.3, "latch_damping_ratio": 0.05},)},
 }
+#: ATT-21: two booms on one body, one with a motor and one that a spring pushes out and a latch holds.
+TWO_BOOMS = {"kind": "sliding", "parts": (
+    {"name": "driven", "mass_kg": 5.0, "joint_axis_b": (0.0, 0.8, 0.6), "center_of_mass_b_m": (0.1, 0.5, 0.4),
+     "inertia_kg_m2": (0.3, 0, 0, 0, 0.1, 0, 0, 0, 0.2), "initial_extension_m": 0.1, "moves": ((15.0, 1.3), (120.0, 0.4)),
+     "max_speed_m_s": 0.03, "max_acceleration_m_s2": 0.002, "drive_frequency_hz": 0.2, "drive_damping_ratio": 0.7},
+    {"name": "sprung", "mass_kg": 3.0, "joint_axis_b": (-0.6, 0.0, -0.8), "center_of_mass_b_m": (-0.3, 0.1, -0.5),
+     "inertia_kg_m2": (0.2, 0, 0, 0, 0.25, 0, 0, 0, 0.1), "initial_extension_m": 0.0, "moves": ((30.0, 0.8),), "drive": "spring",
+     "drive_frequency_hz": 0.03, "drive_damping_ratio": 0.4, "latch_frequency_hz": 0.25, "latch_damping_ratio": 0.06})}
 TUMBLE = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "hub_mass_kg": 80.0,
           "hub_inertia_kg_m2": BOX_INERTIA, "hub_center_of_mass_b_m": (0.05, -0.03, 0.08), "sigma0": (0.1, -0.2, 0.3),
           "omega0_rad_s": (0.010, -0.022, 0.015), "seconds": 300.0, "step_s": 0.1, "output_s": 5.0}
@@ -257,6 +265,25 @@ BIAS = {"epoch_utc": "2026-03-01T00:00:00", "r_km": (7000.0, 0.0, 0.0), "v_km_s"
 #: SEN-01: samples of each axis of a noisy sensor, and the chance [-] that a right sensor fails one check.
 NOISE = {"samples": 3000, "chance": 1e-5, "levels": tuple(k / 10 for k in range(1, 10))}
 
+#: ATT-22 and SEN-06: a spacecraft that turns at a fixed rate, with solar arrays that follow the Sun and star trackers
+#: that the Sun, the Earth and the Moon blind (half-angles from the limb [deg]; the air [km] on top of the Earth).
+SWEEP = {"epoch_utc": "2026-03-01T00:00:00", "r_km": LEO_R_KM, "v_km_s": LEO_V_KM_S, "sigma": (0.2, -0.3, 0.1),
+         "omega_deg_s": (0.02, 0.1, 0.05), "seconds": 9000.0, "start_s": 1200.0, "step_s": 120.0,
+         "arrays": {"one": {"drive": "sun_tracking", "deploy_direction_b": (1.0, 0.0, 0.0), "normal_b": (0.0, 0.6, 0.8),
+                            "drive_initial_angle_deg": 50.0},
+                    "two": {"drive": "sun_tracking_two_axis", "deploy_direction_b": (-1.0, 0.0, 0.0), "normal_b": (0.0, 0.0, 1.0),
+                            "drive_initial_angle_deg": -30.0, "drive_initial_elevation_deg": 10.0}},
+         "trackers": {"first": {"boresight": (0.0, -1.0, 0.0), "exclusion_sun_deg": 35.0, "exclusion_earth_deg": 20.0,
+                                "exclusion_moon_deg": 30.0, "earth_atmosphere_km": 100.0},
+                      "second": {"boresight": (-0.48, -0.36, -0.8), "exclusion_sun_deg": 25.0, "exclusion_earth_deg": 10.0,
+                                 "exclusion_moon_deg": 25.0},
+                      "third": {"boresight": (0.36, 0.8, 0.48), "exclusion_sun_deg": 40.0, "exclusion_earth_deg": 5.0,
+                                "exclusion_moon_deg": 20.0}}}
+#: SEN-07: an error that changes each step by a normal draw and is held within a bound of this many steps, and how many
+#: steps lie between two samples, so that one tells nothing about the next.
+WALK = {"bound_over_step": 2.0, "levels": tuple(k / 10.0 for k in range(1, 10)), "chains": 200000, "steps": 100, "apart": 12,
+        "attitude_step_deg": 0.01, "rate_step_deg_s": 0.001, "sun_step_deg": 0.02, "position_step_m": 10.0,
+        "velocity_step_m_s": 0.1}
 #: CTL-01: the filters of a designed controller [kind, settings] at a step of 0.1 s.
 FILTERS = {"low_pass": {"kind": "low_pass", "frequency_hz": 1.0},
            "low_pass_2": {"kind": "low_pass_2", "frequency_hz": 1.5, "damping": 0.6},
@@ -270,6 +297,21 @@ LOOPS = {"pd": {"kp": (1.0, 2.0, 0.5), "kd": (8.0, 12.0, 5.0), "ki": (0.0, 0.0, 
          "slow_step": {"kp": (1.0, 2.0, 0.5), "kd": (8.0, 12.0, 5.0), "ki": (0.0, 0.0, 0.0), "filters": ("low_pass",),
                        "step_s": 0.3}}
 LOOP_INERTIA = (10.0, 15.0, 6.0)  # [kg m^2]
+#: CTL-05: loops that couple the axes of a body: gains as a matrix (angles, rates, integrals of the angles), and a law
+#: with states (angles and rates in, torques out) as continuous and as sampled matrices.
+COUPLED_INERTIA = (10.0, 0.5, -0.3, 0.5, 15.0, 0.4, -0.3, 0.4, 6.0)  # [kg m^2]
+COUPLED_LOOPS = {
+    "gain_matrix": {"step_s": 0.1, "matrix": ((1.0, 0.1, 0.0, 8.0, 0.5, 0.0), (-0.1, 2.0, 0.2, 0.0, 12.0, 0.6),
+                                              (0.05, 0.0, 0.5, 0.3, 0.0, 5.0))},
+    "gain_matrix_integral": {"step_s": 0.1, "matrix": (
+        (1.0, 0.1, 0.0, 8.0, 0.5, 0.0, 0.02, 0.0, 0.001), (-0.1, 2.0, 0.2, 0.0, 12.0, 0.6, 0.0, 0.05, 0.0),
+        (0.05, 0.0, 0.5, 0.3, 0.0, 5.0, 0.0, 0.002, 0.01))},
+    "states": {"step_s": 0.1, "a": ((-6.0, 0.5, 0.0, 0.0), (0.0, -8.0, 0.3, 0.0), (0.0, 0.0, -5.0, 0.0), (0.0, 0.0, 0.0, -0.02)),
+               "b": ((6.0, 0.0, 0.0, 48.0, 0.0, 0.0), (0.0, 16.0, 0.0, 0.0, 96.0, 0.0), (0.0, 0.0, 2.5, 0.0, 0.0, 25.0),
+                     (0.02, 0.0, 0.0, 0.0, 0.0, 0.0)),
+               "c": ((1.0, 0.0, 0.0, 0.5), (0.0, 1.0, 0.1, 0.0), (0.0, 0.0, 1.0, 0.0)),
+               "d": ((0.0, 0.0, 0.0, 0.5, 0.0, 0.0), (0.0, 0.1, 0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.2))}}
+COUPLED_LOOPS["sampled_states"] = {**COUPLED_LOOPS["states"], "step_s": 0.2, "method": "zoh"}
 #: CTL-03: K and P of the MRP feedback of a run, whose margins the app finds in the time domain.
 MARGIN_RUN = {"K": 4.0, "P": 10.0, "inertia_kg_m2": 10.0, "step_s": 0.5}
 #: CTL-04: a wheel with an imbalance on a free body.
@@ -312,6 +354,21 @@ NETWORK = {
     "material": {"ends": ("bus", "tank"), "length_m": 0.2, "section_m2": 0.002, "table": ((-100.0, 100.0), (100.0, 180.0))},
     "pipe": {"ends": ("tank", "radiator"), "on_w_k": 4.0, "off_w_k": 0.02, "range_c": (-15.0, 90.0)},
     "link": ("battery", "tank", 0.01), "heater": {"node": "battery", "power_w": 30.0, "on_c": 5.0, "off_c": 12.0}}
+#: THM-08: boxes with one specific heat and a first temperature each; one in a blanket of foils, one with a larger
+#: radiator; heaters with a duty and a sensor elsewhere, with a stuck thermostat and a backup, and switched off.
+CONTROLS = {
+    "period_s": 5700.0, "seconds": 22800.0, "sample_s": 600.0, "flux_w_m2": 1361.0, "infrared_w_m2": 90.0,
+    "boxes": {"bus": {"edge_m": 0.5, "mass_kg": 10.0, "cp": 900.0, "start_c": 12.0, "absorptance": 0.35, "emissivity": 0.8,
+                      "blanket": 0.03, "power_w": 15.0},
+              "radiator": {"edge_m": 0.2, "mass_kg": 3.0, "cp": 880.0, "start_c": -5.0, "absorptance": 0.12, "emissivity": 0.85,
+                           "area_scale": 1.5, "power_w": 20.0},
+              "battery": {"edge_m": 0.15, "mass_kg": 2.0, "cp": 1050.0, "start_c": 20.0, "absorptance": 0.3, "emissivity": 0.4,
+                          "power_w": 0.0}},
+    "rod": ("bus", "radiator", {"conductivity_w_m_k": 167.0, "length_m": 0.25, "section_m2": 3e-3}),
+    "value": ("bus", "battery", 0.2),
+    "heaters": {"elsewhere": {"node": "radiator", "sensor": "bus", "power_w": 400.0, "duty": 0.35, "on_c": 8.0, "off_c": 11.0},
+                "stuck": {"node": "battery", "power_w": 40.0, "on_c": 0.0, "off_c": 3.0, "backup_c": (15.0, 22.0)},
+                "unused": {"node": "bus", "power_w": 500.0, "on_c": 50.0, "off_c": 60.0, "enabled": False}}}
 #: THM-02: a hollow box of aluminium sheet, with the Sun on one side.
 SHELL = {"edges_m": (0.4, 0.3, 0.3), "thickness_m": 0.002, "conductivity_w_m_k": 167.0, "density_kg_m3": 2700.0,
          "specific_heat_j_kg_k": 896.0, "absorptance": 0.3, "emissivity": 0.8, "flux_w_m2": 1361.0, "element_m": 0.05,
@@ -348,6 +405,17 @@ PARTS = {"bus": ("box", False, 40.0, {"x": 0.6, "y": 0.5, "z": 0.8}, (0.0, 0.0, 
          "cone": ("cone", False, 1.5, {"base_diameter": 0.4, "height": 0.3}, (0.2, -0.6, 0.0), (90.0, 0.0, 15.0)),
          "mast": ("prism", False, 2.5, {"width_across_flats": 0.12, "height": 0.7}, (0.0, 0.0, -0.9), (5.0, -12.0, 33.0)),
          "wing": ("panel", False, 5.0, {"width": 0.5, "length": 1.6, "thickness": 0.02}, (0.0, 1.9, 0.0), (0.0, 25.0, 3.0))}
+#: SHP-03: parts in groups, one group in the other, on a joint that is turned: groups and parts as in SHP-01, a part also
+#: with its number of sides and its group.
+GROUPS = {
+    "groups": {"deck": ((0.3, 0.1, 0.5), (10.0, -20.0, 30.0), ""), "boom": ((0.2, 0.0, 0.4), (0.0, 50.0, -15.0), "deck")},
+    "parts": {"body": ("box", True, 30.0, {"x": 0.6, "y": 0.5, "z": 0.8}, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0, ""),
+              "plate": ("panel", False, 3.0, {"width": 0.4, "length": 0.5, "thickness": 0.03}, (0.1, 0.0, 0.0), (0.0, 15.0, 0.0), 0, "deck"),
+              "hexagon": ("prism", False, 4.0, {"width_across_flats": 0.3, "height": 0.6}, (0.0, 0.2, 0.1), (5.0, 0.0, 40.0), 6, "deck"),
+              "stick": ("prism", False, 1.5, {"width_across_flats": 0.08, "height": 1.2}, (0.0, 0.0, 0.6), (0.0, 0.0, 10.0), 12, "boom"),
+              "tip": ("sphere", False, 2.0, {"diameter": 0.2}, (0.0, 0.0, 1.3), (0.0, 0.0, 0.0), 0, "boom"),
+              "drawn": ("sphere", False, 50.0, {"diameter": 0.4}, (2.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0, "boom")},
+    "left_out": ("drawn",), "joint": {"groups": ("deck",), "origin_b_m": (0.3, 0.0, 0.4), "axis_b": (0.6, 0.8, 0.0), "angle_deg": 35.0}}
 #: SHP-02: rays from a place beside the parts, the part of a cone of view that they hide, and the shadow of the Sun on
 #: the top of the bus.
 VIEW = {"place_m": (0.0, 0.2, 1.6), "toward": (0.0, 0.3, -1.0), "half_angle_deg": 50.0, "rays": 400, "seed": 7,

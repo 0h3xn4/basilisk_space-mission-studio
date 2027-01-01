@@ -99,10 +99,13 @@ AREAS: dict[str, dict[str, str]] = {
         "ATT-18": "Force and torque of the sunlight and the air on flat faces",
         "ATT-19": "The torque on a magnetic moment",
         "ATT-20": "An attitude timeline with four entries",
+        "ATT-21": "Two booms, one with a motor and one with a spring and a latch",
+        "ATT-22": "Solar arrays that follow the Sun, with one axis and with two",
         "DOC-01": "Two docked spacecraft, and their separation",
         "CON-01": "Contact: a cube that bounces",
         "SHP-01": "Mass, centre of mass and inertia from the parts of a 3D model",
         "SHP-02": "What a part of the 3D model hides or shades",
+        "SHP-03": "The same as SHP-01 for hollow parts, groups of parts and a joint that is turned",
     },
     "Sensors": {
         "SEN-01": "The noise of star tracker, gyro, accelerometer and magnetometer",
@@ -110,6 +113,8 @@ AREAS: dict[str, dict[str, str]] = {
         "SEN-03": "Fine Sun sensors",
         "SEN-04": "Accelerometers",
         "SEN-05": "GNSS receivers",
+        "SEN-06": "When the Sun, the Earth and the Moon blind a star tracker",
+        "SEN-07": "The errors of the navigation that the flight software reads",
         "ENV-06": "A magnetometer along an orbit (World Magnetic Model)",
     },
     "Control design, pointing and statistics": {
@@ -117,6 +122,7 @@ AREAS: dict[str, dict[str, str]] = {
         "CTL-02": "Margins and step response of a control loop",
         "CTL-03": "Margins that are found with runs",
         "CTL-04": "Jitter from an unbalanced wheel",
+        "CTL-05": "A controller given as matrices, on a body whose axes act on each other",
         "PNT-01": "The factors of a pointing error budget",
         "STA-01": "The statistics of a Monte Carlo batch",
         "STA-02": "The random draws of a Monte Carlo batch",
@@ -140,6 +146,7 @@ AREAS: dict[str, dict[str, str]] = {
         "THM-05": "View factor of a planet",
         "THM-06": "The angle of the Sun to an orbit (beta)",
         "THM-07": "A power schedule",
+        "THM-08": "Heaters with a duty, a backup or a sensor elsewhere, and a blanket of foils",
     },
     "Operations": {
         "OPS-01": "The windows in which a target can be seen",
@@ -205,7 +212,7 @@ FEATURES: tuple[tuple[str, str, str, str], ...] = (
     ("Ground stations and passes", "F-08", "V-05 LNK-01", ""),
     ("Attitude control, sensors and actuators", "F-09 F-26",
      "ATT-01 ATT-02 ATT-03 ATT-04 ATT-05 ATT-06 ATT-07 ATT-08 ATT-09 ATT-10 ATT-11 ATT-12 ATT-13 ATT-14 ATT-15 ATT-16 ATT-17 "
-     "ATT-18 ATT-19 ATT-20 SEN-01 SEN-02 SEN-03 SEN-04 SEN-05 ENV-06 CTL-01 CTL-02 CTL-03",
+     "ATT-18 ATT-19 ATT-20 ATT-21 ATT-22 SEN-01 SEN-02 SEN-03 SEN-04 SEN-05 SEN-06 SEN-07 ENV-06 CTL-01 CTL-02 CTL-03 CTL-05",
      "Momentum dumping, and the Sun search of the safe mode"),
     ("Station keeping", "F-10", "SKP-01 SKP-02", "Phasing along the orbit"),
     ("Formations", "F-21", "ORB-23", "The controller that holds a formation. The motion that it acts on is compared"),
@@ -214,13 +221,13 @@ FEATURES: tuple[tuple[str, str, str, str], ...] = (
     ("Lifetime, propellant and design of orbits", "F-13", "ORB-21 ORB-22 ORB-30 ORB-31 ORB-32 ORB-33 COV-01 LNK-05",
      "The propellant budget and the sweep of launch delays. Hand calculations check them"),
     ("CCSDS files", "F-14", "V-06 FIL-01 FIL-02 FIL-03", ""),
-    ("Docking, contact and arms", "", "DOC-01 CON-01 ATT-05 ATT-07", "The latch of a docking port, and the approach path. Hand "
+    ("Docking, contact and arms", "", "DOC-01 CON-01 ATT-05 ATT-07 ATT-21", "The latch of a docking port, and the approach path. Hand "
      "calculations check them"),
     ("Links, data and power", "", "LNK-02 LNK-03 LNK-04 LNK-06 PWR-01", ""),
-    ("3D models of spacecraft", "F-20 F-25 F-28", "SHP-01 SHP-02 FIL-04",
+    ("3D models of spacecraft", "F-20 F-25 F-28", "SHP-01 SHP-02 SHP-03 FIL-04",
      "Reading IDM-CIC files, with another reader"),
     ("Re-entry", "F-27", "REE-01 ENV-07", "Which parts melt, and the casualty area. DRAMA of ESA and DAS of NASA were not at hand"),
-    ("Thermal analysis", "F-29", "THM-01 THM-02 THM-03 THM-04 THM-05 THM-06 THM-07",
+    ("Thermal analysis", "F-29", "THM-01 THM-02 THM-03 THM-04 THM-05 THM-06 THM-07 THM-08",
      "ESATAN-TMS and Thermal Desktop were not at hand"),
     ("Operations planning", "F-30", "OPS-01 OPS-02", "The calendar file, with a calendar program"),
     ("Payloads: cameras, radar, altimeters and others", "", "", "Another program. They are compared with the published "

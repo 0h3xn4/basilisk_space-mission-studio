@@ -19,7 +19,7 @@
 the limits of statistical tests. ``Rscript`` must be on the path, or in the
 environment variable ``RSCRIPT``.
 
-    python r_refs.py [--only noise statistics]"""
+    python r_refs.py [--only noise pointing statistics walk]"""
 
 from __future__ import annotations
 
@@ -61,6 +61,18 @@ def noise() -> None:
                          {"spread": spread, "mean": mean, "quantiles": quantiles, "fewest": low, "most": high},
                          "limits of the sample's spread and mean (in units of the noise), the normal distribution's deciles, "
                          "and limits of the number of samples below each")
+
+
+def walk() -> None:
+    """SEN-07: the length of two and of three independent errors that walk within their bound, in units of the bound."""
+    case = cases.WALK
+    three, two = run(f"""
+        set.seed(1); n <- {case["chains"]}; b <- {case["bound_over_step"]}; x <- matrix(0, n, 3)
+        for (k in 1:{case["steps"]}) x <- pmax(pmin(x + matrix(rnorm(3*n), n, 3), b), -b)
+        p <- c({", ".join(map(str, case["levels"]))})
+        cat(quantile(sqrt(rowSums(x^2))/b, p), "\\n"); cat(quantile(sqrt(rowSums(x[,1:2]^2))/b, p), "\\n")""")
+    reference_file.write("r_walk", program(), MADE_WITH, case, {"three": three, "two": two},
+                         "the deciles of the length of three and of two errors over the bound")
 
 
 def statistics() -> None:
@@ -105,7 +117,7 @@ def pointing() -> None:
                          "mean of a window")
 
 
-JOBS = {"noise": noise, "pointing": pointing, "statistics": statistics}
+JOBS = {"noise": noise, "pointing": pointing, "statistics": statistics, "walk": walk}
 
 
 def main() -> None:

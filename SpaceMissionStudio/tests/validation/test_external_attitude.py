@@ -23,7 +23,7 @@ import math
 import numpy as np
 import pytest
 from external_cases import (BIAS, CONTROL, CONTROLLED, DETUMBLE, FACES, GRADIENT, GUIDANCE, MOVING_PARTS, SPIN,
-                            TUMBLE)
+                            TUMBLE, TWO_BOOMS)
 from external_check import agrees, at, change, cartesian, fly, reference, scenario, series
 
 pytest.importorskip("Basilisk")
@@ -78,28 +78,38 @@ STEP_S = {"spring_latch": 0.02}  # [s] the release and the latch act at the star
 @pytest.mark.parametrize("name", MOVING_PARTS)
 def test_the_tumble_of_a_spacecraft_with_a_moving_part(name):
     """ATT-01 (rigid) to ATT-07: the attitude and the joints of a tumbling spacecraft are Pinocchio's."""
+    tumble(numbered(name), MOVING_PARTS[name], reference("pinocchio_moving_parts")["results"][name], TURN_TOLERANCE[name],
+           STEP_S.get(name, TUMBLE["step_s"]))
+
+
+def test_the_tumble_of_a_spacecraft_with_two_booms():
+    """ATT-21: a boom with a motor and a boom with a spring and a latch, both on the body."""
+    tumble("ATT-21 two booms", TWO_BOOMS, reference("pinocchio_two_booms")["results"], 0.1, 0.02)
+
+
+def tumble(where, case, rows, tolerance, step_s):
     from spacemissionstudio.schema import arms, scenario as names
 
-    case, rows = MOVING_PARTS[name], np.array(reference("pinocchio_moving_parts")["results"][name])
+    rows = np.array(rows)
     parts = [{k: [list(m) for m in v] if k == "moves" else list(v) if isinstance(v, tuple) else v
               for k, v in part.items()} for part in case["parts"]]
     made = scenario(**{
         "epoch_utc": TUMBLE["epoch_utc"], **cartesian(TUMBLE["r_km"], TUMBLE["v_km_s"]), "simulation_mode": "full_attitude",
-        "sim_settings.duration_days": TUMBLE["seconds"] / 86400.0, "sim_settings.dynamics_task_rate_s": STEP_S.get(name, TUMBLE["step_s"]),
+        "sim_settings.duration_days": TUMBLE["seconds"] / 86400.0, "sim_settings.dynamics_task_rate_s": step_s,
         "sat.dry_mass_kg": TUMBLE["hub_mass_kg"] + sum(p["mass_kg"] for p in parts),
         "sat.inertia_kg_m2": list(TUMBLE["hub_inertia_kg_m2"]), "sat.sigma_bn_init": list(TUMBLE["sigma0"]),
         "sat.center_of_mass_b_m": list(TUMBLE["hub_center_of_mass_b_m"]),
         "sat.omega_bn_b_init_rad_s": list(TUMBLE["omega0_rad_s"])})
     if parts:
-        kind, where = PARTS[case["kind"]]
+        kind, section = PARTS[case["kind"]]
         make = getattr(names, kind, None) or getattr(arms, kind)
-        setattr(made.spacecraft[0], where, [make(**part) for part in parts])
+        setattr(made.spacecraft[0], section, [make(**part) for part in parts])
     made.validate()
     result = fly(made)
-    agrees(numbered(name), "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), TURN_TOLERANCE[name], "deg")
+    agrees(where, "attitude", worst_turn(result, rows[:, 0], rows[:, 1:5]), tolerance, "deg")
     when, rate = series(result, "sat-1.body_rate_omega_BN_B")
     off = np.degrees(np.max(np.abs(at(when, rate, rows[:, 0]) - rows[:, 5:8])))
-    agrees(numbered(name), "body rate", off, 0.2 * TURN_TOLERANCE[name], "deg/s")
+    agrees(where, "body rate", off, 0.2 * tolerance, "deg/s")
 
 
 def controlled(case):

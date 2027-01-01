@@ -6,10 +6,10 @@ SpaceMissionStudio was compared with established programs that other people wrot
 
 **In short:**
 
-- 103 comparisons with 24 outside programs and sources, for example GMAT of NASA, Orekit, Tudat, CalculiX and ngspice. They measure 308 differences. All are within their limits.
+- 110 comparisons with 24 outside programs and sources, for example GMAT of NASA, Orekit, Tudat, CalculiX and ngspice. They measure 351 differences. All are within their limits.
 - 14 groups of tests compare with published values, such as the data sheets of real cameras and radars.
 - The comparisons found 11 faults and limits of the app. 7 are fixed. [The list](#faults-that-were-found) has all of them.
-- A scenario has 1,370 settings. 376 of them change no result. Of the other 994, 454 took part in a comparison, and 540 have only the project's own tests.
+- A scenario has 1,370 settings. 373 of them change no result. Of the other 997, 515 took part in a comparison, and 482 have only the project's own tests.
 
 **What this does not mean:** a comparison shows that two programs agree in the cases that were run. It is no proof for every case, and no certificate. The makers of the other programs did not check or approve SpaceMissionStudio. The [disclaimer](disclaimer.md) applies. Check your own results before you use them for a real mission.
 
@@ -32,18 +32,18 @@ A comparison with Basilisk, or with the project's own code, does not count here.
 | Solar activity | [ENV-01](#space-environment-and-re-entry), [ORB-06](#orbits), [ORB-31](#orbit-tools) | The forecast for later years is NASA's. Nobody can compare it yet |
 | The Earth's rotation, and time | [V-01, V-02, TIM-01, TIM-02](#time-the-earth-and-the-planets) | - |
 | Ground stations and passes | [V-05, LNK-01](#ground-stations-links-and-coverage) | - |
-| Attitude control, sensors and actuators | [ATT-01 to ATT-20](#attitude-and-moving-parts), [SEN-01 to SEN-05, ENV-06](#sensors), [CTL-01 to CTL-03](#control-design-pointing-and-statistics) | Momentum dumping, and the Sun search of the safe mode |
+| Attitude control, sensors and actuators | [ATT-01 to ATT-22](#attitude-and-moving-parts), [SEN-01 to SEN-07, ENV-06](#sensors), [CTL-01 to CTL-03, CTL-05](#control-design-pointing-and-statistics) | Momentum dumping, and the Sun search of the safe mode |
 | Station keeping | [SKP-01, SKP-02](#orbit-tools) | Phasing along the orbit |
 | Formations | [ORB-23](#orbit-tools) | The controller that holds a formation. The motion that it acts on is compared |
 | Mission Sequence, burns and solve | [ORB-07 to ORB-10, ORB-24, SOL-01](#burns-and-the-mission-sequence) | - |
 | Results and their export | [V-06, FIL-01](#files-and-firmware) | Tables in CSV, and the record of a run |
 | Lifetime, propellant and design of orbits | [ORB-21, ORB-22, ORB-30 to ORB-33](#orbit-tools), [COV-01, LNK-05](#ground-stations-links-and-coverage) | The propellant budget and the sweep of launch delays. Hand calculations check them |
 | CCSDS files | [V-06, FIL-01 to FIL-03](#files-and-firmware) | - |
-| Docking, contact and arms | [DOC-01, CON-01, ATT-05, ATT-07](#attitude-and-moving-parts) | The latch of a docking port, and the approach path. Hand calculations check them |
+| Docking, contact and arms | [DOC-01, CON-01, ATT-05, ATT-07, ATT-21](#attitude-and-moving-parts) | The latch of a docking port, and the approach path. Hand calculations check them |
 | Links, data and power | [LNK-02 to LNK-04, LNK-06](#ground-stations-links-and-coverage), [PWR-01](#power-and-heat) | - |
-| 3D models of spacecraft | [SHP-01, SHP-02](#attitude-and-moving-parts), [FIL-04](#files-and-firmware) | Reading IDM-CIC files, with another reader |
+| 3D models of spacecraft | [SHP-01 to SHP-03](#attitude-and-moving-parts), [FIL-04](#files-and-firmware) | Reading IDM-CIC files, with another reader |
 | Re-entry | [REE-01, ENV-07](#space-environment-and-re-entry) | Which parts melt, and the casualty area. DRAMA of ESA and DAS of NASA were not at hand |
-| Thermal analysis | [THM-01 to THM-07](#power-and-heat) | ESATAN-TMS and Thermal Desktop were not at hand |
+| Thermal analysis | [THM-01 to THM-08](#power-and-heat) | ESATAN-TMS and Thermal Desktop were not at hand |
 | Operations planning | [OPS-01, OPS-02](#operations) | The calendar file, with a calendar program |
 | Payloads: cameras, radar, altimeters and others | - | Another program. They are compared with the published figures of real instruments (see below) |
 | Radiation belts and dose | [ENV-02 to ENV-05](#space-environment-and-re-entry) | Electrons (AE8): the map is not in the package, and it was not here |
@@ -150,10 +150,13 @@ Each line gives the quantity that came nearest to its limit. [All measured diffe
 | ATT-18 | Force and torque of the sunlight and the air on flat faces | Orekit | torque of the air | 0.155 % | 1 % |
 | ATT-19 | The torque on a magnetic moment | Orekit | torque on the magnetic moment | 0.000607 % | 1 % |
 | ATT-20 | An attitude timeline with four entries | Orekit | attitude at 9 times in four entries | 5.2e-5° | 0.05° |
+| ATT-21 | Two booms, one with a motor and one with a spring and a latch | Pinocchio | attitude | 0.0369° | 0.1° |
+| ATT-22 | Solar arrays that follow the Sun, with one axis and with two | Orekit | direction of the array with two axes | 0.297° | 0.5° |
 | DOC-01 | Two docked spacecraft, and their separation | Pinocchio | attitude until the release | 0.00262° | 0.05° |
 | CON-01 | Contact: a cube that bounces | SciPy | height over three seconds with 16 touches | 0.00221 m | 0.004 m |
 | SHP-01 | Mass, centre of mass and inertia from the parts of a 3D model | MuJoCo | inertia, of the largest | 8.4e-7 % | 0.01 % |
 | SHP-02 | What a part of the 3D model hides or shades | VTK | area toward each side, of the largest | 1.94 % | 3 % |
+| SHP-03 | The same as SHP-01 for hollow parts, groups of parts and a joint that is turned | MuJoCo | inertia, of the largest | 1.0e-7 % | 0.01 % |
 
 ### Sensors
 
@@ -164,6 +167,8 @@ Each line gives the quantity that came nearest to its limit. [All measured diffe
 | SEN-03 | Fine Sun sensors | Orekit | angles | 4.4e-6° | 0.01° |
 | SEN-04 | Accelerometers | Orekit | specific force, sensor acc | 8.1e-13 m/s^2 | 2.0e-10 m/s^2 |
 | SEN-05 | GNSS receivers | R | mean of the noise in units of its spread | 0.037 | 0.0817 |
+| SEN-06 | When the Sun, the Earth and the Moon blind a star tracker | Orekit | when the Earth starts and stops to blind them | 0.978 s | 2 s |
+| SEN-07 | The errors of the navigation that the flight software reads | Orekit, R | samples outside the limits at the deciles | 0 samples | 0 samples |
 | ENV-06 | A magnetometer along an orbit (World Magnetic Model) | Orekit | magnetic field along an orbit | 0.0124 nT | 50 nT |
 
 ### Control design, pointing and statistics
@@ -174,6 +179,7 @@ Each line gives the quantity that came nearest to its limit. [All measured diffe
 | CTL-02 | Margins and step response of a control loop | python-control | phase margin | 0.0074° | 0.2° |
 | CTL-03 | Margins that are found with runs | python-control | predicted delay margin | 5.5e-11 % | 1.0e-4 % |
 | CTL-04 | Jitter from an unbalanced wheel | Pinocchio | swing from the static imbalance | 0.0142 % | 2 % |
+| CTL-05 | A controller given as matrices, on a body whose axes act on each other | python-control | phase margin | 0.0104° | 0.2° |
 | PNT-01 | The factors of a pointing error budget | R | share of a sinusoid in a window | 0.000161 % | 0.01 % |
 | STA-01 | The statistics of a Monte Carlo batch | R | sample and population standard deviation | 3.3e-12 | 1.0e-9 |
 | STA-02 | The random draws of a Monte Carlo batch | R | mean of the noise in units of its spread | 0.0355 | 0.0798 |
@@ -203,6 +209,7 @@ Each line gives the quantity that came nearest to its limit. [All measured diffe
 | THM-05 | View factor of a planet | pyViewFactor | view factor from a plate to a planet | 0.000442 | 0.005 |
 | THM-06 | The angle of the Sun to an orbit (beta) | Orekit | angle of the Sun to the orbit over a year | 0.984° | 1° |
 | THM-07 | A power schedule | ngspice | temperature with a schedule of the power | 0.0642 K | 0.1 K |
+| THM-08 | Heaters with a duty, a backup or a sensor elsewhere, and a blanket of foils | ngspice | temperature of node radiator | 0.361 K | 0.5 K |
 
 ### Operations
 
@@ -249,12 +256,12 @@ These tests compare with numbers that others published. The documents of the pay
 
 | Answer | Settings |
 |---|---|
-| Used in a comparison with an outside program, with a value of its own | 236 |
+| Used in a comparison with an outside program, with a value of its own | 297 |
 | Used in a comparison with published values, with a value of its own | 144 |
 | Took part in such a comparison with its first value | 74 |
-| Changes no result: a name, a note, a colour, a section | 323 |
-| Says how a run is carried out, not what it computes | 53 |
-| Only the project's own tests check it. No outside comparison | 540 |
+| Changes no result: a name, a note, a colour, a section | 321 |
+| Says how a run is carried out, not what it computes | 52 |
+| Only the project's own tests check it. No outside comparison | 482 |
 
 ## Faults that were found
 

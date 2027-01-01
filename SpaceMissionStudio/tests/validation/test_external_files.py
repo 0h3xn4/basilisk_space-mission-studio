@@ -23,7 +23,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 from app_files import messages, packets, parts
-from external_cases import FILES, PARTS, VIEW
+from external_cases import FILES, GROUPS, PARTS, VIEW
 from external_check import DATA, agrees, reference, worst
 
 from spacemissionstudio.engine import ccsds_adm, ccsds_odm
@@ -39,14 +39,32 @@ def model():
     return parts()
 
 
+def same_mass(where, found, theirs):
+    agrees(where, "mass", abs(found.mass_kg - theirs["mass_kg"]), 1e-9, "kg")
+    agrees(where, "center of mass", worst([found.center_of_mass_m], [theirs["center_m"]]), 1e-5, "m")
+    agrees(where, "inertia, of the largest",
+           worst(np.ravel(found.inertia_kg_m2), np.ravel(theirs["inertia_kg_m2"]), relative=True), 1e-4, "-")
+
+
 def test_the_mass_properties_of_the_parts_match_mujoco(model):
     """SHP-01."""
-    found, theirs = model[1].computed, reference("mujoco_mass")["results"]
-    agrees("SHP-01 parts put together", "mass", abs(found.mass_kg - theirs["mass_kg"]), 1e-9, "kg")
-    agrees("SHP-01 parts put together", "center of mass",
-           worst([found.center_of_mass_m], [theirs["center_m"]]), 1e-5, "m")
-    agrees("SHP-01 parts put together", "inertia, of the largest",
-           worst(np.ravel(found.inertia_kg_m2), np.ravel(theirs["inertia_kg_m2"]), relative=True), 1e-4, "-")
+    same_mass("SHP-01 parts put together", model[1].computed, reference("mujoco_mass")["results"])
+
+
+def test_the_mass_properties_of_groups_on_a_joint_match_mujoco():
+    """SHP-03: a hollow box, prisms with other numbers of sides, groups in groups, a turned joint, and a part that is only
+    drawn."""
+    from spacemissionstudio.model3d import model
+    from spacemissionstudio.schema.model import ModelGroupConfig, ModelJointConfig, ModelPartConfig, SpacecraftModelConfig
+
+    made = SpacecraftModelConfig(
+        groups=[ModelGroupConfig(name, list(place), list(turn), parent) for name, (place, turn, parent) in GROUPS["groups"].items()],
+        joints=[ModelJointConfig(name="hinge", **{k: list(v) if isinstance(v, tuple) else v for k, v in GROUPS["joint"].items()})],
+        parts=[ModelPartConfig(name=name, shape=shape, distribution="shell" if hollow else "solid", mass_kg=weight,
+                               dimensions_m=dict(size), position_b_m=list(place), rotation_deg=list(turn), group=group,
+                               counts_toward_mass=name not in GROUPS["left_out"], **({"sides": sides} if sides else {}))
+               for name, (shape, hollow, weight, size, place, turn, sides, group) in GROUPS["parts"].items()])
+    same_mass("SHP-03 groups on a joint", model.derive(made).computed, reference("mujoco_groups")["results"])
 
 
 def test_what_a_ray_meets_matches_vtk(model):

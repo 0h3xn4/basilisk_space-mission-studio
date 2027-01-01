@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from external_cases import BETA, EXCHANGE, NETWORK, PLATES, SHELL
+from external_cases import BETA, CONTROLS, EXCHANGE, NETWORK, PLATES, SHELL
 from external_check import agrees, reference, worst
 
 from spacemissionstudio.schema import thermal as schema
@@ -81,6 +81,47 @@ def test_a_network_agrees_with_ngspice():
     for k, name in enumerate(case["boxes"]):  # the battery's heater cycles by 7 K, and its phase drifts by seconds
         agrees("THM-01", f"temperature of node {name}", worst(ours[:, k], rows[:, k + 1]), 1.5 if name == "battery" else 0.1, "K")
     agrees("THM-01", "share of the time that the heater is on", abs(flown.heater_on[1:, 0].mean() - theirs["heater_duty"]), 0.01, "-")
+
+
+def test_heaters_and_blankets_agree_with_ngspice():
+    """THM-08: one specific heat and one conductivity, first temperatures, a blanket of foils, a larger radiator, and
+    heaters with a duty, a sensor on another node, a stuck thermostat with a backup, and one that is switched off."""
+    case, nodes, faces, parts, loads, heaters = CONTROLS, [], [], [], [], []
+    for k, (name, item) in enumerate(case["boxes"].items()):
+        parts.append(box(name, [item["edge_m"]] * 3, (10.0 * k, 0.0, 0.0)))
+        nodes.append(schema.ThermalNodeConfig(name, [name], mass_kg=item["mass_kg"], specific_heat_j_kg_k=item["cp"],
+                                              initial_c=item["start_c"]))
+        faces.append(schema.ThermalFaceConfig(name, absorptance=item["absorptance"], emissivity=item["emissivity"],
+                                              mli_effective_emittance=item.get("blanket"), area_scale=item.get("area_scale")))
+        if item["power_w"]:
+            loads.append(schema.ThermalDissipationConfig(name, name, item["power_w"]))
+    for name, item in case["heaters"].items():
+        control = schema.ThermalHeaterControlConfig(
+            sensor_node=item.get("sensor", ""), duty=item.get("duty"), failure="stuck_closed" if "backup_c" in item else "",
+            backup_c=list(item["backup_c"]) if "backup_c" in item else None)
+        heaters.append(schema.ThermalHeaterConfig(name, item["node"], item["power_w"], item["on_c"], item["off_c"],
+                                                  enabled=item.get("enabled", True), control=control))
+    (a, b, rod), (c, d, value) = case["rod"], case["value"]
+    thermal = schema.ThermalConfig(nodes=nodes, faces=faces, dissipations=loads, heaters=heaters, conductors=[
+        schema.ThermalConductorConfig("rod", a, b, "material", **rod), schema.ThermalConductorConfig("value", c, d, conductance_w_k=value)])
+    sat = craft(thermal, *parts)
+    shape = geometry.build(sat.model)
+    net = network.build(sat, thermal, shape)
+    times = np.arange(0.0, case["seconds"] + 1.0, 30.0)
+    light = case["flux_w_m2"] * np.maximum(0.0, np.sin(2.0 * np.pi * times / case["period_s"]))
+    sunny, below = (np.array([1.0 if f.normal_b[axis] > 0.9 else 0.0 for f in shape.facets]) for axis in (0, 2))
+    solar = light[:, None] * sunny
+    heat = solver.loads(net, times, solar, np.zeros_like(solar), case["infrared_w_m2"] * np.ones_like(light)[:, None] * below)
+    flown = solver.integrate(net, heat, np.arange(0.0, case["seconds"] + 0.1, 0.25), net.initial_k)
+    theirs = reference("ngspice_controls")["results"]
+    rows = np.array(theirs["rows"])
+    ours = flown.temperature_k[np.searchsorted(flown.time_s, rows[:, 0])]
+    for k, name in enumerate(case["boxes"]):
+        agrees("THM-08 heaters and blankets", f"temperature of node {name}", worst(ours[:, k], rows[:, k + 1]), 0.5, "K")
+    assert len(net.heaters) == 2
+    for k, share in enumerate(theirs["heater_duty"]):
+        agrees("THM-08 heaters and blankets", "share of the time that a heater is on", abs(flown.heater_on[1:, k].mean() - share),
+               0.01, "-")
 
 
 def shell():
