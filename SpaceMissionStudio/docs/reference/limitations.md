@@ -124,13 +124,26 @@ item was checked against Basilisk's own source.
     optimistic.
 * **Mars and Jupiter are their system barycentres** (`"mars barycenter"`,
   `"jupiter barycenter"`). The planetary ephemeris (DE430 or DE440) gives no
-  state for the planets themselves. Basilisk gives each barycentre the mass and
-  the radius of the planet.
+  state for the planets themselves. Basilisk gives each barycentre the radius
+  of the planet, and Mars its mass. Jupiter gets the mass of its whole system
+  (see the next item).
   * The Mars barycentre is about 0.2 m from the centre of Mars (Phobos
     and Deimos).
   * The Galilean moons move the Jupiter barycentre by up to about 230 km
     (the sum of their mass ratios times their orbit radii). This is
     important for close Jupiter orbits.
+* **The gravity of Jupiter is 0.02 % too strong** (known fault, found on
+  2027-01-01, SRelD K-79). With Jupiter as the central body, a run uses
+  Basilisk's gravity constant, 1.26712768e17 m³/s². That is the one of the
+  whole Jupiter system. The constant of the planet alone is 1.26686532e17
+  m³/s² (JPL, `gm_de440.tpc`). In an orbit at a height of 3500 km, the
+  position is about 1480 km off after one day. Two other planets have much
+  smaller differences:
+  * Mercury is 9.6e-6 too strong. That is 4.6 km in one day in an orbit
+    at 400 km.
+  * Mars is 1.4e-6 too weak. That is 0.8 km in one day in such an orbit.
+
+  Orbits around the Earth are not affected.
 
 ## Sensors, actuators and attitude control
 
@@ -444,6 +457,18 @@ item was checked against Basilisk's own source.
   * The impulsive law fires only in sunlight. A burn whose location is in
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
+
+## Lambert transfers of the Mission Sequence
+
+* **With one or more whole turns, the app takes one of two solutions and does
+  not say so** (known fault, found on 2027-01-01, SRelD K-80). This is a
+  `lambert_transfer` with a **Number of revolutions** above 0. Two transfers
+  then reach the target in the same time, and the app always flies the first
+  one of Basilisk's solver. It can need much more fuel than the other: 3.78
+  km/s in place of 1.05 km/s in the tested case. The transfer does reach its
+  target.
+  * Compare the delta-V with that of other times of flight.
+  * With 0 revolutions there is one solution, and the fault does not occur.
 
 ## Finite burns of the Mission Sequence
 

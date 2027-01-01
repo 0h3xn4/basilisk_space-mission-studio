@@ -26482,3 +26482,50 @@ The records: SRelD issue 102 ("How 2.39.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.39.0).
+
+## Release 2.40.0 prepared (2027-01-01)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+stays at schema version 49.
+
+Contents since 2.39.0 (`git log 82d169e..develop`):
+- the three workarounds that Basilisk 2.13.0 no longer needs are gone (#683,
+  B213-12 to B213-14);
+- a faster app (#684, FAST-1 to FAST-8);
+- the fixes of a test of the whole app from end to end (#685, E2E-D1 to
+  E2E-D8), and two more after it (#687, E2E-D9 and E2E-D10);
+- the fixes of a visual review (#686, LK-1 to LK-22);
+- the record of the 2.39.0 publication (#682).
+
+Basilisk's own corrections change the result of every scenario a little, and
+a Monte Carlo batch draws other cases for the same seed. `docs/changes.md` has
+the list, and the release notes start with it. The owner accepted the list on
+2027-01-01, before #683 was merged.
+
+The pictures of the manual were taken again with
+`scripts/capture_screenshots.py`, because #686 changed the look. The script
+needs a run without the C++ library of the pages. Two steps of it are
+corrected: it opens template 07 again before the ground link and the pipeline,
+and it waits until the notice about Trace is gone from the Timeline.
+
+Nobody has tried the cFS guide, cFS in WSL or the ground link guide yet. The
+release notes, the how-tos and the known limitations say so. No person looked
+at this version on a Windows desktop.
+
+A comparison with other tools, which runs beside this release, found two wrong
+results: the gravity constant of Jupiter (K-79), and the choice between the two
+Lambert transfers with whole turns (K-80). Their corrections change results, so
+the owner decides on them first. The release notes and the known limitations
+name both.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.40.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.40.0` moved the waiting entries under
+2.40.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. SRelD issue 103 records the release, with the
+corrected problems K-74 to K-78. The SDP, SRS, ICD (a change record row),
+CSD, SUM, `releasing.md` and the `README.md` are up to date. The PDF
+editions are new.
+
+The space weather is not refreshed: no package carries it since #440, and
+the app fetches it on its first start.

@@ -1,24 +1,26 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 102, 2027-01-01. Remediation R14.
+Document: SMS-SRelD, issue 103, 2027-01-01. Remediation R14.
 
-**Status:** release **2.39.0**, published 2026-12-31 (10:50 UTC) for Linux
-and Windows, tag `spacemissionstudio-v2.39.0` on `82d169e`. 2.39.0 is a
-minor release: it adds features.
+**Status:** release **2.40.0**, prepared 2027-01-01, not yet
+published. It is to be tagged with the tag workflow after its release
+pull request is merged. 2.40.0 is a minor release: it adds features.
 
-The 3D view shows at most six values that fit the scenario, and more of them
-change during a run. A run with Target pointing records its pointing error.
-The pace of the live 3D view and the loops with device firmware are in C++.
+It holds the fixes of a test of the whole app from end to end, a faster app
+and a clearer look. On a Linux desktop with a decimal comma, scenarios run
+now (K-74).
 
-**No simulation result changes.** Template 15 gets one new series.
-`docs/changes.md` has the details.
+**The result of every scenario changes a little,** because Basilisk 2.13.0
+now makes two corrections that the app made before. A Monte Carlo batch draws
+other cases for the same seed. `docs/changes.md` has each change, and the
+owner accepted the list on 2027-01-01.
 
-The scenario file stays at schema version 49, so 2.38.0 opens a file saved
-with 2.39.0. 2.37.0 and earlier do not. A spacecraft's budgets section stays
-at its own version 4, and its thermal section at its own version 12. The
-record of this release is in section 8, with those of the earlier
-releases. The change record lists every release.
+The scenario file stays at schema version 49, so 2.38.0 and 2.39.0 open a
+file saved with 2.40.0. 2.37.0 and earlier do not. A spacecraft's budgets
+section stays at its own version 4, and its thermal section at its own
+version 12. The record of this release is in section 8, with those of the
+earlier releases. The change record lists every release.
 
 ## Change record
 
@@ -27,6 +29,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
+| 2.40.0 | Not yet (prepared 2027-01-01) |
 | 2.39.0 | 2026-12-31 (10:50 UTC) |
 | 2.38.0 | 2026-12-30 (18:58 UTC) |
 | 2.37.0 | 2026-12-30 (04:25 UTC) |
@@ -79,9 +82,9 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.39.0 of SpaceMissionStudio in
+This SRelD describes release 2.40.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
-contains, what changed since 2.38.0 (commit `5d2b203`), what is known to
+contains, what changed since 2.39.0 (commit `82d169e`), what is known to
 be wrong, and how to use it.
 
 ## 2 Applicable and reference documents (G.2.1<2>)
@@ -106,7 +109,8 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.39.0 release pull request #680: the changes since the 2.38.0 tag, #668 to #679 (the cFS commands that wait for the connection (#669), the record of the 2.38.0 publication (#670), the calmer card of values in the 3D view that fits the scenario (#671), Qt's classes made before the workers start (#672), the pace of the live 3D view in C++ (#674), the loops with device firmware in C++ (#676), the pointing error of target pointing and the values during a run (#677), the refresh of the documents and pictures (#679), and changes of the tests only (#668, #673, #675, #678)), and the release's records. Tagged `spacemissionstudio-v2.39.0` on `82d169e` (`82d169ee527c84e6a7ccb41212c1b9b3df68185e`) with the tag workflow. |
+| Baseline | `develop` after the 2.40.0 release pull request: the changes since the 2.39.0 tag, #682 to #687 (the record of the 2.39.0 publication (#682), the three corrections that Basilisk 2.13.0 makes itself now (#683), the faster app (#684), the fixes of the end-to-end test (#685), the fixes of the visual review (#686), and the centre of mass in orbit-only runs with the message about a refused port (#687)), and the release's records. To be tagged `spacemissionstudio-v2.40.0` with the tag workflow. |
+|  | 2.39.0's baseline was `develop` after the 2.39.0 release pull request #680: the changes since the 2.38.0 tag, #668 to #679 (the cFS commands that wait for the connection (#669), the record of the 2.38.0 publication (#670), the calmer card of values in the 3D view that fits the scenario (#671), Qt's classes made before the workers start (#672), the pace of the live 3D view in C++ (#674), the loops with device firmware in C++ (#676), the pointing error of target pointing and the values during a run (#677), the refresh of the documents and pictures (#679), and changes of the tests only (#668, #673, #675, #678)), and the release's records. Tagged `spacemissionstudio-v2.39.0` on `82d169e` (`82d169ee527c84e6a7ccb41212c1b9b3df68185e`) with the tag workflow. |
 |  | 2.38.0's baseline was `develop` after the 2.38.0 release pull request #666: the changes since the 2.37.0 tag, #647, #655 to #658 and #660 to #665 (the test runs that share out their work (#647), the link to NASA cFS with template 56 (#655), the forms without JSON boxes (#656), the gallery of satellites (#657), the check that each template can be made from a blank scenario (#658), the attitude controllers with template 57 (#660), the record of the 2.37.0 publication (#661), the steps of a run in C++ in two parts (#662, #663), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665)), and the release's records. Tagged `spacemissionstudio-v2.38.0` on `5d2b203` (`5d2b203459b3d903883d105f7214e80236118284`) with the tag workflow. |
 |  | 2.37.0's baseline was `develop` after the 2.37.0 release pull request #654: the changes since the 2.36.0 tag, #637, #640 to #646 and #648 to #653 (the design of the ground link (#637), the record of the 2.36.0 publication (#640), quaternions with the scalar part last (#641), eight kinds of payload and template 55 (#643, #649) with the ground that the cameras see (#642), the ground link (#644) and its test that no Python runs in a step (#652) and its how-to for Windows (#653), a test of Basilisk's logger (#645), Home without a full check of each template (#646), the search for thermal contacts (#648), the sharper Earth and thicker lines (#650) and the design of a link to NASA's cFS (#651), a document only), and the release's records. Tagged `spacemissionstudio-v2.37.0` on `50bf473` (`50bf473a0a855af54b888bea0d101ec24dbdecff`) with the tag workflow. |
 |  | 2.36.0's baseline was `develop` after the 2.36.0 release pull request #638: the changes since the 2.35.0 tag, #613 and #623 to #636 (the move to Basilisk 2.13.0 (#613), the record of the 2.35.0 publication (#623), the ground map's picture (#624), a crash debugger of the project's own for the Windows tests (#625), a detailed satellite in every template and new pictures (#626), a test of Basilisk's (#627), meshed thermal parts in a moved group (#628), the 3D view at the picked time and the first import of Basilisk (#629), arms and booms (#630), solar array drives on eight more satellites (#631), deployment, docking, contact studies, the guided approach, an arm that catches a spacecraft, the joint loads and templates 53 and 54 (#632), the colour of the ground track (#633), the orbit and attitude values in the 3D view (#634), the C++ page tests on three runners (#635) and the rule on time-critical features (#636)), and the release's records. Tagged `spacemissionstudio-v2.36.0` on `7823428` (`7823428d7433c78c10fa9d7157fa03995a2b0757`) with the tag workflow. |
@@ -121,12 +125,12 @@ be wrong, and how to use it.
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
 |  | 2.26.0's baseline was `develop` after its release pull request #448: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). Tagged `spacemissionstudio-v2.26.0` on `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`) with the tag workflow. |
 |  | 2.25.0 was prepared on `develop` after its release pull request #430 (the changes since the 2.24.0 tag: #400, the build journal of the whole build; #401, CI once per commit, in shards; #402, the `pipeline` command, `pipeline.json`, the field-usage map, the Run › Pipeline table, Explain's Simulation section and the Inspector's Used by table; #403, the timing tests; #404, "Configured by" from the build journal; #408, the record of the 2.24.0 publication; #413 with #423, the User Manual in 18 chapters; #414, #417 and #420, the designs of firmware in the loop and NEPTUNE (parked); #419, the lane graph, the module inspector, the build before a run, the manual window and the PDF editions in the installers; #421 and #426, the records of R2; #422, the documents of R2; #425, the help window's screenshots; and the release's records), and never tagged. |
-|  | Previous release: 2.38.0, commit `5d2b203` (`5d2b203459b3d903883d105f7214e80236118284`), tagged `spacemissionstudio-v2.38.0`. |
+|  | Previous release: 2.39.0, commit `82d169e` (`82d169ee527c84e6a7ccb41212c1b9b3df68185e`), tagged `spacemissionstudio-v2.39.0`. |
 | Reused software baseline | Basilisk 2.13.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 58 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.13.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.39.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.39.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.39.0_amd64.cdx.json`, `spacemissionstudio-2.39.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`. The sources of the Windows version's libraries are in the prerelease `windows-stack-2`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.40.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.40.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.40.0_amd64.cdx.json`, `spacemissionstudio-2.40.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`. The sources of the Windows version's libraries are in the prerelease `windows-stack-2`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.24.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 12cc900`): `.github/workflows/spacemissionstudio.yml`, which runs once per commit of a branch, runs pre-commit and splits the tests into shards (#401, decisions CI-1 and CI-3); `spacemissionstudio-licences.yml`, whose push runs are on `develop` only (CI-1); `spacemissionstudio-release.yml` and `spacemissionstudio-windows-installer.yml`, which check that each installer holds the PDF editions and attach no PDF (#419, PDF-29); and the front-page `README.md`, whose version badge and Version line the record of the 2.24.0 publication (#408) set to 2.24.0. Basilisk's own "Pull Request" workflow is turned off in the repository settings, not in its file (CI-2); "Nightly Wheels" stays on. |
@@ -136,6 +140,8 @@ be wrong, and how to use it.
 |  | Since 2.35.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 1bf506f`): the front-page `README.md`, three issue forms, seven workflows of the app and the action `sms-windows-stack` (#613, #623, #625, #626, #631, #632, #635). One test of Basilisk's own changed too: `test_multipleInterfaces.py` counts the kernels that other tests loaded before it (#627, KRN-1). No Basilisk source or module changed. The app does not use these folders: it installs Basilisk 2.13.0. |
 |  | Since 2.36.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 7823428`): `.gitattributes`, the front-page `README.md`, two issue forms, the action `sms-windows-cpp`, and the workflows for C++ and licences (#640 to #650). The release pull request adds a check of the ground link to the workflows of the release and of the Windows installer (GL-67). No Basilisk source, module or test changed. |
 |  | Since 2.37.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 50bf473`): the front-page `README.md`, two issue forms, the pull request form, the action `sms-windows-cpp`, the new workflow `spacemissionstudio-cfs.yml`, which builds the real cFS and tests the link with it (CFS-21), and eight workflows of the app (#647 to #663). No Basilisk source, module or test changed. |
+|  | Since 2.39.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 82d169e`): the front-page `README.md` and two issue forms (#682). No Basilisk source, module or test changed. |
+|  | 2.40.0 takes three workarounds for Basilisk 2.12 away (#683, decisions B213-12 to B213-14). The gravity model reads the planet's orientation from the message of SPICE, and Basilisk turns it inside a step. Basilisk's atmosphere models get the equatorial and the polar radius of WGS-84 and calculate the geodetic altitude. The app no longer stops a request of Basilisk to github.com at the import, because Basilisk 2.13.0 makes none. The golden outputs of all templates are written again. In an orbit-only run, the hub's `r_BcB_B` is zero (#687, E2E-D9). |
 |  | Since 2.38.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 5d2b203`): the front-page `README.md`, two issue forms and the workflow `spacemissionstudio-cpp.yml` (#670 to #679). No Basilisk source, module or test changed. |
 |  | 2.39.0 adds modules to two extensions of the app's own: the probe of the live 3D view in `cpp/step_modules` (CFS-79), and the exchange with device firmware and its plants from `cpp/firmware` in the extension of the ground link (CFS-80). A run on a computer without them uses the Python ones. One more recorder of Basilisk works in a run with Target pointing (VAL-11). The golden outputs of the templates do not change, but for the new series of template 15. |
 |  | 2.38.0 adds two extensions of Basilisk of the app's own, built with `bsk-sdk` 2.13.0 as the ground link is: `cpp/step_modules`, the app's modules that work in each step (STEP-1 to STEP-14), and `cpp/controller`, a user's own attitude controller (CTL-7). The extension of the ground link also has the modules of the link to cFS (CFS-20) and the exchange with a flight software program (CFS-45). A run on a computer without them uses the Python modules, but for the links and a controller of the user's own, which it refuses. The golden outputs of the templates do not change. Templates 56 and 57 are new. |
@@ -192,8 +198,17 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.39.0 lists the changes since 2.38.0 (commit
-`5d2b203`). RD1 runs from "Release 2.38.0 published" to "Release 2.39.0
+`CHANGELOG.md` 2.40.0 lists the changes since 2.39.0 (commit
+`82d169e`). RD1 runs from "Release 2.39.0 published" to "Release 2.40.0
+prepared". The owner asked on 2026-12-31 to take the workarounds away, and
+accepted the changed results on 2027-01-01. On that day, the owner also asked
+for a test of the whole app, more speed and a better look before this release.
+
+The decisions are in `docs/DECISIONS.md`. `docs/changes.md` gives each
+result that changes, with its cause.
+
+`CHANGELOG.md` 2.39.0 lists the changes from 2.38.0 (commit
+`5d2b203`) to 2.39.0. RD1 runs from "Release 2.38.0 published" to "Release 2.39.0
 prepared". The calm card with the values that fit the scenario, the pointing
 error and the values during a run are the owner's wishes of 2026-12-30. The
 two C++ parts are the last milestone of the plan of the link to cFS, which
@@ -716,6 +731,13 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 | K-71 | Closed: corrected for 2.38.0 (#655). Was: on Windows, the steps of a run at real time started up to 25 ms late. | 2.37.0 and earlier on Windows, runs at the pace of real time. The results were right, only the moment of a step was late | `CHANGELOG.md` 2.38.0, Fixed |
 | K-72 | Closed: corrected for 2.39.0 (#669, CFS-78). Was: a command to NASA cFS that the user sent before cFS was connected was lost, without a message. | 2.38.0 only, in the moment between the start of a run and its first step | `CHANGELOG.md` 2.39.0, Fixed |
 | K-73 | Corrected for 2.39.0 (#672, K44-19), likely cause: two threads make the same class of Qt at the same moment, when the ground map draws for the first time. | Seen once, in an automatic test, as a crash. Not reported from use of the app. The cause is likely, not proven, because the crash could not be repeated | `docs/DECISIONS.md`, K44-19; `CHANGELOG.md` 2.39.0, Fixed |
+| K-74 | Closed: corrected for 2.40.0 (#685, E2E-D8). Was: on Linux, with a desktop language that writes a decimal comma, each run in the app failed. Compiled code read "0.5" as 0, so the space weather and the dates of SPICE failed. | 2.39.0 and earlier, Linux, the app's window only. The command line was right. Windows was not affected, by the documentation of Qt (not run there) | `CHANGELOG.md` 2.40.0, Fixed |
+| K-75 | Closed: corrected for 2.40.0 (#685, E2E-D7). Was: a spacecraft, a ground station or a part renamed in the window kept its old name in other sections. | 2.39.0 and earlier. The run was refused until each place was corrected by hand, so no wrong result came from it | `CHANGELOG.md` 2.40.0, Fixed |
+| K-76 | Closed: corrected for 2.40.0 (#685, E2E-D5). Was: two running copies of the app shared one recovery file, and one could delete the recovered work of the other. | 2.39.0 and earlier, unsaved work after a crash only | `CHANGELOG.md` 2.40.0, Fixed |
+| K-77 | Closed: corrected for 2.40.0 (#685). Was: the check of a CCSDS OEM took minutes to hours for a long run. | 2.39.0 and earlier, 18 minutes for 60,000 states. The file was right | `CHANGELOG.md` 2.40.0, Fixed |
+| K-78 | Closed: corrected for 2.40.0 (#687, E2E-D9). Was: an orbit-only run with the centre of mass beside the body's origin turned faster and faster, and could stop without a result. | 2.39.0 and earlier, a scenario of a user only. No template has such an offset in an orbit-only run | `docs/changes.md`, 2027-01-01; `CHANGELOG.md` 2.40.0, Changed |
+| K-79 | Open, found on 2027-01-01 by a comparison with other tools. Basilisk's constant for Jupiter as the central body is that of the whole Jupiter system (1.26712768e17 m³/s²), not that of the planet (1.26686532e17 m³/s², JPL `gm_de440.tpc`). Mercury's is 9.6e-6 too large, and that of Mars 1.4e-6 too small. | Runs around Jupiter: about 1480 km off after one day at a height of 3500 km. Mercury: 4.6 km, and Mars: 0.8 km, in one day at 400 km. Not orbits around the Earth | Its correction changes results, so it waits for the owner's decision. `docs/reference/limitations.md`; `CHANGELOG.md` 2.40.0, Known limits |
+| K-80 | Open, found on 2027-01-01 by the same comparison. A Lambert transfer with one or more whole turns has two solutions. The app always flies the first one of Basilisk's solver, and does not say so. | The Mission Sequence command `lambert_transfer` with a number of revolutions above 0. It can need much more fuel (3.78 km/s in place of 1.05 km/s in the tested case). The transfer reaches its target | As K-79 |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
@@ -767,6 +789,37 @@ workarounds are gone since 2027-01-01 (decisions B213-12 and B213-13, H10).
 ## 8 Release records
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
+
+### Release 2.40.0
+
+Prepared 2027-01-01. 2.40.0 is a minor release: it adds features. It
+holds the work merged into `develop` since the 2.39.0 tag. Section 4
+lists the pull requests:
+- **Basilisk** (#683): the app's corrections for three faults of Basilisk
+  2.12 are gone, because Basilisk 2.13.0 has them right.
+- **Speed** (#684): runs, the start, opening a scenario, Undo and the CSV
+  files take less time, with the same results.
+- **Test of the whole app** (#685, #687): 27 problems were found and
+  corrected, 5 of them as K-74 to K-78. New warnings name a run that cannot
+  work.
+- **Look** (#686): a picture of the satellite on each template card, clearer
+  forms, and pages that fit a small screen.
+- **Pictures:** the manual's pictures show the new look.
+
+**The result of every scenario changes a little** (B213-12, B213-13). A Monte
+Carlo batch draws other cases for the same seed. The golden files of all
+templates are written again. The owner accepted the list of the changes on
+2027-01-01.
+
+The scenario file stays at schema version 49. The budgets section stays at
+its own version 4, the thermal section at 12 and the firmware section at 1.
+
+Two known faults are open: the gravity of Jupiter (K-79) and the choice of a
+Lambert transfer with whole turns (K-80). Their corrections change results, so
+they wait for the owner's decision.
+
+The app contains no part of cFS. The user gets it from NASA, with its own
+licence. NEPTUNE stays parked and is not in this release.
 
 ### Release 2.39.0
 
