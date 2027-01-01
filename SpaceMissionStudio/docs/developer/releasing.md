@@ -1518,6 +1518,15 @@ scenario file stays at schema version 49. No simulation result changes
 `packaging/releases_without_windows.txt` lists no version. The pictures are
 those of #679, taken from the same app.
 
+2.39.0 was published on 2026-12-31 for Linux and Windows. Its release pull
+request #680 was merged at 08:21:55 UTC as `82d169e`. CI on that commit
+([run 52930605314](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52930605314)) passed at 09:31. The tag
+workflow ([run 52941200555](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52941200555)) passed the release check and tagged
+`82d169e` at 09:39:48. The release workflow
+([run 52941342713](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52941342713)) passed, attached the 11 files and
+published the release at 10:50:59. The record of the publication sets the
+front-page `README.md` to 2.39.0.
+
 <!-- check-writing: on -->
 
 ---

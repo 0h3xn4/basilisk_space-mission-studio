@@ -56,7 +56,7 @@ body:
     attributes:
       label: Version of SpaceMissionStudio
       description: "**Help › About SpaceMissionStudio** shows it, or `spacemissionstudio --version`."
-      placeholder: "2.38.0"
+      placeholder: "2.39.0"
     validations:
       required: true
   - type: dropdown
