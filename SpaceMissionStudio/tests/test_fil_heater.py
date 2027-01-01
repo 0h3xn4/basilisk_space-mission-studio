@@ -231,6 +231,27 @@ def test_a_thermal_model_that_cannot_be_built_ends_the_case_with_its_reason(prog
     assert result.verdict != "passed" and "faces without absorptance and emissivity" in result.error
 
 
+def test_each_setting_of_the_bench_reaches_the_firmware_or_the_plant():
+    """With a value of its own, each setting of the heater bench is in what the firmware is told, in what it reads, or in
+    the steps of the thermal model."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.fil.plants.thermal_bench import HeaterKit
+
+    told = {"plausible_min_degC": -50.0, "plausible_max_degC": 80.0, "max_rate_degC_s": 0.2, "fail_safe_duty": 0.3,
+            "current_fault_fraction": 0.7, "duty_min": 0.05, "stuck_steps": 30}
+    kit = HeaterKit(_heaters(), HeaterParameters(noise_degC=0.0, bus_voltage_V=24.0, power_available_W=33.0, step_max_s=2.5,
+                                                 **told), 1)
+    config = kit.config(_RATE_NS)
+    assert {name: config[name] for name in told} == told
+    kit.applied_W = [6.0] * len(kit.heaters)
+    read = kit.inputs(0, SimpleNamespace(wanted={}))
+    assert read["bus_voltage_V"] == 24.0 and read["power_available_W"] == 33.0
+    assert read["heater_current_A"][:len(kit.heaters)] == pytest.approx([6.0 / 24.0] * len(kit.heaters))
+    assert read["temperature_degC"][:len(kit.heaters)] == pytest.approx(kit._true_degC())  # no noise
+    assert kit.plant.step_max_s == 2.5
+
+
 def test_a_heater_project_is_checked_against_the_spacecraft():
     """The project drives the thermal model's enabled heaters: no devices,
     plant values that can run, faults on one of its two thermistors, and

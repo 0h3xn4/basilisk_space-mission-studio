@@ -160,6 +160,22 @@ def test_the_counts_follow_basilisks_imu(tmp_path, programs):
     assert np.max(np.abs(s["excess_rate_error_urad_s"][2:])) < 0.01
 
 
+def test_each_setting_of_the_imu_reaches_the_sensor_and_the_firmware(programs, tmp_path):
+    """With other biases, steps and a turned unit the calibrated rate and acceleration still are the truth, because the
+    sensor and the firmware get the same values. A converter never counts past its range."""
+    given = {"rate_lsb_rad_s": 4.0e-6, "accel_lsb_m_s2": 2.0e-5, "rate_bias_x_rad_s": -3.0e-3, "rate_bias_y_rad_s": 2.0e-3,
+             "rate_bias_z_rad_s": 1.0e-3, "accel_bias_x_m_s2": 0.02, "accel_bias_y_m_s2": 0.03, "accel_bias_z_m_s2": -0.01,
+             "mount_yaw_deg": 20.0, "mount_pitch_deg": 30.0, "mount_roll_deg": -40.0, "noise_scale": 0.5}
+    s = _run(programs["reference"], _cases()["IMU-02"], tmp_path, ImuParameters(**given)).bench.series
+    assert np.max(s["ref_rate_error_urad_s"][2:]) < 15.0 and np.max(s["ref_accel_error_mm_s2"][2:]) < 0.03
+    rate = np.abs(np.stack([s[f"rate_counts[{i}]"] for i in range(3)]))
+    accel = np.abs(np.stack([s[f"accel_counts[{i}]"] for i in range(3)]))
+    low = ImuParameters(**given, rate_range_rad_s=0.5 * rate.max() * 4.0e-6, accel_range_m_s2=0.5 * accel.max() * 2.0e-5)
+    s = _run(programs["reference"], _cases()["IMU-02"], tmp_path / "low", low).bench.series
+    assert max(np.abs(s[f"rate_counts[{i}]"]).max() for i in range(3)) == low.rate_range_counts()
+    assert max(np.abs(s[f"accel_counts[{i}]"]).max() for i in range(3)) == low.accel_range_counts()
+
+
 def test_the_reference_firmware_passes_every_standard_case(programs, tmp_path):
     """IMU-01 to IMU-07 pass with their default limits on template 23's
     IMU (the reference firmware's promise)."""

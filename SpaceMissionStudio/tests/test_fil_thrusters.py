@@ -275,6 +275,29 @@ def test_the_impulse_force_and_torque_come_from_basilisks_thrust(programs, tmp_p
     assert s["valve_cycles[0]"][-1] == 5 and np.nanmax(s["impulse_total_Ns[2]"]) == 0.0
 
 
+def test_each_time_of_the_valve_reaches_the_firmware_the_valve_and_the_thrust(programs, tmp_path):
+    """With values of their own: the firmware is told them, the valve shuts after its close delay, the thrust gains half the
+    off ramp and loses half the on ramp, and a bus below the pull-in voltage opens no valve."""
+    from spacemissionstudio.fil.thr_bench import ThrBenchSetup, _Basilisk, _config, run_thr_bench
+
+    told = {"min_on_time_s": 0.015, "open_delay_s": 0.004, "close_delay_s": 0.003, "on_ramp_s": 0.006, "off_ramp_s": 0.001,
+            "pull_in_voltage_V": 30.0}
+    valve, thrusters = ValveParameters(**told), _thrusters()
+    setup = ThrBenchSetup(programs["reference"], THR, thrusters, "thr1", _RATE_NS, 1.0, valve=valve,
+                          commands=lambda t: {"on_time_cmd_s[0]": 0.05}, run_dir=tmp_path / "run")
+    config = _config(setup, _RATE_NS, round(valve.tick_s * 1e9))
+    assert {name: config[name] for name in told} == told
+    drive = ValveDrive.of(valve, valve.tick_s)
+    assert (drive.open_delay, drive.close_delay) == (8, 6)
+    basilisk, tick_ns = _Basilisk(thrusters, valve, round(valve.tick_s * 1e9)), round(valve.tick_s * 1e9)
+    basilisk.command([0.0] * 3, 0)
+    basilisk.step_to(0)
+    basilisk.command([100 * valve.tick_s, 0.0, 0.0], tick_ns)
+    assert sum(basilisk.step_to(k * tick_ns)[0] for k in range(2, 200)) == pytest.approx(100.0 - 6.0 + 1.0, abs=0.6)
+    result = run_thr_bench(setup)  # the bus has 28 V
+    assert result.ok and result.series["impulse_total_Ns[0]"][-1] == 0.0
+
+
 def test_every_pulse_of_the_same_length_gives_the_same_impulse():
     """Ten pulses of 100 ticks with ramps of 4 and 6 ticks each give the
     impulse of 101 ticks at full thrust, by Basilisk's output and by the

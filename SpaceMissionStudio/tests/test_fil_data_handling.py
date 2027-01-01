@@ -169,6 +169,15 @@ def test_a_bit_flip_in_a_counter_or_a_switch_word_flips_the_integer():
     assert flip_bit("link_access", 1, 0) == 0 and flip_bit("sections_on", 5, 1) == 7
 
 
+def test_each_setting_of_the_bench_reaches_the_firmware():
+    """The packet's size and the two shares of a nearly full store, with values of their own."""
+    from spacemissionstudio.fil.plants.data_store import DataStoreKit
+
+    told = {"packet_size_bits": 4096, "high_fill_fraction": 0.75, "low_fill_fraction": 0.5}
+    config = DataStoreKit(_partitions(), DataHandlingParameters(**told), 1).config(_RATE_NS)
+    assert {name: config[name] for name in told} == told
+
+
 def test_the_store_is_basilisks_and_the_ledger_follows_it(programs, tmp_path):
     """The partitions fill at the instruments' rates; in a pass the link
     takes 5 Mbit a second from the chosen partition; the packets finished
