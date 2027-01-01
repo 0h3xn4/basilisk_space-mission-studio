@@ -53,7 +53,9 @@ using Handle = SOCKET;
 using Length = int;
 int last_error() { return ::WSAGetLastError(); }
 bool would_wait(int error) { return error == WSAEWOULDBLOCK || error == WSAEINTR; }
-bool in_use(int error) { return error == WSAEADDRINUSE || error == WSAEACCES; }
+bool in_use(int error) { return error == WSAEADDRINUSE; }
+bool refused(int error) { return error == WSAEACCES; }
+constexpr const char* kRefused = "Windows keeps it for itself, or a program of another user has it";
 void close_socket(Handle s) { ::closesocket(s); }
 void do_not_block(Handle s)
 {
@@ -78,7 +80,9 @@ using Handle = int;
 using Length = std::size_t;
 int last_error() { return errno; }
 bool would_wait(int error) { return error == EAGAIN || error == EWOULDBLOCK || error == EINTR; }
-bool in_use(int error) { return error == EADDRINUSE || error == EACCES; }
+bool in_use(int error) { return error == EADDRINUSE; }
+bool refused(int error) { return error == EACCES; }
+constexpr const char* kRefused = "a port below 1024 is for an administrator";
 void close_socket(Handle s) { ::close(s); }
 void do_not_block(Handle s) { ::fcntl(s, F_SETFL, ::fcntl(s, F_GETFL) | O_NONBLOCK); }
 int wait_on(pollfd& what, int limit_ms) { return ::poll(&what, 1, limit_ms); }
@@ -171,9 +175,12 @@ Transport::Socket Transport::open(bool stream, int port) const
         const int error = last_error();
         close_socket(s);
         const char* kind = stream ? "TCP" : "UDP";
-        std::array<char, 120> text{};  // std::string's own + would need the libstdc++ of GCC 13
+        std::array<char, 200> text{};  // std::string's own + would need the libstdc++ of GCC 13
         if (in_use(error)) {
             std::snprintf(text.data(), text.size(), "%s: the %s port %d is in use by another program", settings_.name, kind, port);
+        } else if (refused(error)) {
+            std::snprintf(text.data(), text.size(), "%s: the system refuses the %s port %d: %s. Choose another port",
+                          settings_.name, kind, port, kRefused);
         } else {
             std::snprintf(text.data(), text.size(), "%s: the %s port %d cannot be opened (error %d)", settings_.name, kind,
                           port, error);

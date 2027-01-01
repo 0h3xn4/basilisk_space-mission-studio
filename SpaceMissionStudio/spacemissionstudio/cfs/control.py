@@ -67,14 +67,18 @@ class CfsStatus:
         return f"Connected: cFE {self.version}, {self.apps} apps, answer in {self.answer_s * 1e3:.1f} ms"
 
 
-def port_is_used(port: int) -> bool:
-    """Whether a program of this computer takes datagrams at ``port``."""
+def port_state(port: int) -> str:
+    """``"free"``: no program of this computer takes datagrams at ``port``; ``"used"``: one does; ``"refused"``: the
+    system does not let this program try, so nobody knows. Windows does that with the ports that it keeps for itself and
+    with those of another user's program, Linux with the ports below 1024."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         try:
             probe.bind((ADDRESS, port))
+        except PermissionError:  # EACCES, and WSAEACCES (10013) on Windows
+            return "refused"
         except OSError:
-            return True
-    return False
+            return "used"
+    return "free"
 
 
 def enable_output(bus) -> None:
@@ -171,7 +175,12 @@ def start_plan(bus) -> None:
 
 
 def _silence(command_port: int, telemetry_port: int) -> str:
-    if port_is_used(command_port):
+    state = port_state(command_port)
+    if state == "refused":
+        return (f"cFS does not answer at {ADDRESS}, port {command_port}, and the system refuses this port to the app. Windows "
+                "keeps some ports for itself ('netsh int ipv4 show excludedportrange protocol=udp' lists them), and Linux "
+                "those below 1024. If cFS does not run, start core-cpu1. If it cannot open the port, give it another one.")
+    if state == "used":
         return (f"cFS runs but sends nothing to port {telemetry_port}. Another tool may have taken its telemetry: TO_LAB "
                 "sends to one address and one port only.")
     return f"cFS does not answer at {ADDRESS}, port {command_port}. Start core-cpu1, then try again."

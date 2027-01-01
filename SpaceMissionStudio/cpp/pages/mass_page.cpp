@@ -43,7 +43,7 @@ massPage(Form& form, const PageContext&)
                  { -100, 100, 4, 0.01, 0 },
                  { 0, 0, 0 },
                  "Where the center of mass is, from body point B [m]. Facets, thrusters and sensors are placed from B, "
-                 "so an offset gives drag, solar pressure and thrust a torque.");
+                 "so an offset gives drag, solar pressure and thrust a torque. An orbit-only run does not use it.");
     form.number("inertia_kg_m2[0]", "Ixx [kg*m^2]", { 0.001, 100000000, 3, 1, 20.5 });
     form.number("inertia_kg_m2[4]", "Iyy [kg*m^2]", { 0.001, 100000000, 3, 1, 20.5 });
     form.number("inertia_kg_m2[8]", "Izz [kg*m^2]", { 0.001, 100000000, 3, 1, 16 });

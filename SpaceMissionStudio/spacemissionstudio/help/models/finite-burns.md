@@ -123,7 +123,8 @@ These checks are in `tests/test_finite_burn.py` and
   inertia and the centre of mass stay.
 - **The attitude.** The burn does not wait for the spacecraft to turn, and
   the thrust does not follow the attitude. The force acts at the body's
-  origin. With the centre of mass elsewhere, it also turns the spacecraft.
+  origin. In a full-attitude run with the centre of mass elsewhere, it also
+  turns the spacecraft.
 - **Burns shorter than a step.** Such a burn is spread over one step. The
   position is then wrong by about half a step times the delta-V. Make the
   step smaller.

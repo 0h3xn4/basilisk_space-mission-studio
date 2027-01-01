@@ -705,7 +705,8 @@ class SpacecraftEditorDialog(QDialog):
         self.com_x, self.com_y, self.com_z = (_spin(-100.0, 100.0, decimals=4, step=0.01, value=v) for v in com0)
         for box in (self.com_x, self.com_y, self.com_z):
             box.setToolTip("Where the center of mass is, from body point B [m]. Facets, thrusters and sensors are "
-                           "placed from B, so an offset gives drag, solar pressure and thrust a torque.")
+                           "placed from B, so an offset gives drag, solar pressure and thrust a torque. An "
+                           "orbit-only run does not use it.")
         inertia_form.addRow("Center of mass [m] (x, y, z from B)", _hbox(self.com_x, self.com_y, self.com_z))
         inertia0 = config.inertia_kg_m2 if config else self._fresh["inertia_kg_m2"]
         self.ixx = _spin(0.001, 1.0e8, decimals=3, step=1.0, value=inertia0[0])

@@ -197,7 +197,10 @@ Each rule is a named parameter: `orbit_control.<name>`,
 ## Assumptions
 
 - The thrust is an ideal inertial force. The spacecraft does not slew to
-  point its thruster, and an orbit-only run has no attitude.
+  point its thruster. It acts at the body's origin: in a full-attitude run
+  with the center of mass elsewhere, it also turns the spacecraft.
+- An orbit-only run has no attitude. The body's origin is the center of
+  mass there, wherever the scenario puts it (decision E2E-D9).
 - The drift law of phasing is linear and near-circular.
 - GEO station keeping plans with the triaxiality term only. The Sun and
   the Moon act on the orbit in the run, not in the plan.

@@ -164,12 +164,6 @@ The owner asked for both on 2026-12-27. Both are built and released.
   facets uses the 1368 W/m² of Basilisk's binary, and the rest of the
   app 1361 W/m². This is documented (option A, chosen). To use 1361 for
   all changes the results of 16 templates.
-- **A centre of mass off the origin in an orbit-only run.** Template 50
-  with a centre of mass 0.24 m off the origin gave no numbers from the
-  middle of its long run on. The probable cause: a station-keeping burn
-  pushes at the origin of the body axes, and nothing holds the attitude
-  in such a run. The template's origin is at its centre of mass now. To
-  do: find the cause, then push at the centre of mass or warn.
 - **A report to Basilisk.** Its `GetMessageConnectionGraph` can skip a
   module's outputs when Python uses an `id()` again (decision TR-131).
   The app works around it (decision PG-1). A post outside the project
