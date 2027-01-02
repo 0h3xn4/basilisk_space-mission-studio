@@ -63,7 +63,8 @@ from . import satellite_gallery as gallery
 
 FORMAT = "spacemissionstudio-satellite"
 FORMAT_VERSION = 1
-FACTS, SCENARIO, PICTURE, MESHES = "satellite.json", "scenario.json", "picture.png", "meshes"
+FACTS, SCENARIO, PICTURE = "satellite.json", "scenario.json", "picture.png"
+MESHES = scenario_files.OWN_SATELLITE_MESHES
 
 MAX_NAME_CHARS = 60
 MAX_DESCRIPTION_CHARS = 300
@@ -105,7 +106,7 @@ class OwnSatellite(gallery.Satellite):
 
 def folder() -> Path:
     """``~/.spacemissionstudio/satellites``."""
-    return Path.home() / ".spacemissionstudio" / "satellites"
+    return scenario_files.own_satellites_folder()
 
 
 # -- reading ------------------------------------------------------------------------------------------------------------
@@ -334,13 +335,3 @@ def delete(satellite: OwnSatellite) -> None:
         shutil.rmtree(satellite.folder)
     except OSError as exc:
         raise OwnSatelliteError(f"The satellite could not be deleted: {exc.strerror or exc}") from exc
-
-
-def place_in_scenario(path: Path) -> Path | None:
-    """Where a saved scenario has its copy of ``path``, a mesh file in
-    :func:`folder` (``meshes/...``); None for any other file."""
-    try:
-        parts = path.resolve().relative_to(folder().resolve()).parts
-    except (OSError, ValueError):
-        return None
-    return Path(*parts[1:]) if len(parts) > 2 and parts[1] == MESHES else None

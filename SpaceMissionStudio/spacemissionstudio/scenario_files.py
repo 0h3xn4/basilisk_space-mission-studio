@@ -63,6 +63,9 @@ DIFFERS = "differs"  # a different file is there: overwritten only when the call
 MISSING = "missing"  # not found where the scenario names it: not copied
 OUTSIDE = "outside"  # the path leaves the scenario's folder (".."): not copied
 
+#: The folder with the 3D files in each satellite that the user saved into the gallery (``engine.own_satellites``).
+OWN_SATELLITE_MESHES = "meshes"
+
 
 class FileCopyError(Exception):
     """The scenario's files could not all be copied: a different file is in
@@ -174,18 +177,34 @@ def _own_root(old_dir: Path) -> Path | None:
     return TEMPLATES_DIR.parent if _same_folder(old_dir, TEMPLATES_DIR) else None
 
 
+def own_satellites_folder() -> Path:
+    """Where the satellites are that the user saved into the gallery
+    (``engine.own_satellites``), a folder for each."""
+    return Path.home() / ".spacemissionstudio" / "satellites"
+
+
+def _place_of_satellite_file(path: Path) -> PurePath | None:
+    """Where a saved scenario has its copy of ``path``, a 3D file of a
+    satellite in :func:`own_satellites_folder` (``meshes/...``); None for
+    any other file."""
+    try:
+        parts = path.resolve().relative_to(own_satellites_folder().resolve()).parts
+    except (OSError, ValueError):
+        return None
+    return PurePath(*parts[1:]) if len(parts) > 2 and parts[1] == OWN_SATELLITE_MESHES else None
+
+
 def _app_file(given: str) -> PurePath | None:
     """Where the copy of ``given``, the absolute path of a file of the app's
     ``scenarios`` folder or of a satellite of the user's, goes in a
     scenario's folder; None for any other path."""
-    from .engine.own_satellites import place_in_scenario
     from .scenarios.catalog import TEMPLATES_DIR
 
     path = Path(given).expanduser()
     if not path.is_absolute():
         return None
-    if (place := place_in_scenario(path)) is not None:
-        return PurePath(place)
+    if (place := _place_of_satellite_file(path)) is not None:
+        return place
     if not _inside(path, TEMPLATES_DIR.parent):
         return None
     return PurePath(path.resolve().relative_to(TEMPLATES_DIR.parent.resolve()))
