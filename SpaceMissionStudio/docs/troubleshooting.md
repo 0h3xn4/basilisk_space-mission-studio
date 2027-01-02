@@ -88,7 +88,7 @@ virtual machine, on a remote desktop, or with some graphics drivers.
 **Results › Plots** then says "The plots may not have drawn with this
 computer's graphics".
 
-Turn on **Settings › Appearance › Draw plots
+Turn on **Settings › Plots › Draw plots
 without GPU compositing** and start the app again. For one start only,
 set the environment variable `SMS_SOFTWARE_PLOTS=1`. If you set
 `QTWEBENGINE_CHROMIUM_FLAGS` yourself, add `--disable-gpu-compositing` to

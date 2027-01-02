@@ -234,7 +234,7 @@ exported files keep their fixed 900 x 420 look.
 `text.secondary`, hover labels on `bg.raised`. Axis titles carry their
 units, written as the window writes them (`units.axis_title`: "Inclination
 [°]", "Torque [N·m]"; "[-]" for a dimensionless axis without a name). The
-values and units follow **Settings › Appearance** › **Plot units**
+values and units follow **Settings › Plots** › **Plot units**
 (`plot_categories.shown`). The choice is one of these:
 
 - the display units: altitudes and semi-major axes in km, °, h; body
@@ -449,19 +449,34 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   Each is bound to its registry action. Thus it follows the action's
   state and shows its tooltip with the shortcut. A page shows no frameless tool button that
   reads as text.
-- **Settings (UI audit B7, `gui/settings_page.py`):** one section under
-  the other, each a form on the page's one label column:
-  - **Appearance**: Theme (a segmented control System · Light · Dark),
-    UI scale, Motion, Plot units;
+- **Settings (UI audit B7, PREF-1, `gui/settings_page.py`):** one
+  section under the other, each a form on the page's one label column.
+  At the left, **Find a setting** and the list of the sections
+  (`PAGE_TREE_WIDTH["min"]` wide). The list follows the scrolling. A page
+  narrower than 760 px leaves it out. The sections, in order:
+  - **Appearance**: Theme (a segmented control System · Light · Dark ·
+    Dim), UI scale, Motion;
+  - **Start and files**, **Runs** and **Plots**
+    (`gui/settings_preferences.py`): each row is one preference of
+    `gui/preferences.py`;
+  - **Layout**: Panels, Status bar and Navigation rail as check boxes;
+    Reset layout;
+  - **Keyboard** (`gui/settings_shortcuts.py`): the user's own shortcut,
+    then a `DataTable`. The last column takes the width left, the keys
+    are in the monospace font, and the rows are at `ROW_HEIGHT`, as tall
+    as its rows;
   - **Reference data**;
   - **Network**: Network use, its note, the hosts, Open the network log;
   - **Change history**: Author;
-  - **Layout**: Panels, Status bar and Navigation rail as check boxes;
-    Reset layout;
-  - **Keyboard**: a `DataTable`. The last column takes the width left,
-    the keys are in the monospace font, and the rows are at
-    `ROW_HEIGHT`, as tall as its rows;
+  - **Firmware**: C compiler, Find compilers;
+  - **Back up and reset**: Save to a file, Load from a file, Reset;
   - **About**.
+
+  **A new preference:** add its key, default and values to
+  `preferences.PREFERENCES`, and a row with `_choice` or `_box`. The
+  search, the palette, the file and the reset then have it. Its default
+  is what the app does today, and it never changes a scenario file or a
+  result.
 
   A note under a field is a row of its own, hidden while empty.
 - **Boxes to tick in a form (UI audit UI-53):** a list of choices to
