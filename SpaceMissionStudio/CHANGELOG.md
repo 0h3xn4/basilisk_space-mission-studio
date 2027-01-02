@@ -12,6 +12,280 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.41.0 (2027-01-02)
+
+SpaceMissionStudio 2.41.0 corrects six calculations, writes a flight software
+in C for you to change and fly, and has many more settings.
+
+**Six corrections change results.** A comparison with GMAT, Orekit, Tudat
+and other programs found these faults:
+
+| What | Before | Now |
+|---|---|---|
+| An orbit around Jupiter | Too much gravity. In a low orbit, 1480 km from the right place after a day | The gravity of the planet alone, without its moons |
+| An orbit around Mercury, Mars or Venus | 4.6, 0.8 and 0.03 km from the right place after a day | The gravity constant of each planet from JPL |
+| A Lambert transfer with whole turns on the way | The first of two possible burns, 3.78 km/s in the tested case | The smaller one, 1.05 km/s |
+| The US Standard Atmosphere 1976: a run or a lifetime that uses this table, and each re-entry estimate | Air too thin by 1 % at 20 km and 15 % at 80 km | The right heights |
+| The Sun for the eclipses of an imported orbit, and for a thermal case at a beta angle | 0.37° from its right place | In the right axes |
+| The planner's windows of a target | Up to half a step too short at each end | The exact times |
+
+Jupiter and the Lambert transfer are the two known faults of 2.40.0. **Every
+other run gives the same results as before.** Of the 57 templates
+of 2.40.0, one run changes (30). Two lists of windows (35 and 36) and five
+re-entry estimates (32, 33, 34, 38 and 48) change too. `docs/changes.md` has each value.
+
+**Compared with other programs.** A new page, "Validation against other
+programs", shows 110 comparisons with 24 outside programs and sources. It also
+names what nobody has compared yet.
+
+**Your own flight software in C.** The app writes a complete, readable
+attitude flight software for your spacecraft. You change it, build it and fly
+it in the simulation. Template 58 shows it.
+
+**Settings.** Choose the folder for your files and what happens when a run
+ends. Choose how plots are exported, and make shortcuts of your own. No setting changes
+a result.
+
+A scenario saved with 2.41.0 opens in 2.38.0, 2.39.0 and 2.40.0 too: all use
+schema version 49. 2.37.0 and earlier cannot open it.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. A comparison is no
+certificate, and the makers of the other programs did not check or approve
+SpaceMissionStudio. **Help › Disclaimer and sources...** has the full text, and
+names the engine, the data and the methods that come from others.
+
+### Added
+
+- **A page shows how the app compares with other programs.**
+  "Validation against other programs" (`docs/validation.md`) has 110
+  comparisons with GMAT, Orekit, Tudat, CalculiX, ngspice and other outside
+  programs. It gives each difference with its limit, the program with its
+  makers and licence, and the faults that were found. Of the 997 settings of
+  a scenario that can change a result, 518 took part in a comparison. The page
+  names the other 479, which have only the project's own tests. The makers of
+  the other programs did not check or approve SpaceMissionStudio.
+- **Your own flight software in C, ready to read, change and fly.** The
+  app writes a complete attitude flight software for your spacecraft: an
+  attitude filter for the star tracker and the gyro, a detumble with the
+  torque rods, a safe mode that points the solar cells at the Sun, Earth
+  pointing on command, and the way back to the safe mode when the star
+  tracker fails. It is plain C in 17 files, filled with the values of your
+  spacecraft. It is an example for simulation, not qualified flight
+  software. It needs a star tracker, an IMU and three reaction wheels.
+  The page "Write your flight software in C" of the user manual's
+  how-to guides has the steps.
+- **Template 58, Your own flight software in C.** A satellite tumbles
+  after the separation. The C code stops it, turns it to the Sun and, on
+  command, points it at the Earth to 0.02 deg. It loses its star tracker
+  for 15 min and recovers. Three pass or fail criteria judge the run.
+- **A program that you build in the app can read the sensors of its
+  spacecraft:** the star trackers, the IMUs, the Sun sensors, the
+  magnetometers and the position of the navigation. An exported project
+  and programs from before stay as they are.
+- **Create Starter Files on Software › Firmware, tab Source:** writes the
+  C files of a project whose folder is empty, such as that of a template.
+  A file that is there is kept.
+- **Settings that change how the app works** (PREF-1 to
+  PREF-8). Settings has a list of its sections, **Find a setting**, and a
+  button on Home. The command palette finds each setting by name. New:
+  - **Start and files:** the folder for your files, where the first Open,
+    Save as or export looks.
+  - **Runs:** save the scenario's file before each run; open the results,
+    the 3D view or nothing when a run ends; mark the app in the taskbar,
+    with a sound, when a run ends while you work in another program; keep
+    processor cores free during batches; keep more or fewer saved runs
+    (20 to 200 runs, 1 to 50 GB).
+  - **Plots:** the time axis that the plots start with; exported plots in
+    light colours on a white page, whatever the theme; three sizes of
+    exported plots.
+  - **Keyboard:** a shortcut of your own for any command. The shortcuts
+    of the app keep working.
+  - **Back up and reset:** your settings to and from a file, and back
+    to the defaults.
+
+  Each default is what the app did before. No setting here changes a
+  scenario file or a number of a run.
+
+### Changed
+
+- **Settings:** At start and Home's Learn moved from Layout to Start and
+  files. Plot units, Exported plots and Draw plots without GPU compositing
+  moved from Appearance to Plots. The tip on traces moved to Runs.
+- CI: the Linux test step names and stops a test worker that runs out
+  of memory or hangs. So GitHub keeps the log (CI-17).
+
+### Fixed
+
+- **Orbits around Jupiter, Mercury, Mars and Venus use the planet's own
+  gravity constant** (findings EV-3 and EV-4), from JPL's DE440. Jupiter had
+  the mass of its moons too, and a low orbit was 1480 km from its place after
+  a day. Of the examples, only template 30 changes, by at most 0.19 km in two
+  days.
+- **A Lambert transfer with whole turns on the way takes the smaller of its
+  two possible burns** (EV-2). Before, it took the first one.
+- **The heights of the US Standard Atmosphere 1976 are right** (EV-10). Its
+  table lists geopotential altitudes, and the app read them as heights. The
+  air was too thin by 1 % at 20 km and 15 % at 80 km. The re-entry estimates
+  of five examples move by at most 0.21 km in height, and no casualty area
+  changes.
+- **The Sun stands in the right axes for the eclipses of an imported orbit,
+  and for a thermal case at a beta angle** (EV-7). It was 0.37° away.
+- **The planner's windows of a target start and end at the exact time**
+  (EV-8). They were up to half a step too short at each end. The plans of the
+  examples do not change.
+- **The design page finds the gain limit of each control loop** (EV-6). For
+  some loops it said that there is none.
+- **A scenario with SIL criteria, commands or faults could not be
+  exported or built** when they were later than the first seconds of the
+  run. The same stopped its controller test, its control margins and other
+  studies that fly a shorter copy of it. They now leave out what is past
+  the end of the copy.
+- **New Firmware Test... waited for ever** when reference data was
+  missing while it read the spacecraft's ports. It now gives the reason.
+- **The line above the tabs of Software › Firmware** still named the last
+  step of a build after the build had ended. It now says that the program
+  is built, with the number of warnings.
+- **The fields of a form could start at different places** when the page
+  was built while it was hidden. The label column is now applied at once.
+
+### Documentation
+
+- **Every document compared with the app of today.** The user manual, the
+  how-to guides, the reference pages, the developer pages, the legal pages
+  and the ECSS documents name the areas, menus and buttons as the app does
+  now. The list of file formats has the project file, glTF, STL, STEP,
+  Nastran, the TLE of a run, the ground link and NASA cFS. The printed
+  examples are those of this version.
+- **The sources** also name the tools that build the app's own C++ parts,
+  and the programs of the comparison with their makers and licences.
+- **Start here** and the FAQ lead to
+  "Validation against other programs" (`docs/validation.md`) and to the
+  disclaimer.
+
+### Who should update
+
+- **Everyone with an orbit around Jupiter, Mercury, Mars or Venus:** run it
+  again. The position changes, for Jupiter by far.
+- **Everyone who flies a Lambert transfer with whole turns:** run it again.
+  It can need much less fuel now.
+- **Everyone with a re-entry estimate, or a run or lifetime with the table US
+  Standard Atmosphere 1976:** make it again.
+- **Everyone who uses the eclipses of an imported orbit, a thermal case at a
+  beta angle, or the planner's windows of targets:** calculate them again. The
+  changes are small.
+- **Everyone who has exported scripts for these cases:** export them again. A
+  script of an earlier version belongs to that version, which it names at its
+  top.
+- **Everyone who writes flight software:** open template 58.
+- **Everyone else:** your results stay the same.
+- **Everyone who shares scenario files:** nothing changes for you if the
+  others have 2.38.0, 2.39.0 or 2.40.0. The scenario file stays at schema
+  version 49.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.41.0_amd64.deb` replaces 2.40.0. On Windows, the
+  setup program does the same. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **A comparison is no certificate.** It shows that two programs agree in the
+  cases that were run. 479 settings have only the project's own tests, and
+  ESA's DRAMA, ESATAN-TMS and NASA's DAS were not at hand.
+  `docs/validation.md` names each gap.
+- **The flight software in C that the app writes is an example** for a
+  simulation. It is not qualified flight software. To build it, you need a C
+  compiler, which the app does not contain.
+- **Eclipses take the Earth as a sphere.** In a low orbit, an eclipse starts
+  up to 6 s too early and ends up to 6 s too late.
+- **The NRLMSISE-00 atmosphere takes the magnetic index of the day.** It
+  does not take that of the last hours. In a strong storm, the density can
+  differ by 8 % at 400 km and by 33 % at 800 km.
+- **No person looked at this version on a Windows desktop.** Automatic
+  tests ran the app on Windows. The pictures of the review come from Linux.
+- **The quick Sun-synchronous helper leaves out the motion of the Earth's
+  axis since 2000.** In 2030 that moves the local time by up to half an hour
+  a year. Orbit › Orbit design includes it.
+- **cFS on Windows is not tested.** cFS has no version for Windows. It needs
+  WSL there, and we did not test that. On Windows, only a test program in
+  place of cFS was connected to a run.
+- **No person has tried the cFS guide yet.** Automatic tests ran its steps on
+  Linux with the real cFS. Tell us which step is not clear.
+- **The link to cFS is for one computer and one spacecraft.** It has no
+  password. A run with cFS takes as long as its simulated time. Runs longer
+  than one hour with the real cFS are not tested. The link is for
+  simulation. It is not flight software.
+- **A controller test does not qualify a controller for flight.** It flies
+  your scenario from one attitude. The margins of your own design come from
+  a linear model of the loop.
+- **An install from source needs a build for your own design of a
+  controller.** The installers have it. `cpp/README.md` says how to build it.
+- **The satellites of the gallery are generic designs** of this app. They
+  are not copies of real satellites. After a swap of the body only, set the
+  attitude gains again.
+- **The ground link stays on one computer too.** It uses only the address
+  127.0.0.1, because it has no password and no encryption. It is for a
+  simulation, not for a real spacecraft. AIT-Core gets the telemetry, but
+  cannot send commands. The app contains no ground tool: get it from its
+  makers.
+- **Nobody who is new to Yamcs has tried its how-to yet.** Tests on Linux
+  ran its commands with the real Yamcs. Its steps for Windows were tried on
+  Windows Server, not on Windows 10 or 11.
+- **A payload is beside the run.** Its data, power and heat count in a run
+  only after you select **Pass on**. The numbers are first estimates. The
+  page of each kind lists what it leaves out.
+- **The view of a camera on the ground has no clouds and no terrain.** It
+  starts at the centre of the spacecraft.
+- **An install from source has no C++ parts.** It has no ground link and no
+  link to cFS, and its Earth keeps 10 km for each pixel. It shows the web
+  pages and uses the Python calculations, as before. They need more time,
+  and the results differ by rounding only.
+- **Arms, booms and docking are first models.** The segments are rigid.
+  Drag, solar pressure and shadows do not see them. Spacecraft that miss
+  the port go through each other in a run; a contact study shows the
+  touch, beside the run. The control gains do not change when two
+  spacecraft join. The model pages list every limit.
+- **A guided approach has an ideal force and exact navigation.** It uses no
+  thrusters and no propellant of a tank, and it has no abort.
+- **Some values of the card come after the run:** the attitude mode, the
+  wheels and the navigation errors. In an installation from source, the body
+  rate, the battery, the stored data, the delta-V and the propellant come
+  after the run too. The card has no temperatures.
+- **The power bus, the heaters and the data store of a firmware test keep
+  their models in Python.** Only their exchange with the firmware is in C++.
+  They depend on the time of the simulation only.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The command of magnetic torque rods can differ a little between
+  computers.** In a few steps, Basilisk's solver does not converge, and the
+  last digits decide the result (decision CI-12).
+- **The orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. Each page names what it leaves out.
+- **A SIL run does not run the Mission Sequence.** A flight software export
+  and SIL refuse a spacecraft with a detumble or a guided approach.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.40.0 (2027-01-01)
 
 SpaceMissionStudio 2.40.0 is faster and easier to read, and it removes the

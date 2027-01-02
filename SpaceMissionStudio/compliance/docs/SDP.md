@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.40.0, published on 2027-01-01; 2.25.0 was prepared on 2026-12-11 and never published.
+signed (decision 11). The current release is 2.41.0, prepared on 2027-01-02; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.41.0 | 2027-01-02 | A comparison with 24 outside programs and sources, and its corrections (#690 to #695): the gravity of Jupiter, Mercury, Mars and Venus (K-79), Lambert transfers with whole turns (K-80), the heights of the US Standard Atmosphere 1976 (K-81), the Sun's axes (K-82) and the planner's windows (K-83). These change results. A complete flight software in C that the app writes, with template 58, and settings that change how the app works. Minor release. |
 | 2.40.0 | 2027-01-01 | A faster app with a clearer look, and the fixes of a test of the whole app (#682 to #687): runs on a Linux desktop with a decimal comma (K-74), new names that reach every section (K-75), pictures of the satellites on Home, and warnings before a run that cannot work. Three workarounds for Basilisk 2.12 are gone. The results of every scenario change a little, and a Monte Carlo batch draws other cases for the same seed. Minor release. |
 | 2.39.0 | 2026-12-31 | Values in the 3D view that fit the scenario, also during a run (#668 to #679): a calm card of six values at most, the pointing error of Target pointing, the pace of the live view and the loops with device firmware in C++, no command to NASA cFS before it is connected, and documents that match the app. No simulation result changes. Minor release. |
 | 2.38.0 | 2026-12-30 | A run on the Software Bus of NASA cFS, and attitude controllers (#647, #655 to #658 and #660 to #665): commands, mode changes, plans and events from cFS, the files for it, a record and its repeat, with template 56; a controller to choose, to design without code or to write in C, with a test, the frequency response and template 57; a gallery of all satellites; no JSON boxes in the forms (scenario schema versions 47 to 49); the app's modules of each step in C++, so that long runs take less time. Results change by rounding only, but for a formation with the continuous control law (K-69). Minor release. |
@@ -201,7 +202,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.40.0, and the code is at 2.40.0.
+  release is 2.41.0, and the code is at 2.41.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;
