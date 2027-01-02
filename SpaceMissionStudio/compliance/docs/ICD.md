@@ -1219,6 +1219,13 @@ The frames and their payloads:
 The program chooses the version in its `HELLO`. A version 1 or 2 session
 has no `COMMAND`, `COMMAND_ACK` or `EVENT` frame.
 
+After the input ports of the spacecraft's own modules, a program can list
+sensors of the spacecraft in its `HELLO` (decision CFT-1). These are star
+trackers, IMUs, coarse Sun sensors, magnetometers and the position of the
+navigation. The simulation then sends them in `RESET` and `STEP` as further
+input ports. The starter that the app writes for a program built in the app
+has them. An exported project does not. The contract's version stays.
+
 Errors: on any of these, `ERROR` carries the reason, and the run stops:
 
 - a wrong magic, version, type, length, CRC, token, step or port list;

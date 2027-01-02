@@ -188,6 +188,7 @@ states or modes beyond those in 5.5.
 |  | The scenario shall record each export with a hash of its flight-software configuration, and the tool shall show when an export no longer matches. |  |
 | SRS-F-19 | The tool shall run a spacecraft's flight software as an external program, software-in-the-loop, in lock-step with the Basilisk dynamics, through a versioned, documented transport contract (a local socket; the byte stream replaceable by another link). | Tool |
 |  | The exported project shall include a host harness implementing the contract, and an adapter template with a guide for third-party flight software. |  |
+|  | For a spacecraft with a star tracker, an IMU and three reaction wheels, the tool shall write a complete example of an attitude flight software in C. A program built in the tool shall be able to read the spacecraft's sensors. |  |
 |  | The program's outputs shall drive the actuators in the same step, while the spacecraft's own modules keep running on the same inputs as the reference; the tool shall show, per signal, the residual against that reference, and the round-trip and execution time, their jitter and the dropped steps. |  |
 |  | A contract-version, step or port mismatch, a timeout, an exited program and an error from the program shall stop the run with the reason. |  |
 |  | The program shall be started only after the user confirmed its path and SHA-256. |  |
@@ -434,7 +435,8 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 | SRS-F-16 | T | `tests/test_scene3d.py`, `tests/gui/test_mission_view.py`, `tests/test_live_view.py` (the run's results unchanged bit for bit with the live probe), `tests/gui/test_live_run_3d.py` |
 | SRS-F-17 | T | `tests/test_dependencies.py` |
 | SRS-F-19 | T | `tests/test_sil.py` (the exported flight software in the loop reproduces three templates' normal runs bit for bit, over a Unix socket and TCP; the adapter, refusals, a deadline, the C harness's refusals, the CLI, the GUI worker), |
-|  |  | `tests/test_sil_contract.py`, `tests/test_sil_report.py`, `tests/gui/test_sil_widgets.py` |
+|  |  | `tests/test_sil_contract.py`, `tests/test_sil_report.py`, `tests/gui/test_sil_widgets.py`, |
+|  |  | `tests/test_flight_software_in_c.py` and `tests/gui/test_flight_software_from_an_empty_scenario.py` (the example in C built and flown, and written again from an empty scenario) |
 | SRS-F-18 | T | `tests/test_fsw_export.py` (every attitude template built with CMake and its CTest suite passing), `tests/test_fsw_export_units.py`, `tests/test_fsw_vendored_sources.py`, `tests/gui/test_fsw_workbench_widget.py` |
 | SRS-F-20 | T | `tests/test_model3d.py` (each shape's mass properties against the textbook formulas, mesh integrals, `.obj` reading and writing, facets), |
 |  |  | `tests/test_model3d_model.py` (deriving, applying, staleness, mass-property files), |
