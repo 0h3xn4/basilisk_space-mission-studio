@@ -71,18 +71,19 @@ speeds Omega, and calculates the dipoles m of the rods:
 
 **Source.** The law and the names are those of Basilisk's module
 `mtbMomentumManagement` (Autonomous Vehicle Systems Lab, University of
-Colorado at Boulder, ISC licence). It comes from E. Hogan and H. Schaub,
-"Three-Axis Attitude Control Using Redundant Reaction Wheels with
-Continuous Momentum Dumping", Journal of Guidance, Control, and Dynamics
-38(10), 2015. The module in the app is a changed version. Its source files
-say so. Basilisk's authors did not review it.
+Colorado at Boulder, ISC licence). Hogan and Schaub published the law in
+the Journal of Guidance, Control, and Dynamics 38(10), 2015
+([full reference](../sources.md)). The module in the app is a changed version. Its
+source files say so. Basilisk's authors did not review it.
 
 **The difference to Basilisk's module** is only how the dipoles are
 calculated (decision ROD-1). Basilisk uses an iteration (`svdcmp`). About
-once in 10,000 to 30,000 steps it does not reach its result in 30 tries,
-and the command of that step is wrong by up to all of it. The last bits of
-the field decide which step that is, so two computers could give different
-commands. The app writes the equations in two directions across the field
+once in 10,000 to 30,000 steps, 30 tries do not give a result. The command
+of that step is then wrong by up to all of it. The last bits of the field
+decide which step that is, so two computers could give different
+commands.
+
+The app writes the equations in two directions across the field
 and solves them with a fixed number of operations. It gives the same
 dipoles as Basilisk's module to 9 digits in all the other steps.
 
