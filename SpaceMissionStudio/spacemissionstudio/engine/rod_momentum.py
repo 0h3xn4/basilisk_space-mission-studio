@@ -148,6 +148,7 @@ def _to_body(axes_b, values) -> list[float]:
 
 @lru_cache(maxsize=1)
 def _python_class() -> type:
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
 
     slots = len(messaging.RWSpeedMsgPayload().wheelSpeeds)  # Basilisk's MAX_EFF_CNT

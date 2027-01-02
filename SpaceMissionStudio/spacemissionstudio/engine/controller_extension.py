@@ -96,6 +96,7 @@ def rod_momentum() -> Any:
     found = _rod_momentum()
     if found is None:
         return None
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import sysModel
 
     made = found.rodMomentumManagement()
