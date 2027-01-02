@@ -52,8 +52,12 @@ def test_the_earth_rotation_angle_at_j2000():
 ])
 def test_the_sun_direction_at_an_equinox_and_a_solstice(moment, right_ascension_deg, declination_deg):
     """Within 0.05 degrees of the Sun's position at the 2030 equinox and
-    solstice."""
-    direction = scene3d.sun_direction_eci(scene3d.julian_date(moment, np.array([0.0])))[0]
+    solstice, which are defined in the equator and equinox of the date: the
+    direction is in J2000's, 0.39 degrees away (validation EV-7)."""
+    import erfa
+
+    jd = scene3d.julian_date(moment, np.array([0.0]))
+    direction = erfa.pmat06(float(jd[0]), 0.0) @ scene3d.sun_direction_eci(jd)[0]
     assert np.linalg.norm(direction) == pytest.approx(1.0)
     assert math.degrees(math.asin(direction[2])) == pytest.approx(declination_deg, abs=0.05)
     ra = math.degrees(math.atan2(direction[1], direction[0])) % 360.0

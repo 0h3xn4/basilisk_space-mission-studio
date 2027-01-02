@@ -1,0 +1,25 @@
+{
+ "reference": "orekit_knowledge",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "one standard deviation [m] up, along and across the path, at the end of the tracking and at the end",
+ "inputs": {
+  "epoch_utc": "2026-03-01T00:00:00",
+  "r_km": [6928.0, 0.0, 0.0],
+  "v_km_s": [0.0, 2.6, 7.13],
+  "tracked_s": 86400.0,
+  "seconds": 108000.0,
+  "step_s": 60.0,
+  "position_m": 1000.0,
+  "velocity_m_s": 1.0,
+  "stations": [["svalbard", 78.23, 15.39, 450.0], ["santiago", -33.15, -70.67, 730.0], ["perth", -31.8, 115.89, 20.0]],
+  "lowest_deg": 10.0,
+  "tracking": {"range and rate": {"range_m": 10.0, "range_bias_m": 5.0, "range_rate_m_s": 0.001}, "angles": {"angle_deg": 0.05}, "gnss": {"gnss_m": 5.0}}
+ },
+ "results": {
+  "range and rate": [[0.0219444176809, 0.0778722643223, 0.159358509797], [0.0205247229232, 0.119101401276, 0.118305798908]],
+  "angles": [[102.179028043, 372.286309761, 189.182640095], [96.910240329, 553.165792017, 221.829623438]],
+  "gnss": [[0.0837139593298, 0.312332135413, 0.183102056086], [0.0833570249825, 0.396507820711, 0.191806996054]]
+ }
+}

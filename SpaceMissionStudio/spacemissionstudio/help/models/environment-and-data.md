@@ -134,6 +134,11 @@ has it:
 4. NOAA's monthly F10.7 forecast, for a month that MSFC does not cover,
    with Ap held at the observed mean.
 
+NRLMSISE-00 takes the Ap of the day, which is the model's standard
+setting. Its other setting takes the Ap of the last 57 hours. In the
+strong storm of 2024-05-11 the two differ by up to 8 % at 400 km and 33 %
+at 800 km ([validation](../validation.md), EV-11).
+
 The app refuses a run outside all of these sources, with the dates that
 the data covers. Nothing is made up: there is no synthetic space weather.
 

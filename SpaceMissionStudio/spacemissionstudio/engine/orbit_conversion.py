@@ -43,6 +43,7 @@ import math
 import numpy as np
 
 from ..schema.scenario import OrbitIC
+from .. import constants
 from . import tle
 
 
@@ -60,12 +61,13 @@ def _basilisk():
 
 
 def central_body_mu(central_body: str) -> float:
-    """The central body's gravitational parameter [m^3/s^2], from Basilisk."""
+    """The central body's gravitational parameter [m^3/s^2], as a run takes it."""
     _orbital_motion, sim_include_grav_body = _basilisk()
     try:
-        return float(sim_include_grav_body.gravBodyFactory().createBodies([central_body])[central_body].mu)
+        found = sim_include_grav_body.gravBodyFactory().createBodies([central_body])[central_body].mu
     except (KeyError, RuntimeError) as exc:
         raise OrbitConversionError(f"no gravitational parameter for central body {central_body!r}: {exc}") from exc
+    return constants.central_gm(central_body, found)
 
 
 def _degrees(angle_rad: float) -> float:

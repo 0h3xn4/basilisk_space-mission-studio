@@ -1,0 +1,16 @@
+{
+ "reference": "orekit_decay",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "days to a height of 120 km",
+ "inputs": {
+  "cases": {"circular": {"epoch_utc": "2026-03-01T00:00:00", "r_km": [6678.137, 0.0, 0.0], "v_km_s": [0.0, 4.798, 6.054], "area_m2_kg": 0.03, "air": "exponential"}, "eccentric": {"epoch_utc": "2026-03-01T00:00:00", "r_km": [6608.137, 0.0, 0.0], "v_km_s": [0.0, 6.9, 3.92], "area_m2_kg": 0.03, "air": "exponential"}, "observed_sun": {"epoch_utc": "2022-01-15T00:00:00", "r_km": [6698.137, 0.0, 0.0], "v_km_s": [0.0, 0.94, 7.656], "area_m2_kg": 0.02, "air": "nrlmsise00"}},
+  "air": {"density": 2e-11, "height_m": 300000.0, "scale_m": 45000.0}
+ },
+ "results": {
+  "circular": 16.9544936142,
+  "eccentric": 88.6579378035,
+  "observed_sun": 48.2779566634
+ }
+}

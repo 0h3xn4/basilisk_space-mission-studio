@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import validation_cases as cases
+from external_check import agrees
 
 pytestmark = [pytest.mark.requires_basilisk,
               pytest.mark.requirement("E-ST-10-09C 5.4.6a", "E-ST-40C 5.6.3.1")]
@@ -76,4 +77,5 @@ def test_pass_times_agree_with_gmat_contact_locator(monkeypatch, record_property
     worst_s = max(abs((a - b).total_seconds()) for t_pass, g_pass in zip(tool, gmat) for a, b in zip(t_pass, g_pass))
     record_property("max_pass_time_difference_s", worst_s)
     print(f"{len(gmat)} passes: largest start/end difference {worst_s:.3f} s")
-    assert worst_s < cases.CONTACT_TOLERANCE_S
+    agrees("V-05 passes", f"start and end of {len(gmat)} passes over Berlin in a day", worst_s, cases.CONTACT_TOLERANCE_S, "s",
+           "GMAT R2026a")

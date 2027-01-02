@@ -17,6 +17,7 @@ SpaceMissionStudio. The [disclaimer](disclaimer.md) applies.
 - [Standards](#standards)
 - [Books and papers](#books-and-papers)
 - [Programs that a run can work with](#programs-that-a-run-can-work-with)
+- [Programs that the results are compared with](#programs-that-the-results-are-compared-with)
 - [Fonts, icons and images](#fonts-icons-and-images)
 - [Libraries and tools](#libraries-and-tools)
 - [A source is missing](#a-source-is-missing)
@@ -230,6 +231,13 @@ one from its makers, with its own licence.
 | [cFS](https://github.com/nasa/cFS) (core Flight System), flight software. The app writes its messages, commands and tables ([the link](models/cfs.md)) | NASA | Apache-2.0 |
 | [Yamcs](https://yamcs.org/), a ground tool ([the link](models/ground-link.md)) | Space Applications Services | AGPL-3.0 |
 | [AIT-Core](https://github.com/NASA-AMMOS/AIT-Core), a ground tool | NASA AMMOS | MIT |
+
+## Programs that the results are compared with
+
+[Validation against other programs](validation.md#the-outside-programs)
+lists the outside programs, such as GMAT, Orekit and Tudat, with their
+makers, versions and licences. The repository has only results of them.
+Their makers did not check or approve SpaceMissionStudio.
 
 ## Fonts, icons and images
 

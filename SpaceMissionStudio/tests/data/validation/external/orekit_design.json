@@ -1,0 +1,15 @@
+{
+ "reference": "orekit_design",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "mean semi-major axis [km] and inclination [deg]; mean eccentricity",
+ "inputs": {
+  "repeat": [[143, 10, null], [233, 16, null], [501, 35, null], [127, 10, 66.04]],
+  "frozen": [[786.0, 98.6], [705.0, 98.2], [1336.0, 66.04], [500.0, 40.0]]
+ },
+ "results": {
+  "repeat": [[7164.26808699, 98.5681708262], [7077.73234084, 98.2098976915], [7159.49065348, 98.5480970709], [7714.42960214, 66.04]],
+  "frozen": [0.00114667958318, 0.00117351491461, 9.30517449462e-05, 0.000550782815267]
+ }
+}

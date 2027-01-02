@@ -88,7 +88,7 @@ from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
-from .. import dependencies, native, output_provenance, plugins
+from .. import constants, dependencies, native, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..number_locale import use_decimal_point
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
@@ -414,7 +414,11 @@ def _journal_gravity_bodies(grav_bodies: dict, gravity, small_body) -> None:
             source, detail = build_journal.ENGINE_DEFAULT, f"engine.small_bodies: {name}"
         else:
             source, detail = build_journal.BASILISK_DEFAULT, f"simIncludeGravBody.gravBodyFactory: {name}"
-        build_journal.record(tag, "mu", body.mu, source, detail, unit="m^3/s^2")
+        if central and name in constants.PLANET_GM_M3_S2:
+            build_journal.record(tag, "mu", body.mu, build_journal.ENGINE_DEFAULT,
+                                 f"constants.PLANET_GM_M3_S2: {name} without its moons", unit="m^3/s^2")
+        else:
+            build_journal.record(tag, "mu", body.mu, source, detail, unit="m^3/s^2")
         build_journal.record(tag, "radEquator", body.radEquator, source, detail, unit="m")
         build_journal.record(tag, "displayName", body.displayName, build_journal.BASILISK_DEFAULT,
                              f"simIncludeGravBody.gravBodyFactory: {name} (the name in Vizard)")
@@ -1683,6 +1687,7 @@ class SimulationService:
             grav_bodies.update(grav_factory.createBodies(body_names[1:]))
         central_body = grav_bodies[gravity.central_body]
         central_body.isCentralBody = True
+        central_body.mu = constants.central_gm(gravity.central_body, central_body.mu)
         if build_journal.enabled():
             _journal_gravity_bodies(grav_bodies, gravity, small_body)
         if gravity.polyhedral_gravity:

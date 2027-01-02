@@ -314,6 +314,7 @@ DOCUMENTS.update({document.key: document for document in (
 # The pages of the folders above that are in no PDF, with the reason (decision PDF-11).
 LEFT_OUT = {
     "docs/reference/README.md": "a list of the pages of its folder, for GitHub",
+    "docs/reference/validation-details.md": "a table with a line for each comparison and setting, made by a tool, for GitHub",
     **{f"docs/developer/{name}-decisions.md": "a decision log: a record, not a guide"
        for name in ("model-analyses", "operations-planning", "system-budget", "thermal")},
     **{f"docs/developer/{name}-progress.md": "a progress log: a record, not a guide"

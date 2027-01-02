@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 103, 2027-01-01. Remediation R14.
+Document: SMS-SRelD, issue 104, 2027-01-01. Remediation R14.
 
-**Status:** release **2.40.0**, prepared 2027-01-01, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.40.0 is a minor release: it adds features.
+**Status:** release **2.40.0**, published 2027-01-01 (22:20 UTC) for Linux
+and Windows, tag `spacemissionstudio-v2.40.0` on `5fed5df`. 2.40.0 is a
+minor release: it adds features.
 
 It holds the fixes of a test of the whole app from end to end, a faster app
 and a clearer look. On a Linux desktop with a decimal comma, scenarios run
@@ -29,7 +29,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.40.0 | Not yet (prepared 2027-01-01) |
+| 2.40.0 | 2027-01-01 (22:20 UTC) |
 | 2.39.0 | 2026-12-31 (10:50 UTC) |
 | 2.38.0 | 2026-12-30 (18:58 UTC) |
 | 2.37.0 | 2026-12-30 (04:25 UTC) |
@@ -109,7 +109,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.40.0 release pull request: the changes since the 2.39.0 tag, #682 to #687 (the record of the 2.39.0 publication (#682), the three corrections that Basilisk 2.13.0 makes itself now (#683), the faster app (#684), the fixes of the end-to-end test (#685), the fixes of the visual review (#686), and the centre of mass in orbit-only runs with the message about a refused port (#687)), and the release's records. To be tagged `spacemissionstudio-v2.40.0` with the tag workflow. |
+| Baseline | `develop` after the 2.40.0 release pull request #688: the changes since the 2.39.0 tag, #682 to #687 (the record of the 2.39.0 publication (#682), the three corrections that Basilisk 2.13.0 makes itself now (#683), the faster app (#684), the fixes of the end-to-end test (#685), the fixes of the visual review (#686), and the centre of mass in orbit-only runs with the message about a refused port (#687)), and the release's records. Tagged `spacemissionstudio-v2.40.0` on `5fed5df` (`5fed5dfefa22dfbc61f7ae0c58c9c962e1bc3533`) with the tag workflow. |
 |  | 2.39.0's baseline was `develop` after the 2.39.0 release pull request #680: the changes since the 2.38.0 tag, #668 to #679 (the cFS commands that wait for the connection (#669), the record of the 2.38.0 publication (#670), the calmer card of values in the 3D view that fits the scenario (#671), Qt's classes made before the workers start (#672), the pace of the live 3D view in C++ (#674), the loops with device firmware in C++ (#676), the pointing error of target pointing and the values during a run (#677), the refresh of the documents and pictures (#679), and changes of the tests only (#668, #673, #675, #678)), and the release's records. Tagged `spacemissionstudio-v2.39.0` on `82d169e` (`82d169ee527c84e6a7ccb41212c1b9b3df68185e`) with the tag workflow. |
 |  | 2.38.0's baseline was `develop` after the 2.38.0 release pull request #666: the changes since the 2.37.0 tag, #647, #655 to #658 and #660 to #665 (the test runs that share out their work (#647), the link to NASA cFS with template 56 (#655), the forms without JSON boxes (#656), the gallery of satellites (#657), the check that each template can be made from a blank scenario (#658), the attitude controllers with template 57 (#660), the record of the 2.37.0 publication (#661), the steps of a run in C++ in two parts (#662, #663), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665)), and the release's records. Tagged `spacemissionstudio-v2.38.0` on `5d2b203` (`5d2b203459b3d903883d105f7214e80236118284`) with the tag workflow. |
 |  | 2.37.0's baseline was `develop` after the 2.37.0 release pull request #654: the changes since the 2.36.0 tag, #637, #640 to #646 and #648 to #653 (the design of the ground link (#637), the record of the 2.36.0 publication (#640), quaternions with the scalar part last (#641), eight kinds of payload and template 55 (#643, #649) with the ground that the cameras see (#642), the ground link (#644) and its test that no Python runs in a step (#652) and its how-to for Windows (#653), a test of Basilisk's logger (#645), Home without a full check of each template (#646), the search for thermal contacts (#648), the sharper Earth and thicker lines (#650) and the design of a link to NASA's cFS (#651), a document only), and the release's records. Tagged `spacemissionstudio-v2.37.0` on `50bf473` (`50bf473a0a855af54b888bea0d101ec24dbdecff`) with the tag workflow. |
@@ -736,8 +736,8 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 | K-76 | Closed: corrected for 2.40.0 (#685, E2E-D5). Was: two running copies of the app shared one recovery file, and one could delete the recovered work of the other. | 2.39.0 and earlier, unsaved work after a crash only | `CHANGELOG.md` 2.40.0, Fixed |
 | K-77 | Closed: corrected for 2.40.0 (#685). Was: the check of a CCSDS OEM took minutes to hours for a long run. | 2.39.0 and earlier, 18 minutes for 60,000 states. The file was right | `CHANGELOG.md` 2.40.0, Fixed |
 | K-78 | Closed: corrected for 2.40.0 (#687, E2E-D9). Was: an orbit-only run with the centre of mass beside the body's origin turned faster and faster, and could stop without a result. | 2.39.0 and earlier, a scenario of a user only. No template has such an offset in an orbit-only run | `docs/changes.md`, 2027-01-01; `CHANGELOG.md` 2.40.0, Changed |
-| K-79 | Open, found on 2027-01-01 by a comparison with other tools. Basilisk's constant for Jupiter as the central body is that of the whole Jupiter system (1.26712768e17 m³/s²), not that of the planet (1.26686532e17 m³/s², JPL `gm_de440.tpc`). Mercury's is 9.6e-6 too large, and that of Mars 1.4e-6 too small. | Runs around Jupiter: about 1480 km off after one day at a height of 3500 km. Mercury: 4.6 km, and Mars: 0.8 km, in one day at 400 km. Not orbits around the Earth | Its correction changes results, so it waits for the owner's decision. `docs/reference/limitations.md`; `CHANGELOG.md` 2.40.0, Known limits |
-| K-80 | Open, found on 2027-01-01 by the same comparison. A Lambert transfer with one or more whole turns has two solutions. The app always flies the first one of Basilisk's solver, and does not say so. | The Mission Sequence command `lambert_transfer` with a number of revolutions above 0. It can need much more fuel (3.78 km/s in place of 1.05 km/s in the tested case). The transfer reaches its target | As K-79 |
+| K-79 | Corrected after 2.40.0 (EV-3, EV-4; decision EXV-4). Was, found on 2027-01-01 by a comparison with other tools. Basilisk's constant for Jupiter as the central body is that of the whole Jupiter system (1.26712768e17 m³/s²), not that of the planet (1.26686532e17 m³/s², JPL `gm_de440.tpc`). Mercury's is 9.6e-6 too large, and that of Mars 1.4e-6 too small. | Runs around Jupiter: about 1480 km off after one day at a height of 3500 km. Mercury: 4.6 km, and Mars: 0.8 km, in one day at 400 km. Not orbits around the Earth | The owner accepted the changed results on 2027-01-01. `docs/changes.md`, `docs/validation.md` |
+| K-80 | Corrected after 2.40.0 (EV-2; decision EXV-5). Was, found on 2027-01-01 by the same comparison. A Lambert transfer with one or more whole turns has two solutions. The app always flies the first one of Basilisk's solver, and does not say so. | The Mission Sequence command `lambert_transfer` with a number of revolutions above 0. It can need much more fuel (3.78 km/s in place of 1.05 km/s in the tested case). The transfer reaches its target | As K-79 |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
@@ -792,7 +792,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.40.0
 
-Prepared 2027-01-01. 2.40.0 is a minor release: it adds features. It
+Published 2027-01-01 (22:20 UTC), tagged 2027-01-01 (21:17 UTC).
+2.40.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.39.0 tag. Section 4
 lists the pull requests:
 - **Basilisk** (#683): the app's corrections for three faults of Basilisk
@@ -820,6 +821,42 @@ they wait for the owner's decision.
 
 The app contains no part of cFS. The user gets it from NASA, with its own
 licence. NEPTUNE stays parked and is not in this release.
+
+#### How 2.40.0 was tagged and published
+
+- The release pull request #688 was merged at 20:10:57 UTC on 2027-01-01
+  as `5fed5df`, with a merge commit. Its head was `58d7c88`. There,
+  "SpaceMissionStudio" ([run 53179199607](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53179199607)), the licences, the
+  install scripts, the Windows installer and the release guard
+  passed. One Linux test job lost its GitHub machine and passed on its one
+  re-run. "SpaceMissionStudio C++" ([run 53174138887](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53174138887))
+  passed on `5f65c0d`, the commit under the release's own two commits,
+  which change no C++ part. The tree of `5fed5df` is the tree of
+  `58d7c88`.
+- The Linux and Windows shards of the pull request were the full suite.
+  No second full suite ran in a cloud container.
+- CI ("SpaceMissionStudio") on `develop`'s head `5fed5df`
+  ([run 53193037752](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53193037752)) passed at 21:13 UTC.
+- The tag workflow ([run 53200723428](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53200723428)) ran from 21:15:02 to
+  21:17:35 UTC. It ran the release check on `5fed5df` and passed.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.40.0`
+  (annotated, not signed, D-13; tag object `ddbac9d`,
+  `ddbac9da4b709589794cee09d6a4d1a9284121d6`) on commit `5fed5df`
+  (`5fed5dfefa22dfbc61f7ae0c58c9c962e1bc3533`) at 21:17:29 UTC on
+  2027-01-01, the day of the CHANGELOG heading.
+- The release workflow ([run 53201031865](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53201031865)) passed. The
+  Windows tests took 26 to 51 minutes in five shards, and the Linux
+  tests 30 to 53 minutes in four. It attached the 11 files and
+  published the release at 22:20:55 UTC. It was never public
+  without its files.
+- On 2027-01-01, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows`
+  (2) and `SHA256SUMS-sources` (2). The `.deb`
+  holds the five C++ libraries, the three extensions and the 22 PDF
+  editions. The build log shows the C++ parts packed into the setup
+  program.
 
 ### Release 2.39.0
 

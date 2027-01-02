@@ -103,11 +103,9 @@ def _central_mu(central_body: str) -> float:
 
     if central_body == "earth":
         return ccsds_odm.EARTH_GM_KM3_S2 * 1e9  # [m^3/s^2]
-    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
-    from Basilisk.utilities import simIncludeGravBody
+    from .engine.orbit_conversion import central_body_mu
 
-    factory = simIncludeGravBody.gravBodyFactory()
-    return getattr(factory, f"create{central_body.capitalize()}")().mu
+    return central_body_mu(central_body)
 
 
 def initial_state_messages(scenario) -> list[tuple[str, str]]:

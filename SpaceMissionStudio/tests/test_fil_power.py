@@ -162,6 +162,20 @@ def test_the_bus_feeds_the_loads_first_and_the_shunt_last():
     assert dark.battery_A == pytest.approx(-5.0) and dark.shunt_W == 0.0
 
 
+def test_each_setting_of_the_bench_reaches_the_firmware_and_the_bus():
+    """With a value of its own, each setting of the power bench is in what the firmware is told; a section's current is its
+    power over the array's voltage."""
+    from spacemissionstudio.fil.plants.power_bus import Bus, PowerKit
+
+    told = {"charge_current_max_A": 2.0, "cell_v_max_V": 4.1, "cell_v_min_V": 3.1, "charge_temp_min_degC": 5.0,
+            "charge_temp_max_degC": 40.0, "imbalance_max_V": 0.05, "shunt_power_max_W": 150.0}
+    parameters = PowerParameters(cells=6.0, sections=5.0, section_voltage_V=30.0, **told)
+    config = PowerKit(_power(), parameters, 1).config(_RATE_NS)
+    assert {name: config[name] for name in told} == told
+    assert (config["num_cells"], config["num_sections"]) == (6, 5)
+    assert Bus(parameters, 300.0).section_A(600.0) == pytest.approx(600.0 / 5 / 30.0)
+
+
 def test_the_panel_power_and_the_stored_energy_are_basilisks(programs, tmp_path):
     """simpleSolarPanel gives the panel's power at the case's Sun angle and
     none in the shadow; simpleBattery stores the battery's power over each

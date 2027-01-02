@@ -1,0 +1,17 @@
+{
+ "reference": "orekit_lambert",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "the speed after the burn [km/s], and how far Orekit's own propagation of it passes the target [m]",
+ "inputs": {
+  "raise": [[6778.137, 0.0, 0.0], [0.0, 4.668322, 6.083876], [-3200.0, 4900.0, 5600.0], 2400.0, 0],
+  "long_way": [[6778.137, 0.0, 0.0], [0.0, 4.668322, 6.083876], [2500.0, -4700.0, -6100.0], 4300.0, 0],
+  "one_turn": [[6778.137, 0.0, 0.0], [0.0, 4.668322, 6.083876], [-3200.0, 4900.0, 5600.0], 9500.0, 1]
+ },
+ "results": {
+  "raise": {"velocity_km_s": [1.59744828092, 4.99593125292, 5.70963571762], "miss_m": 1.52748259407e-08},
+  "long_way": {"velocity_km_s": [-1.40070542283, 4.63872081418, 6.02046743968], "miss_m": 6.36390508658e-08},
+  "one_turn": {"velocity_km_s": [-0.576789233794, 5.51735717801, 6.30555106058], "miss_m": 8.30131857497e-08}
+ }
+}

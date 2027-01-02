@@ -191,6 +191,15 @@ def test_a_speed_loop_on_the_bench_settles(programs, tmp_path):
     assert s["wheel_speed_rad_s"][-1] == pytest.approx(10.0, abs=1.0)  # the encoder's step is 0.61 rad/s
 
 
+def test_a_motor_has_the_temperature_of_its_settings(programs, tmp_path):
+    """A case that gives no temperature runs the motor at the one of its settings."""
+    from spacemissionstudio.fil.bench import run_bench
+
+    drive = DriveParameters(current_noise_A=0.0, current_step_A=0.0, temperature_degC=55.0)
+    result = run_bench(_setup(programs["good"], tmp_path, duration_s=0.1, drive=drive))
+    assert result.ok and np.all(result.series["temperature_degC"] == 55.0)
+
+
 def test_the_profile_drives_the_bus_and_can_freeze_the_command_count(programs, tmp_path):
     """The profile sets the bus voltage, and freeze_cmd_seq stops the command count."""
     from spacemissionstudio.fil.bench import FREEZE_SEQ, run_bench

@@ -200,17 +200,22 @@ def earth_rotation_angle(jd_ut1: np.ndarray) -> np.ndarray:
 
 
 def sun_direction_eci(jd: np.ndarray) -> np.ndarray:
-    """Unit vectors to the Sun from the Earth in the mean equator and
-    equinox frame (J2000 within this accuracy): the Astronomical Almanac's
-    low-precision formula, about 0.01 degrees from 1950 to 2050."""
+    """Unit vectors to the Sun from the Earth in the J2000 frame: the
+    Astronomical Almanac's low-precision formula, about 0.01 degrees from
+    1950 to 2050, which is in the mean equator and equinox of the date,
+    turned back by the precession since 2000 (0.37 degrees in 2026)."""
     n = np.asarray(jd, dtype=float) - _J2000_JD
     mean_longitude = np.radians(280.460 + 0.9856474 * n)
     anomaly = np.radians(357.528 + 0.9856003 * n)
     ecliptic_longitude = mean_longitude + np.radians(1.915) * np.sin(anomaly) + np.radians(0.020) * np.sin(
         2.0 * anomaly)
     obliquity = np.radians(23.439 - 0.0000004 * n)
-    return np.column_stack([np.cos(ecliptic_longitude), np.cos(obliquity) * np.sin(ecliptic_longitude),
-                            np.sin(obliquity) * np.sin(ecliptic_longitude)])
+    of_date = np.column_stack([np.cos(ecliptic_longitude), np.cos(obliquity) * np.sin(ecliptic_longitude),
+                               np.sin(obliquity) * np.sin(ecliptic_longitude)])
+    import erfa
+
+    precession = erfa.pmat06(_J2000_JD, n)  # (n, 3, 3) [-] J2000 to the mean equator and equinox of the date
+    return np.einsum("nji,nj->ni", precession, of_date)
 
 
 @dataclass

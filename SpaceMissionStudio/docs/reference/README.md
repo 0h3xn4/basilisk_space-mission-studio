@@ -6,6 +6,7 @@ Exact lists, to look at when you need one detail. To learn the app, read
 | Your question | Page |
 |---|---|
 | What can the app do, and what is verified? | [Capabilities and verification](capabilities.md) |
+| How does it compare with other programs? | [Validation against other programs](../validation.md), and [all its differences and settings](validation-details.md) |
 | What can it not do? | [Known limitations](limitations.md) |
 | Where is a feature in the app? | [Feature access](feature-access.md) |
 | Which template shows a feature? | [Template coverage](template-coverage.md) |

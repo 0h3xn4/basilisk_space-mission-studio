@@ -935,6 +935,8 @@ signals as the **Results** area. Thus it changes live during a run.
 What has been run, and where. [`compliance/`](../../compliance/README.md)
 has the detailed records: the software verification report, the
 validation runs against GMAT, IERS and SOFA, and the compliance matrix.
+[Validation against other programs](../validation.md) compares each feature
+with GMAT, Orekit, Tudat and other outside programs.
 
 - **CI (GitHub Actions) tests each commit to the tool,** with Basilisk
   2.13.0 installed and the reference data downloaded:
