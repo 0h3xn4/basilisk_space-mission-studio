@@ -483,7 +483,7 @@ top to bottom:
 | **Software** | The flight software: its modules and pointing modes, its export, tests of your own firmware and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
-| **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
+| **Settings** | Your preferences: the look, start and files, runs, plots, layout, keys, reference data and network ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
 The last button of the rail shows the areas as icons only, or with
