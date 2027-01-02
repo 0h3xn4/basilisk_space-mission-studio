@@ -10,12 +10,12 @@
     in the installers and in the flight software export. It is a changed
     version of Basilisk's module, under Basilisk's licence. Basilisk's
     authors did not review it.
-  - **Results change a little.** Most of the 58 templates do not change. In
-    template 23, the rod command differs by up to 20.7 A·m² in single steps
-    and the wheel speeds by up to 0.04 rad/s. In ten other templates with
-    rods the wheel speeds differ by at most 0.001 rad/s. No pointing,
-    power, orbit or event result changes in a way that you can see. The
-    list is in `docs/changes.md`.
+  - **Results change a little.** In 49 of the 58 templates nothing
+    changes. In template 23, the rod command of one step differs by
+    20.7 A·m², and the wheel speeds by up to 0.04 rad/s after it. In eight
+    other templates the rod command of single steps differs by at most
+    0.22 A·m² and the wheel speeds by at most 0.001 rad/s. Orbits, passes,
+    power and events stay the same. The list is in `docs/changes.md`.
   - An exported flight software project now contains
     `rodMomentumManagement.c` in place of `mtbMomentumManagement.c`. The
     inputs, outputs and values are the same.
