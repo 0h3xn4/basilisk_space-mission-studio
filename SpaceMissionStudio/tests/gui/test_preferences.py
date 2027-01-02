@@ -82,6 +82,7 @@ def test_every_preference_is_read_back_as_it_was_kept():
 
 
 def test_a_damaged_setting_falls_back_to_the_default():
+    """A value of the wrong kind in the settings file reads as the default."""
     from spacemissionstudio.gui import preferences as p
 
     p._settings().setValue(p.KEEP_RUNS, "all of them")
@@ -121,6 +122,7 @@ def test_the_preferences_file_carries_choices_and_shortcuts_to_another_computer(
     ('{"format": "spacemissionstudio-preferences", "version": 1, "preferences": 3}', "damaged"),
     ("[" * 200000, "cannot be read"), (" " * 2_000_000, "too large")])
 def test_a_file_that_is_no_preferences_file_changes_nothing(tmp_path, text, reason):
+    """The load is refused with the reason, and each preference stays as it was."""
     from spacemissionstudio.gui import preferences as p
 
     p.set_value(p.KEEP_RUNS, 50)
@@ -150,6 +152,7 @@ def test_an_entry_that_does_not_fit_is_left_out_and_named(tmp_path):
 # -- the page ------------------------------------------------------------------------------------
 
 def test_the_section_list_goes_to_each_section_and_follows_the_scrolling(window, qtbot):
+    """A click on a section scrolls to it, and the list marks the section in view."""
     page = _page(window, "appearance")
     titles = [title for _key, title in page.sections()]
     assert [page.section_list.item(row).text() for row in range(page.section_list.count())] == titles
@@ -291,6 +294,7 @@ def test_when_a_run_ends_the_view_chosen_opens(window, qtbot):
 @pytest.mark.parametrize("choice, in_front, expected", [
     ("no", False, []), ("taskbar", False, ["alert"]), ("sound", False, ["alert", "beep"]), ("sound", True, [])])
 def test_the_end_of_a_run_is_told_while_another_program_is_in_front(window, monkeypatch, choice, in_front, expected):
+    """Each choice marks the app or plays the sound, and only when a run ended."""
     from PySide6.QtWidgets import QApplication
 
     from spacemissionstudio.gui import preferences as p
@@ -446,6 +450,7 @@ def test_an_own_shortcut_runs_its_command_beside_the_apps_own(window, qtbot):
     ("Ctrl+S", "already runs File › Save"), ("S", "while you type"), ("Shift+S", "while you type"),
     ("Ctrl+V", "edits text"), ("Ctrl+F", "one of the views"), ("", "Press the keys first")])
 def test_keys_with_a_use_already_are_refused_and_the_use_is_named(window, keys, says):
+    """The command keeps its keys, and the note says what the keys do now."""
     from spacemissionstudio.gui import preferences as p
 
     page = _page(window, "keyboard")
@@ -478,6 +483,7 @@ def test_the_apps_shortcut_wins_over_an_own_one_for_the_same_keys(qtbot):
 # -- back up and reset ---------------------------------------------------------------------------------
 
 def test_reset_asks_first_and_puts_the_page_and_the_window_back(window, monkeypatch):
+    """Cancel changes nothing. Reset sets each default in the page and the window."""
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui import preferences as p
