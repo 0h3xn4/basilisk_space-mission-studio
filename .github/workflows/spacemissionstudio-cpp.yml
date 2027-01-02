@@ -195,6 +195,9 @@ jobs:
           export SMS_CONTROLLER_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/controller"
           python -m pytest cpp/tests/test_native_designed_controller.py cpp/tests/test_native_rod_momentum.py \
             tests/test_rod_momentum.py tests/test_mtb_desaturation.py -q -n auto -p no:cacheprovider
+          # NASA cFS with the torque rods' module in C, as in the installers; the step before has the one in Python.
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
+          python -m pytest cpp/tests/test_cfs_run.py -q -n auto -p no:cacheprovider
       # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
       # test and are in no package. AIT-Core needs an older Python than the app.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6

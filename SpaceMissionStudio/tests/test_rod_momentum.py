@@ -20,6 +20,8 @@ decisions ROD-1 to ROD-6): right in every step, also in the fields where the
 solver of Basilisk's ``mtbMomentumManagement`` does not converge, and the
 law of that module in all the others."""
 
+import ctypes
+
 import numpy as np
 import pytest
 import rod_rig
@@ -131,3 +133,18 @@ def test_the_export_takes_the_version_in_python_for_the_module_in_c(monkeypatch)
     """An exported project gets the C code, whichever version flew (decision ROD-2)."""
     monkeypatch.setattr(controller_extension, "rod_momentum", lambda: None)
     assert catalog.python_name(type(rod_momentum.module())) in catalog.MODULES
+
+
+@basilisk
+def test_the_settings_can_be_changed_by_their_address(monkeypatch):
+    """NASA cFS writes a module's settings by the address that getConfig gives, while a run goes on: the wheel
+    speeds first, then the gain, as the structure in C has them."""
+    monkeypatch.setattr(controller_extension, "rod_momentum", lambda: None)
+    module = rod_momentum.module()
+    module.wheelSpeedBiases, module.cGain = [1.0, 2.0], 0.003  # [rad/s], [1/s]
+    slots = len(module.wheelSpeedBiases)
+    memory = (ctypes.c_double * (slots + 1)).from_address(int(module.getConfig().this))
+    assert list(memory) == [1.0, 2.0] + [0.0] * (slots - 2) + [0.003]
+    memory[1], memory[slots] = 5.0, 0.01
+    assert module.wheelSpeedBiases[:3] == [1.0, 5.0, 0.0]
+    assert module.cGain == 0.01

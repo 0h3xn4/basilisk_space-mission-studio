@@ -52,8 +52,10 @@ of an older scenario still finds it.
 
 from __future__ import annotations
 
+import ctypes
 import math
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import Any
 
 #: [T] the least field across a combination of rods that can be used (as Basilisk's).
@@ -164,8 +166,9 @@ def _python_class() -> type:
 
         def __init__(self):
             super().__init__()
-            self._biases = filled([])
-            self.cGain = 0.0  # [1/s]
+            # The first two fields of the module in C, as they lie there: NASA cFS changes them by their
+            # address while a run goes on (cfs.flight_software).
+            self._settings = (ctypes.c_double * (slots + 1))()
             self.rwParamsInMsg = messaging.RWArrayConfigMsg_C()
             self.mtbParamsInMsg = messaging.MTBArrayConfigMsg_C()
             self.tamSensorBodyInMsg = messaging.TAMSensorBodyMsg_C()
@@ -187,11 +190,24 @@ def _python_class() -> type:
 
         @property
         def wheelSpeedBiases(self) -> list[float]:  # noqa: N802
-            return list(self._biases)  # [rad/s]
+            return self._settings[:slots]  # [rad/s]
 
         @wheelSpeedBiases.setter
         def wheelSpeedBiases(self, values) -> None:  # noqa: N802
-            self._biases = filled(values)
+            self._settings[:slots] = filled(values)
+
+        @property
+        def cGain(self) -> float:  # noqa: N802
+            return self._settings[slots]  # [1/s]
+
+        @cGain.setter
+        def cGain(self, value) -> None:  # noqa: N802
+            self._settings[slots] = float(value)
+
+        def getConfig(self):  # noqa: N802
+            """The address of the settings, as ``this``: what Basilisk's
+            modules in C give of their structure."""
+            return SimpleNamespace(this=ctypes.addressof(self._settings))
 
         # The arrays of the module in C, made only when something reads them.
         wheelSpeedError_W = property(lambda self: filled(self._speedError))  # [rad/s]
@@ -219,7 +235,7 @@ def _python_class() -> type:
             speeds = self.rwSpeedsInMsg.read().wheelSpeeds  # [rad/s]
             torques = self.rwMotorTorqueInMsg.read()
             gain = -self.cGain
-            self._speedError = [speed - bias for speed, bias in zip(speeds, self._biases[:len(self._wheels)])]
+            self._speedError = [speed - bias for speed, bias in zip(speeds, self._settings[:len(self._wheels)])]
             self._momentumError = [inertia * error for inertia, error in zip(self._inertias, self._speedError)]
             self._ideal = [gain * momentum for momentum in self._momentumError]
             self.hDeltaWheels_B = _to_body(self._wheels, self._momentumError)
