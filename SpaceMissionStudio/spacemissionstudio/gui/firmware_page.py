@@ -458,6 +458,10 @@ class FirmwarePage(QWidget):
         looks: a file opened or saved after the scenario was set counts."""
         self._path_provider = provider
 
+    def refresh_if_shown(self) -> None:
+        if self.isVisible():
+            self.refresh()
+
     def refresh(self) -> None:
         """The project list and the project shown, from the scenario now."""
         self._refresh_timer.stop()

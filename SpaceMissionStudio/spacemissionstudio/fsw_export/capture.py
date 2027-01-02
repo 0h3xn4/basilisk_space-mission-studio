@@ -455,16 +455,11 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
 
     telemetry = [Port(_identifier(f"{names[id(p)]}_{fname}"), mtype, f"{names[id(p)]}.{fname}")
                  for p, fname, mtype in output_at.values() if f"{names[id(p)]}.{fname}" not in outputs]
-    sensors = _sensor_ports(messaging, sim_models, prefix, {*inputs, *constants}, message_type)
-    for port, container, address in sensors:
-        size = message_types[port.message_type].size
-        input_source[port.name] = (address, size)
-        input_container[port.name] = (container, address, size)
-    sensor_ports = [port for port, _container, _address in sensors]
+    sensors = _sensor_ports(messaging, sim_models, prefix, {*inputs, *constants}, message_type, input_source, input_container)
     # Port names become C symbols (write_<port>, read_<port>, struct fields): two sources made into the same
     # identifier would not compile.
     seen: dict[str, str] = {}
-    for port in list(inputs.values()) + list(outputs.values()) + telemetry + sensor_ports:
+    for port in list(inputs.values()) + list(outputs.values()) + telemetry + sensors:
         if port.name in seen:
             raise CaptureError(f"{seen[port.name]} and {port.producer} would both be called {port.name} in the export")
         seen[port.name] = port.producer
@@ -473,13 +468,15 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     output_container = {f"{names[id(p)]}.{fname}": getattr(p, fname) for p, fname, _ in output_at.values()}
     return FswGraph(rate_ns, fsw_models, names, modules, message_types, list(inputs.values()), list(outputs.values()),
                     telemetry, constants, reads, input_source, input_read_from, input_container, output_sizes,
-                    output_container, not_exported, sensor_ports)
+                    output_container, not_exported, sensors)
 
 
-def _sensor_ports(messaging, sim_models: list, prefix: str, read: set[int], message_type) -> list[tuple[Port, object, int]]:
-    """Each sensor of the spacecraft whose output is not among the messages
-    ``read`` by the modules (payload addresses): its port, an input
-    container that reads it, and its payload's address."""
+def _sensor_ports(messaging, sim_models: list, prefix: str, read: set[int], message_type, input_source: dict,
+                  input_container: dict) -> list[Port]:
+    """The port of each sensor of the spacecraft whose output is not among
+    the messages ``read`` by the modules (payload addresses). Its source
+    and an input container that reads it go into the two dictionaries, as
+    those of the modules' inputs."""
     found = []
     for model in sim_models:
         tag = str(getattr(model, "ModelTag", ""))
@@ -491,13 +488,15 @@ def _sensor_ports(messaging, sim_models: list, prefix: str, read: set[int], mess
         address = int(message.getPayloadAddress())
         if address in read:
             continue
-        message_type(type_name)
+        size = message_type(type_name).size
         container = getattr(messaging, f"{type_name}Msg_C")()
         container.subscribeTo(message)
         port = Port(_identifier(f"{tag[len(prefix):]}_{label}"), type_name, f"{tag}.{label} ({type(model).__name__})")
         port.facts = {name: [float(v) for row in getattr(model, name) for v in (row if hasattr(row, "__len__") else [row])]
                       for name in facts}
-        found.append((port, container, address))
+        input_source[port.name] = (address, size)
+        input_container[port.name] = (container, address, size)
+        found.append(port)
     return found
 
 

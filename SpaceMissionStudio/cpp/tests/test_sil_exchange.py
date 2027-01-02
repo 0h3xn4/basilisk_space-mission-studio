@@ -25,12 +25,16 @@ models and the program itself."""
 from __future__ import annotations
 
 import collections
+import copy
 import json
 import math
 import os
 import socket
+import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -184,6 +188,43 @@ def test_the_run_is_the_same_in_c_and_in_python(program, tmp_path, in_python, tr
         assert np.array_equal(report.guidance[name], our_report.guidance[name])
     assert len(packets) > 50 and packets == our_packets
     for name in ("inputs.trace", "outputs.trace", "reference.trace", "commands.txt"):
+        assert (tmp_path / "python" / name).read_bytes() == (tmp_path / "native" / name).read_bytes(), name
+
+
+def test_the_sensors_that_a_program_reads_are_the_same_in_c_and_in_python(tmp_path, in_python):
+    """Template 58's C program reads the spacecraft's sensors beside the
+    inputs of the app's own modules (decision CFT-1): the same readings,
+    faults on them, packets and flight."""
+    from spacemissionstudio.fil.attitude import build_attitude, ports
+    from spacemissionstudio.fil.compilers import find_compilers
+    from spacemissionstudio.fil.starter import choices, starter_files, write_starter
+
+    if (compiler := find_compilers(chosen="").selected) is None:
+        pytest.skip("no usable C compiler")
+    flown = scenario("58", STEPS)
+    flown.firmware.sil = [SilSetup("sat-1", faults=[
+        SilFault("bias", "imu_1_sensorOutMsg.AngVelPlatform[1]", start_s=5.0, value=1e-3),
+        SilFault("dropped", "st_1_sensorOutMsg", start_s=20.0, end_s=30.0),
+        SilFault("noise", "css_2_cssDataOutMsg.OutputData", start_s=10.0, value=1e-2, seed=3)])]
+    project, capture = flown.firmware.projects[0], ports(flown, "sat-1")
+    files = starter_files(next(choice for choice in choices(flown) if choice.starter), capture, flown)
+    folder = Path(tempfile.mkdtemp(prefix="smsf")) if sys.platform == "win32" else tmp_path  # a short path to build in
+    write_starter(folder / project.source.folder, files)
+    result = build_attitude(flown, project, folder / "s.json", compiler, root=folder / "b", capture=capture)
+    assert result.succeeded, result.error
+    program = str(next(iter(result.programs.values())))
+    found = {}
+    for kind in ("python", "native"):
+        in_python(kind == "python")
+        receiver = _Receiver()
+        found[kind] = (*run_sil(copy.deepcopy(flown), "sat-1", SilOptions(
+            program, trace_dir=str(tmp_path / kind), telemetry=TelemetryLink(receiver.port, 1.0))), receiver.packets())
+    (result, report, packets), (ours, our_report, our_packets) = found["python"], found["native"]
+    assert differences(result, ours) == []
+    assert _comparable(report) == _comparable(our_report)
+    assert all(row["steps_applied"] > 0 for row in our_report.faults)
+    assert len(packets) > 50 and packets == our_packets
+    for name in ("inputs.trace", "outputs.trace", "reference.trace"):
         assert (tmp_path / "python" / name).read_bytes() == (tmp_path / "native" / name).read_bytes(), name
 
 
