@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 308 |
+| OK | 314 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 327 |
+| All | 333 |
 
 The audit fixed these items:
 
@@ -381,10 +381,10 @@ targets from a CSV or GeoJSON file.
 | Reset the layout | View › Reset layout (`view.reset_layout`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_panels.py` | OK |
 | Find a setting; the list of the sections | **Settings**; the palette (Settings › section › setting) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_preferences.py::test_find_a_setting_keeps_the_sections_that_have_the_words` | OK |
 | At start, Home's Learn, the folder for your files | **Settings › Start and files** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_preferences.py::test_the_folder_for_my_files_is_where_a_new_scenario_is_saved` | OK |
-| Save before a run; what opens at its end; the notification; the cores kept free; the saved runs kept | **Settings › Runs** | [§4](../../USER_MANUAL.md#preferences-for-runs) | `tests/gui/test_preferences.py` | OK |
-| Plot units, time axis, the colours, size and footer of exported plots | **Settings › Plots** | [§4](../../USER_MANUAL.md#preferences-for-plots) | `tests/gui/test_preferences.py::test_an_exported_plot_is_light_and_of_the_size_chosen` | OK |
+| Save before a run; what opens at its end; the notification; the cores kept free; the saved runs kept | **Settings › Runs** | [§4](../../USER_MANUAL.md#settings-for-runs) | `tests/gui/test_preferences.py` | OK |
+| Plot units, time axis, the colours, size and footer of exported plots | **Settings › Plots** | [§4](../../USER_MANUAL.md#settings-for-plots) | `tests/gui/test_preferences.py::test_an_exported_plot_is_light_and_of_the_size_chosen` | OK |
 | A shortcut of your own | **Settings › Keyboard** | [§4](../../USER_MANUAL.md#your-own-shortcuts) | `tests/gui/test_preferences.py::test_an_own_shortcut_runs_its_command_beside_the_apps_own` | OK |
-| Preferences to and from a file; back to the defaults | **Settings › Back up and reset** | [§4](../../USER_MANUAL.md#back-up-and-reset) | `tests/gui/test_preferences.py::test_loading_a_file_applies_it_to_the_open_window` | OK |
+| All settings of the app to and from a file; back to the defaults | **Settings › Back up and reset** | [§4](../../USER_MANUAL.md#back-up-and-reset) | `tests/gui/test_preferences.py::test_loading_a_file_applies_it_to_the_open_window` | OK |
 | Plugins off | `SPACEMISSIONSTUDIO_PLUGINS=0` (no setting: it is for an administrator) | [Plugins](../user-manual/plugins.md) | `tests/test_plugins.py` | OK |
 
 ## Help

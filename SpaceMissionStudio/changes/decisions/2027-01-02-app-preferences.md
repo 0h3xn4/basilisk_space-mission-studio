@@ -37,7 +37,7 @@ runs or files.
   video that names one stays true. Keys that type text, edit text, or
   have a use already are refused, with that use named. If a later version
   gives the same keys to a command of its own, the app's command wins.
-- **Decision PREF-8: the preferences file is JSON and is checked as it is
+- **Decision PREF-8: the settings file is JSON and is checked as it is
   read.** It can come from anywhere: an unknown name or a wrong value is
   left out and named. It holds no folder, compiler, offline choice or
   name, which belong to one computer.

@@ -109,7 +109,7 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
                                   "it too. Empty: your user name."),
     ("firmware", "Firmware", "The C compiler that builds your firmware for firmware in the loop (FIL). "
                              "Automatic: the first compiler that passes the probe, in the order of the manual."),
-    ("backup", "Back up and reset", "Your preferences are in the app's settings on this computer, not in your "
+    ("backup", "Back up and reset", "The settings of the app are on this computer, not in your "
                                     "scenarios. Take them to another computer in a file, or go back to the "
                                     "defaults. A file leaves out what belongs to one computer: the folder of your "
                                     "files, the plot drawing, the compiler, the offline choice and your name."),

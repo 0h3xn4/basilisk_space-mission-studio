@@ -35,8 +35,8 @@ from . import export_settings, file_places, home_settings, preferences, units, w
 from .theme import set_role
 from .widgets import ComboBox
 
-_FILE_NAME = "spacemissionstudio-preferences.json"
-_FILE_FILTER = "Preferences (*.json)"
+_FILE_NAME = "spacemissionstudio-settings.json"
+_FILE_FILTER = "Settings (*.json)"
 
 
 class PreferenceSections:
@@ -263,13 +263,13 @@ class PreferenceSections:
     # -- Back up and reset --------------------------------------------------------------------------
     def _build_backup(self) -> None:
         self.save_preferences_button = QPushButton("Save to a file...")
-        self.save_preferences_button.setToolTip("Write your preferences and your own shortcuts to a file")
+        self.save_preferences_button.setToolTip("Write your settings and your own shortcuts to a file")
         self.save_preferences_button.clicked.connect(self._save_preferences)
         self.load_preferences_button = QPushButton("Load from a file...")
-        self.load_preferences_button.setToolTip("Take the preferences and shortcuts of a file in place of yours")
+        self.load_preferences_button.setToolTip("Take the settings and shortcuts of a file in place of yours")
         self.load_preferences_button.clicked.connect(self._load_preferences)
         self.reset_preferences_button = QPushButton("Reset to defaults...")
-        self.reset_preferences_button.setToolTip("Put your preferences back as a new installation has them (it "
+        self.reset_preferences_button.setToolTip("Put your settings back as a new installation has them (it "
                                                  "asks first)")
         self.reset_preferences_button.clicked.connect(self._reset_preferences)
         self._layout.addWidget(self._holder(self.save_preferences_button, self.load_preferences_button,
@@ -285,7 +285,7 @@ class PreferenceSections:
         self.backup_note.show()
 
     def _save_preferences(self) -> None:
-        chosen, _ = QFileDialog.getSaveFileName(self, "Save preferences", _FILE_NAME, _FILE_FILTER)
+        chosen, _ = QFileDialog.getSaveFileName(self, "Save settings", _FILE_NAME, _FILE_FILTER)
         if not chosen:
             return
         path = Path(chosen) if Path(chosen).suffix else Path(chosen).with_suffix(".json")
@@ -297,7 +297,7 @@ class PreferenceSections:
         self._say_backup(f"Saved to {path}. Load it on another computer with Load from a file.")
 
     def _load_preferences(self) -> None:
-        chosen, _ = QFileDialog.getOpenFileName(self, "Load preferences", "", _FILE_FILTER)
+        chosen, _ = QFileDialog.getOpenFileName(self, "Load settings", "", _FILE_FILTER)
         if not chosen:
             return
         try:
@@ -313,7 +313,7 @@ class PreferenceSections:
 
     def _reset_preferences(self) -> None:
         answer = QMessageBox.question(
-            self, "Reset your preferences?",
+            self, "Reset your settings?",
             "Appearance, Start and files, Runs, Plots and your own shortcuts go back to their defaults. Your "
             "scenarios and saved runs stay. So do Layout, Network, Change history and Firmware.",
             QMessageBox.StandardButton.Reset | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
@@ -321,7 +321,7 @@ class PreferenceSections:
             return
         preferences.reset()
         self._preferences_replaced()
-        self._say_backup("Every preference is at its default again.")
+        self._say_backup("Each of these settings is at its default again.")
 
     def _preferences_replaced(self) -> list[str]:
         """Show and apply the preferences after all of them changed. Returns

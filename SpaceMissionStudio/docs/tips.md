@@ -145,7 +145,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Logs | Text | `~/.spacemissionstudio/logs/` |
 | Network log | Text, one line for each network use that the app allowed or refused | `~/.spacemissionstudio/logs/network.log` |
 | Offline choice | JSON | `~/.spacemissionstudio/network.json` (**Settings › Network**) |
-| Preferences and your own shortcuts | JSON | **Settings › Back up and reset › Save to a file...** |
+| Settings of the app and your own shortcuts | JSON | **Settings › Back up and reset › Save to a file...** |
 
 ## Other tools
 

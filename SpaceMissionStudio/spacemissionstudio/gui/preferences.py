@@ -72,7 +72,7 @@ PLOT_SIZES = {"standard": ("Standard (PNG: 1400 x 900 px)", (700, 450)),
               "wide": ("Wide (PNG: 2000 x 900 px)", (1000, 450)),
               "large": ("Large (PNG: 2400 x 1500 px)", (1200, 750))}
 
-FILE_FORMAT = "spacemissionstudio-preferences"
+FILE_FORMAT = "spacemissionstudio-settings"
 FILE_VERSION = 1
 _MAX_FILE_BYTES = 1024 * 1024  # [byte] a larger file is no preferences file
 _SHORTCUTS = "shortcuts"
@@ -234,17 +234,17 @@ def read_file(path: Path) -> tuple[dict, dict[str, str], list[str]]:
     :class:`PreferencesError` when it is no preferences file."""
     try:
         if Path(path).stat().st_size > _MAX_FILE_BYTES:
-            raise PreferencesError(f"{Path(path).name} is too large for a preferences file")
+            raise PreferencesError(f"{Path(path).name} is too large for a settings file")
         record = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError) as exc:
         raise PreferencesError(f"{Path(path).name} cannot be read: {exc}") from exc
     if not isinstance(record, dict) or record.get("format") != FILE_FORMAT:
-        raise PreferencesError(f"{Path(path).name} is not a preferences file of SpaceMissionStudio")
+        raise PreferencesError(f"{Path(path).name} is not a settings file of SpaceMissionStudio")
     if record.get("version") != FILE_VERSION:
         raise PreferencesError(f"{Path(path).name} is from a newer version of SpaceMissionStudio")
     entries, own = record.get("preferences", {}), record.get("shortcuts", {})
     if not isinstance(entries, dict) or not isinstance(own, dict):
-        raise PreferencesError(f"{Path(path).name} is damaged: its preferences are not a list of names and values")
+        raise PreferencesError(f"{Path(path).name} is damaged: its settings are not a list of names and values")
     chosen, left_out = {}, []
     for key, given in entries.items():
         preference = PREFERENCES.get(key)

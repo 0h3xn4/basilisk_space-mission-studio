@@ -117,9 +117,9 @@ def test_the_preferences_file_carries_choices_and_shortcuts_to_another_computer(
 
 
 @pytest.mark.parametrize("text, reason", [
-    ("not json", "cannot be read"), ("[]", "not a preferences file"), ('{"format": "other"}', "not a preferences file"),
-    ('{"format": "spacemissionstudio-preferences", "version": 2}', "newer version"),
-    ('{"format": "spacemissionstudio-preferences", "version": 1, "preferences": 3}', "damaged"),
+    ("not json", "cannot be read"), ("[]", "not a settings file"), ('{"format": "other"}', "not a settings file"),
+    ('{"format": "spacemissionstudio-settings", "version": 2}', "newer version"),
+    ('{"format": "spacemissionstudio-settings", "version": 1, "preferences": 3}', "damaged"),
     ("[" * 200000, "cannot be read"), (" " * 2_000_000, "too large")])
 def test_a_file_that_is_no_preferences_file_changes_nothing(tmp_path, text, reason):
     """The load is refused with the reason, and each preference stays as it was."""

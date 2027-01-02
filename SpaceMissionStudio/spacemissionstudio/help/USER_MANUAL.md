@@ -483,7 +483,7 @@ top to bottom:
 | **Software** | The flight software: its modules and pointing modes, its export, tests of your own firmware and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
-| **Settings** | Your preferences: the look, start and files, runs, plots, layout, keys, reference data and network ([Settings](#settings)) | `Ctrl+,` |
+| **Settings** | The settings of the app: the look, start and files, runs, plots, layout, keys, reference data and network ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
 The last button of the rail shows the areas as icons only, or with
@@ -624,7 +624,7 @@ it.
 
 ### Settings
 
-**Settings** holds your preferences for the app. To open it, use one of
+**Settings** holds the settings of the app. To open it, use one of
 these:
 
 - **Settings** at the foot of the Start column of **Home**;
@@ -633,7 +633,7 @@ these:
 - the command palette (`Ctrl+K`), which also finds each setting by its
   name or by a word of it.
 
-A preference belongs to the app on this computer. It changes no scenario
+A setting here belongs to the app on this computer. It changes no scenario
 file and no number of a run. The list at the left goes to a section.
 **Find a setting** keeps only the sections that have the words you type.
 The sections are:
@@ -642,18 +642,18 @@ The sections are:
 |---|---|
 | **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. |
 | **Start and files** | **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. **Your files**: the folder where the first **Open**, **Save as** or export after a start looks. Empty: your documents. Later, each dialog starts in the folder used last |
-| **Runs** | What happens around a run: see [Preferences for runs](#preferences-for-runs) |
-| **Plots** | The units, the time axis and the exported images: see [Preferences for plots](#preferences-for-plots) |
+| **Runs** | What happens around a run: see [Settings for runs](#settings-for-runs) |
+| **Plots** | The units, the time axis and the exported images: see [Settings for plots](#settings-for-plots) |
 | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. Then **Reset layout** |
 | **Keyboard** | Each shortcut, by category, and [your own shortcuts](#your-own-shortcuts). `Ctrl+C` copies the rows that you select |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
 | **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. The app builds your firmware with it on **Software › Firmware** |
-| **Back up and reset** | Your preferences as a file, and back to the defaults: see [Back up and reset](#back-up-and-reset) |
+| **Back up and reset** | Your settings as a file, and back to the defaults: see [Back up and reset](#back-up-and-reset) |
 | **About** | The version and the licence. **Disclaimer and sources...** shows what the results are not for, and where the engine, the data and the methods come from. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
 
-#### Preferences for runs
+#### Settings for runs
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -668,7 +668,7 @@ The cores that you keep free apply to the batches that you start in the
 app. For a batch of the command line, set the environment variable
 `SPACEMISSIONSTUDIO_CORES_FREE` to the number of cores.
 
-#### Preferences for plots
+#### Settings for plots
 
 These settings are for **Results › Plots**:
 
@@ -708,12 +708,12 @@ refuses keys that already have a use, and says which.
 
 #### Back up and reset
 
-- **Save to a file...** writes your preferences and your own shortcuts to
+- **Save to a file...** writes your settings and your own shortcuts to
   a JSON file. The file leaves out what belongs to one computer: the
   folder for your files, the plot drawing, the compiler, the offline
   choice and your name.
-- **Load from a file...** takes the preferences and the shortcuts of such
-  a file in place of yours. A preference that the file does not name goes
+- **Load from a file...** takes the settings and the shortcuts of such
+  a file in place of yours. A setting that the file does not name goes
   back to its default. The app checks each value, and names what it left
   out.
 - **Reset to defaults...** puts **Appearance**, **Start and files**,

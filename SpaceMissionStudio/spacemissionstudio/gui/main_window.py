@@ -1050,7 +1050,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._update_undo_actions()
         add("edit.settings", "Se&ttings...", self._go_settings, category="Edit", area="settings",
             shortcut="Ctrl+,", keywords=("preferences", "options"),
-            tip="Your preferences: appearance, files, runs, plots, layout, shortcuts, reference data and "
+            tip="The settings of the app: appearance, files, runs, plots, layout, shortcuts, reference data and "
                 "network.")
 
         # One Run (docs/ux-audit.md U-18, decision 3): Run starts the run

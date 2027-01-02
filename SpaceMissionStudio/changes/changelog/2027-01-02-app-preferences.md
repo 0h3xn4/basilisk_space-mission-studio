@@ -1,6 +1,6 @@
 ### Added
 
-- **Settings with preferences that change how the app works** (PREF-1 to
+- **Settings that change how the app works** (PREF-1 to
   PREF-8). Settings has a list of its sections, **Find a setting**, and a
   button on Home. The command palette finds each setting by name. New:
   - **Start and files:** the folder for your files, where the first Open,
@@ -15,10 +15,10 @@
     exported plots.
   - **Keyboard:** a shortcut of your own for any command. The shortcuts
     of the app keep working.
-  - **Back up and reset:** your preferences to and from a file, and back
+  - **Back up and reset:** your settings to and from a file, and back
     to the defaults.
 
-  Each default is what the app did before. No preference changes a
+  Each default is what the app did before. No setting here changes a
   scenario file or a number of a run.
 
 ### Changed
