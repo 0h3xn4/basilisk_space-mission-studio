@@ -42,6 +42,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
+from . import file_places
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
@@ -271,7 +272,7 @@ class FirmwareWizard(QDialog):
         self.next_button.setEnabled(bool(self.choices))
 
     def _on_browse(self) -> None:
-        start = str(self.scenario_path.parent) if self.scenario_path is not None else str(Path.home())
+        start = str(self.scenario_path.parent) if self.scenario_path is not None else str(file_places.home())
         chosen = QFileDialog.getExistingDirectory(self, "The folder of your C files", start)
         if chosen:
             self.folder_edit.setText(chosen)

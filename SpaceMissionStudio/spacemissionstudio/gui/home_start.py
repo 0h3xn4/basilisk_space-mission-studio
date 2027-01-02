@@ -280,7 +280,7 @@ class LearnSection(QWidget):
         header.addStretch(1)
         self.hide_button = QPushButton("Hide")
         set_role(self.hide_button, variant="ghost")
-        self.hide_button.setToolTip("Hide Learn on Home; Settings › Layout shows it again")
+        self.hide_button.setToolTip("Hide Learn on Home; Settings › Start and files shows it again")
         self.hide_button.clicked.connect(self.hide_requested)
         header.addWidget(self.hide_button)
         column.addLayout(header)

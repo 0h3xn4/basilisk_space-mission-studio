@@ -54,7 +54,7 @@ from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QSizePolicy, QVBoxLayout, QWidget)
 
-from . import export_log
+from . import export_log, file_places
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
 from .field_text import mode_label
 from ..fil.diagnostics import build_summary
@@ -508,7 +508,7 @@ class FlightSoftwareWidget(QWidget):
 
     def choose_folder(self, name: str) -> Path | None:
         """Asks for the export folder (tests replace this)."""
-        start = self._folder_of(name) or ((self._base_dir or Path.home()) / f"fsw_{name}")
+        start = self._folder_of(name) or ((self._base_dir or file_places.home()) / f"fsw_{name}")
         chosen = QFileDialog.getExistingDirectory(self, f"Export the flight software of {name} into", str(start))
         return Path(chosen) if chosen else None
 

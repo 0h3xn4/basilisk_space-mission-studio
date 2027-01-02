@@ -435,12 +435,12 @@ class DocumentMixin:
 
     def on_save_as(self) -> None:
         # The dialog proposes a name: the file's own, in its folder; from a template or for a new scenario, the
-        # template's file name or the scenario's name, in the home folder.
+        # template's file name or the scenario's name, in the folder for the user's files (Settings).
         if self._current_path is None:
             name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", self.scenario_editor.name_edit.text()).strip(" .")
-            start = str(Path.home() / f"{name or 'scenario'}.json")
+            start = str(file_places.home() / f"{name or 'scenario'}.json")
         else:
-            start = str(Path.home() / self._current_path.name if _is_template(self._current_path) else self._current_path)
+            start = str(file_places.home() / self._current_path.name if _is_template(self._current_path) else self._current_path)
         path_str, _selected_filter = QFileDialog.getSaveFileName(self, "Save scenario as", start, _FILE_FILTER)
         if not path_str:
             return

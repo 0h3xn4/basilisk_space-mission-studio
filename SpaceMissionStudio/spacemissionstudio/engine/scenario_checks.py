@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 from dataclasses import dataclass
 from datetime import timedelta, UTC
 from pathlib import Path
@@ -55,7 +56,7 @@ from ..durations import duration_text
 from ..schema.arms import all_segments
 from ..schema.command import is_finite_burn, runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS, usable_thread_count
+from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS, usable_cpu_count, usable_thread_count
 from . import environment_models, geodesy, small_bodies, time_system, tle
 from .findings import Finding
 
@@ -930,10 +931,13 @@ def _monte_carlo_warnings(scenario) -> list[str]:
     config = scenario.monte_carlo
     if not config.enabled or usable_thread_count(config.thread_count) >= config.thread_count:
         return []
-    return [Finding(f"Monte Carlo asks for {config.thread_count} processes; this computer has "
-                    f"{usable_thread_count(config.thread_count)} CPUs, so it runs that many at once",
+    usable = usable_thread_count(config.thread_count)
+    free = (os.cpu_count() or 1) - usable_cpu_count()
+    has = f"{usable} CPUs" if free <= 0 else f"{usable} CPUs for it (Settings › Runs keeps {free} free)"
+    return [Finding(f"Monte Carlo asks for {config.thread_count} processes; this computer has {has}, so it runs "
+                    "that many at once",
                     "monte_carlo.processes", actual=f"{config.thread_count} processes",
-                    limit=f"{usable_thread_count(config.thread_count)} CPUs")]
+                    limit=f"{usable} CPUs")]
 
 
 # The dispersions that draw an absolute value of a spacecraft field (Monte Carlo plan B6, decision

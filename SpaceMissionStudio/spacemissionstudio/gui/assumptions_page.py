@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLin
 
 from ..config import files, models, registry
 from ..config.registry import ConfigError, Configuration
-from . import units
+from . import file_places, units
 from .data_table import DataTable, Row
 from .field_text import area_label, parameter_label
 from .theme import SPACE, set_role
@@ -197,11 +197,11 @@ class AssumptionsPage(QWidget):
         self.config_file_changed.emit(name)
 
     def _ask_open_path(self) -> str:
-        start = str(self._base_dir() or Path.home())
+        start = str(self._base_dir() or file_places.home())
         return QFileDialog.getOpenFileName(self, "Configuration file", start, "YAML (*.yaml *.yml)")[0]
 
     def _ask_save_path(self) -> str:
-        start = str((self._base_dir() or Path.home()) / "project.yaml")
+        start = str((self._base_dir() or file_places.home()) / "project.yaml")
         return QFileDialog.getSaveFileName(self, "New configuration file", start, "YAML (*.yaml *.yml)")[0]
 
     def _on_choose(self) -> None:

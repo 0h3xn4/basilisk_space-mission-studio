@@ -64,11 +64,12 @@ def update_sweep_tab(window, scenario=None) -> None:
         window.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
 
 
-def show_sweep_tab(window) -> None:
+def show_sweep_tab(window, show=None) -> None:
+    """Results › Sweep in view, through ``show`` when given (MainWindow._show_run_view)."""
     update_sweep_tab(window)
     if window.results_views.indexOf(window.sweep_results_widget) < 0:
         window.results_views.addTab(window.sweep_results_widget, "Sweep")
-    window.show_view(window.sweep_results_widget)
+    (show or window.show_view)(window.sweep_results_widget)
 
 
 def run_sweep(window) -> None:
@@ -153,7 +154,7 @@ def on_finished(window, run) -> None:
         if problem:
             report(window, f"The sweep ran, but its file cannot be read: {problem}", kind="warning")
         else:
-            show_sweep_tab(window)
+            show_sweep_tab(window, window._show_run_view)
     except Exception:  # noqa: BLE001 -- the sweep itself DID finish; never hide that behind a GUI bug
         logging.getLogger(__name__).exception("Sweep finished, but showing it failed")
 

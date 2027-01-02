@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayo
                                QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
 from ..model3d import mass_report, measure
+from . import file_places
 from .data_table import DataTable, Row
 from .feedback import report as say
 from .model_worker import BACKGROUND_PARTS, BACKGROUND_TRIANGLES, SerialWorker, triangle_count
@@ -242,7 +243,7 @@ class MassReportTab(QWidget):
     # -- actions ----------------------------------------------------------------------------------------------
 
     def _start_dir(self) -> Path:
-        return Path(self._base_dir) if self._base_dir else Path.home()
+        return Path(self._base_dir) if self._base_dir else file_places.home()
 
     def _on_export(self) -> None:
         start = str(self._start_dir() / f"{self._spacecraft or 'model'}-mass.json")

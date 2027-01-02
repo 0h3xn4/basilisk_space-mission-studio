@@ -16,9 +16,16 @@
 #
 #
 
-"""The Settings area (UI overhaul plan §5.2): appearance, reference data,
-network, change history, firmware, layout, the keyboard shortcuts and
-about, each a section of one page.
+"""The Settings area (UI overhaul plan §5.2): every preference of the app,
+each section under the other on one page. The list of the sections at the
+left goes to one and follows the scrolling; **Find a setting** above it
+keeps the sections that hold the words typed (decision PREF-1). A page too
+narrow for both leaves the list out.
+
+This module has the page, Appearance, Reference data, Network, Change
+history, Firmware, Layout and About. Start and files, Runs, Plots, and Back
+up and reset are in :mod:`gui.settings_preferences`, Keyboard in
+:mod:`gui.settings_shortcuts`.
 
 Every command is one of the window's action registry (:mod:`gui.actions`)
 and looks like the control it is (UI audit UI-11): the theme a segmented
@@ -41,15 +48,18 @@ from __future__ import annotations
 
 import weakref
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+from dataclasses import dataclass
+
+from PySide6.QtCore import QEvent, QPoint, Qt, QThread, QTimer, Signal
+from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QListWidget, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import history, network
-from . import export_settings, home_settings, units, webengine_setup
 from .background_threads import start_detached
 from .data_table import DataTable, Row
-from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, largest_fitting_ui_scale, reduce_motion,
+from .settings_preferences import PreferenceSections
+from .settings_shortcuts import ShortcutSection
+from .theme import (CONTENT_MAX_WIDTH_PX, PAGE_TREE_WIDTH, ROW_HEIGHT, SPACE, UI_SCALES, largest_fitting_ui_scale, reduce_motion,
                     set_reduce_motion, set_role, set_ui_scale_setting, ui_scale_setting)
 from .value_sheet import ValueTable
 from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, connect_while_alive, finish_form
@@ -83,6 +93,13 @@ def set_trace_tip_shown(shown: bool) -> None:
 _SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("appearance", "Appearance", "The theme applies at once, to every open view; the UI scale when the app "
                                  "starts again (Restart now)."),
+    ("files", "Start and files", "What the app shows first, and where it looks for your files."),
+    ("runs", "Runs", "What happens around a run. None of these changes a number of its results."),
+    ("plots", "Plots", "How Results › Plots shows and exports plots. The numbers and the CSV files stay the same."),
+    ("layout", "Layout", "The navigation rail, the inspector and the Problems panel; Reset layout puts them "
+                         "back as a new window has them."),
+    ("keyboard", "Keyboard", "Every command with a shortcut. Ctrl+K finds any command by name. Give a command that "
+                             "you use often a shortcut of your own: the app's shortcuts keep working."),
     ("reference_data", "Reference data", "The SPICE kernels, gravity fields, magnetic model, space weather and "
                                          "Earth orientation files, with their sources, dates and checksums."),
     ("network", "Network", "SpaceMissionStudio reaches the network only for a download you start, and "
@@ -92,11 +109,13 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
                                   "it too. Empty: your user name."),
     ("firmware", "Firmware", "The C compiler that builds your firmware for firmware in the loop (FIL). "
                              "Automatic: the first compiler that passes the probe, in the order of the manual."),
-    ("layout", "Layout", "The navigation rail, the inspector and the Problems panel; Reset layout puts them "
-                         "back as a new window has them."),
-    ("keyboard", "Keyboard", "Every command with a shortcut. Ctrl+K finds any command by name."),
+    ("backup", "Back up and reset", "Your preferences are in the app's settings on this computer, not in your "
+                                    "scenarios. Take them to another computer in a file, or go back to the "
+                                    "defaults. A file leaves out what belongs to one computer: the folder of your "
+                                    "files, the plot drawing, the compiler, the offline choice and your name."),
     ("about", "About", ""),
 )
+_NAV_FROM_WIDTH_PX = 760  # [px] a page narrower than this has no room for the list of the sections
 
 # The theme's segments: (command, label)
 _THEMES = (("view.theme.system", "System"), ("view.theme.light", "Light"), ("view.theme.dark", "Dark"),
@@ -108,8 +127,6 @@ _LAYOUT_ROWS = (
     ("Status bar", (("view.status_details", "All details"),)),
     ("Navigation rail", (("view.rail_icons", "Icons only"),)),
 )
-
-_SHORTCUT_HEADERS = ("Category", "Command", "Shortcut")
 
 _COMPILER_HEADERS = ("Compiler", "Found by", "Target", "Probe", "Path")
 _PROBE_COLUMN = 3
@@ -210,10 +227,34 @@ def ui_scale_fit_text(widget: QWidget) -> str:
     return f"On this screen the window fits up to {largest} %."
 
 
-class SettingsPage(QScrollArea):
-    """The settings, one section under the other."""
+@dataclass(frozen=True)
+class Setting:
+    """One row of a section, for the command palette."""
 
-    learn_shown_changed = Signal(bool)  # Layout › Home › Learn: MainWindow shows or hides it on Home
+    section: str  # the section's key
+    label: str  # "Saved runs"
+    words: str  # what its controls say
+    widget: QWidget
+
+
+def _words_of(widget: QWidget, tooltips: bool = True) -> str:
+    """What ``widget`` and the controls in it say: labels, entries and, with ``tooltips``, those."""
+    words = []
+    for part in (widget, *widget.findChildren(QWidget)):
+        if isinstance(part, (QLabel, QAbstractButton)):
+            words.append(part.text().replace("&", ""))
+        if isinstance(part, QComboBox):
+            words += [part.itemText(index) for index in range(part.count())]
+        if tooltips:
+            words.append(part.toolTip())
+    return " ".join(word for word in words if word)
+
+
+class SettingsPage(PreferenceSections, ShortcutSection, QScrollArea):
+    """The settings, one section under the other, and the list of them."""
+
+    learn_shown_changed = Signal(bool)  # Start and files › Home › Learn: MainWindow shows or hides it on Home
+    preference_changed = Signal(str)  # a key of gui.preferences, "" for all of them: MainWindow applies it
 
     def __init__(self, commands, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -228,33 +269,190 @@ class SettingsPage(QScrollArea):
         self._layout.setContentsMargins(SPACE["xl"], SPACE["lg"], SPACE["xl"], SPACE["lg"])
         self._layout.setSpacing(SPACE["sm"])
         self.section_titles: dict[str, QLabel] = {}
+        self.section_parts: dict[str, QWidget] = {}  # a section's heading and rows: hidden while not found
         # Each command's control: an ActionButton, a theme segment or an ActionCheckBox.
         self.buttons: dict[str, QWidget] = {}
+        self.preference_controls: dict[str, QWidget] = {}  # a key of gui.preferences -> its list or check box
+        page_layout = self._layout
         for key, title, text in _SECTIONS:
-            if self.section_titles:
-                self._layout.addSpacing(SPACE["lg"])
+            part = QWidget()
+            self._layout = QVBoxLayout(part)  # where the section's rows go
+            self._layout.setContentsMargins(0, 0, 0, SPACE["lg"])
+            self._layout.setSpacing(SPACE["sm"])
             heading = set_role(QLabel(title), role="section-title")
             heading.setObjectName(f"settings_{key}")
             self.section_titles[key] = heading
+            self.section_parts[key] = part
             self._layout.addWidget(heading)
             if text:
                 line = set_role(QLabel(text), tone="secondary")
                 line.setWordWrap(True)
                 self._layout.addWidget(line)
             getattr(self, f"_build_{key}")()
+            page_layout.addWidget(part)
+        self._layout = page_layout
+        self.nothing_found = set_role(QLabel(""), tone="secondary")
+        self.nothing_found.setWordWrap(True)
+        self.nothing_found.hide()
+        self._layout.addWidget(self.nothing_found)
         self._layout.addStretch(1)
         finish_form(body)  # one label column, fields at their widths (UI audit B6)
+        self._build_list()
 
     def sections(self) -> list[tuple[str, str]]:
         """(key, title) of each section, in order."""
         return [(key, title) for key, title, _text in _SECTIONS]
 
+    def settings(self) -> list[Setting]:
+        """Each labelled row of the page, for the command palette."""
+        found = []
+        for key, part in self.section_parts.items():
+            for form in part.findChildren(QFormLayout):
+                for row in range(form.rowCount()):
+                    label = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
+                    field = form.itemAt(row, QFormLayout.ItemRole.FieldRole)
+                    if label is None or field is None or not label.widget().text():
+                        continue
+                    found.append(Setting(key, label.widget().text(), _words_of(field.widget(), tooltips=False),
+                                         field.widget()))
+        return found
+
     def show_section(self, key: str) -> None:
         """Scroll ``key``'s section to the top and refresh what it lists."""
         if key == "keyboard":
             self.refresh_shortcuts()
-        heading = self.section_titles[key]
-        self.verticalScrollBar().setValue(heading.y() - SPACE["sm"])
+        elif key == "runs":
+            self.refresh_saved_runs()
+        if self.section_parts[key].isHidden():
+            self.find_edit.clear()
+        self._aim(key)
+
+    def _aim(self, key: str, widget: QWidget | None = None) -> None:
+        """Scroll to ``key``'s section, and to ``widget`` in it: now, and
+        again once a page that was not on show, or hid sections, is laid
+        out, unless the user scrolled in between."""
+        self._goal = (key, widget)
+        self._scroll_to_goal()
+        self._aim_timer.start()
+
+    def _scroll_to_goal(self) -> None:
+        if self._goal is None:
+            return
+        key, widget = self._goal
+        self._scrolling = True  # a last, short section cannot reach the top: the list still shows it
+        self.verticalScrollBar().setValue(self._top_of(key) - SPACE["sm"])
+        if widget is not None:
+            self.ensureWidgetVisible(widget)
+        self._scrolling = False
+        self._mark_section(key)
+
+    def show_setting(self, setting: Setting) -> None:
+        """Go to ``setting`` and put the keyboard focus on its control."""
+        self.show_section(setting.section)
+        self._aim(setting.section, setting.widget)
+        controls = [setting.widget, *setting.widget.findChildren(QWidget)]
+        control = next((c for c in controls if c.isEnabled() and c.focusPolicy() & Qt.FocusPolicy.TabFocus), None)
+        if control is not None:
+            self._scrolling = True  # Qt scrolls to the focus
+            control.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            self._scrolling = False
+
+    # -- the list of the sections ------------------------------------------------------------------
+    def _build_list(self) -> None:
+        """Find a setting and the sections, in the margin left of the page."""
+        self.section_list_box = QWidget(self)
+        layout = QVBoxLayout(self.section_list_box)
+        layout.setContentsMargins(SPACE["lg"], SPACE["lg"], 0, SPACE["lg"])
+        layout.setSpacing(SPACE["sm"])
+        self.find_edit = QLineEdit()
+        self.find_edit.setPlaceholderText("Find a setting")
+        self.find_edit.setAccessibleName("Find a setting")
+        self.find_edit.setToolTip("Show the sections whose settings have these words")
+        self.find_edit.textChanged.connect(self._on_find)
+        layout.addWidget(self.find_edit)
+        self.section_list = QListWidget()
+        self.section_list.setAccessibleName("Sections of the settings")
+        self.section_list.addItems([title for _key, title, _text in _SECTIONS])
+        self.section_list.setCurrentRow(0)
+        self.section_list.currentRowChanged.connect(self._on_section_chosen)
+        self.section_list.itemClicked.connect(lambda item: self._on_section_chosen(self.section_list.row(item)))
+        layout.addWidget(self.section_list)
+        self._scrolling = False  # show_section scrolls, not the user
+        self._goal: tuple[str, QWidget | None] | None = None  # where _aim goes
+        self._aim_timer = QTimer(self)
+        self._aim_timer.setSingleShot(True)
+        self._aim_timer.setInterval(50)  # [ms] after the layouts and the form grid settled
+        self._aim_timer.timeout.connect(self._scroll_to_goal)
+        self.verticalScrollBar().valueChanged.connect(self._on_scrolled)
+        self._place_list()
+
+    def _place_list(self) -> None:
+        """The list beside the page, or none when the page is narrow."""
+        room = self.width() >= _NAV_FROM_WIDTH_PX
+        width = PAGE_TREE_WIDTH["min"] + SPACE["lg"] if room else 0
+        if self.viewportMargins().left() != width:
+            self.setViewportMargins(width, 0, 0, 0)
+        frame = self.contentsRect()
+        self.section_list_box.setGeometry(frame.left(), frame.top(), width, frame.height())
+        self.section_list_box.setVisible(room)
+        if not room and self.find_edit.text():
+            self.find_edit.clear()  # no section stays hidden by words that nobody sees
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().resizeEvent(event)
+        if hasattr(self, "section_list_box"):
+            self._place_list()
+
+    def changeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(self, "section_list"):
+            self.section_list.doItemsLayout()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().showEvent(event)
+        self.section_list.doItemsLayout()  # the rows got their height before the style sheet reached them
+        self.refresh_saved_runs()
+
+    def _top_of(self, key: str) -> int:
+        """[px] where ``key``'s heading is on the page."""
+        return self.section_titles[key].mapTo(self.widget(), QPoint(0, 0)).y()
+
+    def _mark_section(self, key: str) -> None:
+        self.section_list.blockSignals(True)
+        self.section_list.setCurrentRow(list(self.section_parts).index(key))
+        self.section_list.blockSignals(False)
+
+    def _on_section_chosen(self, row: int) -> None:
+        if row >= 0:
+            self.show_section(list(self.section_parts)[row])
+
+    def _on_scrolled(self, value: int) -> None:
+        """The list follows: the last section whose heading is at the top or above."""
+        if self._scrolling:
+            return
+        self._goal = None
+        shown = [key for key, part in self.section_parts.items() if not part.isHidden()]
+        passed = [key for key in shown if self._top_of(key) <= value + SPACE["xl"]]
+        if shown:
+            self._mark_section(passed[-1] if passed else shown[0])
+
+    def _on_find(self, text: str) -> None:
+        """Keep the sections that have every word of ``text``."""
+        words = text.lower().split()
+        shown = []
+        for key, title, about in _SECTIONS:
+            part = self.section_parts[key]
+            says = f"{title} {about} {_words_of(part)}".lower() if words else ""
+            if words and key == "keyboard":
+                says += " ".join(self._command_names()).lower()
+            part.setVisible(all(word in says for word in words))
+            self.section_list.setRowHidden(list(self.section_parts).index(key), part.isHidden())
+            if not part.isHidden():
+                shown.append(key)
+        self.nothing_found.setVisible(not shown)
+        self.nothing_found.setText(f"No setting has “{text.strip()}”. Ctrl+K finds commands and pages.")
+        if shown:
+            self._aim(shown[0])
 
     # -- building blocks -----------------------------------------------------------------------
     def _form(self) -> QFormLayout:
@@ -278,15 +476,15 @@ class SettingsPage(QScrollArea):
 
     @staticmethod
     def _holder(*widgets: QWidget, row: bool = True) -> QWidget:
-        """``widgets`` as one field: side by side (``row``, a stretch after
-        them) or one under the other."""
+        """``widgets`` as one field: side by side (``row``; a path takes the
+        room there is, else a stretch is after them) or one under the other."""
         holder = QWidget()
         layout = QHBoxLayout(holder) if row else QVBoxLayout(holder)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["sm"] if row else SPACE["xs"])
         for widget in widgets:
-            layout.addWidget(widget)
-        if row:
+            layout.addWidget(widget, int(isinstance(widget, QLineEdit)))
+        if row and not any(isinstance(widget, QLineEdit) for widget in widgets):
             layout.addStretch(1)
         return holder
 
@@ -343,50 +541,23 @@ class SettingsPage(QScrollArea):
         self.reduce_motion.setChecked(reduce_motion())
         self.reduce_motion.toggled.connect(set_reduce_motion)
         form.addRow("Motion", self.reduce_motion)
-        self.trace_tip = QCheckBox("After the next run, the tip on how a number was computed")
-        self.trace_tip.setToolTip(f"Once per user: \"{TRACE_TIP}\"")
-        self.trace_tip.setChecked(not trace_tip_shown())
-        self.trace_tip.toggled.connect(lambda on: set_trace_tip_shown(not on))
-        form.addRow("Tips", self.trace_tip)
-        self.plot_units = ComboBox()
-        for value, text in units.PLOT_UNITS:
-            self.plot_units.addItem(text, value)
-        self.plot_units.setCurrentIndex(self.plot_units.findData(units.plot_units()))
-        self.plot_units.setToolTip("The units the plots and the run comparison show. Display units: altitudes, "
-                                   "semi-major axes and distances in km, position in m, velocity and delta-V in "
-                                   "m/s, angles in degrees, elapsed time in hours. As recorded: the values as "
-                                   "recorded and exported (SI: m, rad, s). The exports are always SI.")
-        self.plot_units.setAccessibleName("Plot units")
-        self.plot_units.currentIndexChanged.connect(self._on_plot_units)
-        self.plot_units_note = set_role(QLabel(""), tone="secondary")
-        form.addRow("Plot units", self._holder(self.plot_units, self.plot_units_note))
-        # The visible provenance footer of exported plot images (audit 2026-12 HF-11, on by default).
-        self.plot_footer = QCheckBox("A footer that names the run under each exported plot image")
-        self.plot_footer.setToolTip("Save PNG, Save SVG and Export all add a band with the scenario and its file, "
-                                    "the run and when it ran (UTC), the tool and Basilisk versions and the start "
-                                    "of the scenario's SHA-256, so a pasted copy can still be traced. The full "
-                                    "record is always inside the file as well.")
-        self.plot_footer.setAccessibleName("Exported plot footer")
-        self.plot_footer.setChecked(export_settings.plot_footer())
-        self.plot_footer.toggled.connect(export_settings.set_plot_footer)
-        form.addRow("Exported plots", self.plot_footer)
-        # Plots that stay blank on a machine without a usable GPU compositor (audit 2026-12 UX-06).
-        self.software_plots = QCheckBox("Draw plots without GPU compositing")
-        self.software_plots.setToolTip("For a virtual machine, a remote desktop or a graphics driver on which the "
-                                       "plots stay blank. Applies at the next start.")
-        self.software_plots.setAccessibleName("Draw plots without GPU compositing")
-        self.software_plots.setChecked(webengine_setup.software_plots())
-        self.software_plots.toggled.connect(self._on_software_plots)
-        self.software_plots_note = set_role(QLabel(""), tone="secondary")
-        form.addRow("Plot drawing", self._holder(self.software_plots, self.software_plots_note))
 
-    def _on_plot_units(self, index: int) -> None:
-        units.set_plot_units(self.plot_units.itemData(index))
-        self.plot_units_note.setText("Applies to the plots drawn next.")
+    def _trace_tip_box(self) -> QCheckBox:
+        """Settings › Runs › Tips: the tip on traces once more."""
+        box = QCheckBox("After the next run, the tip on how a number was computed")
+        box.setToolTip(f"Once per user: \"{TRACE_TIP}\"")
+        box.setChecked(not trace_tip_shown())
+        box.toggled.connect(lambda on: set_trace_tip_shown(not on))
+        return box
 
-    def _on_software_plots(self, on: bool) -> None:
-        webengine_setup.set_software_plots(on)
-        self.software_plots_note.setText("Applies at the next start.")
+    def refresh_appearance(self) -> None:
+        """UI scale and Motion as kept; the theme follows its command."""
+        index = UI_SCALES.index(ui_scale_setting())
+        if index != self.ui_scale.currentIndex():
+            self.ui_scale.setCurrentIndex(index)  # with its note and Restart now
+        self.reduce_motion.blockSignals(True)
+        self.reduce_motion.setChecked(reduce_motion())
+        self.reduce_motion.blockSignals(False)
 
     def _on_ui_scale(self, index: int) -> None:
         set_ui_scale_setting(self.ui_scale.itemData(index))
@@ -602,51 +773,7 @@ class SettingsPage(QScrollArea):
         for label, boxes in _LAYOUT_ROWS:
             form.addRow(label, self._holder(*(self._check_box(command_id, text) for command_id, text in boxes),
                                             row=False))
-        # Home (home screen review 2026-12, rule 3): skip it at start, and show or hide its Learn section.
-        self.at_start = ComboBox()  # the wheel does not change it
-        for value, text in home_settings.START_CHOICES:
-            self.at_start.addItem(text, value)
-        self.at_start.setAccessibleName("At start")
-        self.at_start.setToolTip("What SpaceMissionStudio shows when it starts: Home, or the scenario you opened or "
-                                 "saved last, opened again. A file given on the command line always opens.")
-        self.at_start.currentIndexChanged.connect(self._on_at_start)
-        form.addRow("At start", self._holder(self.at_start))
-        self.learn_check = QCheckBox("Learn (the manual, shortcuts and palette)")
-        self.learn_check.setToolTip("Home's folded Learn section at the foot of its Start column")
-        self.learn_check.toggled.connect(self.learn_shown_changed)
-        form.addRow("Home", self._holder(self.learn_check, row=False))
-        self.refresh_home_choices()
         self._row(("view.reset_layout",))
-
-    def refresh_home_choices(self) -> None:
-        """The two Home rows from the settings (Learn's Hide on Home changes one)."""
-        self.at_start.blockSignals(True)
-        self.at_start.setCurrentIndex(max(0, self.at_start.findData(home_settings.at_start())))
-        self.at_start.blockSignals(False)
-        self.learn_check.blockSignals(True)
-        self.learn_check.setChecked(not home_settings.learn_hidden())
-        self.learn_check.blockSignals(False)
-
-    def _on_at_start(self, _index: int) -> None:
-        home_settings.set_at_start(self.at_start.currentData())
-
-    def _build_keyboard(self) -> None:
-        # A DataTable (UI-33): the columns fill the width, the last one the
-        # rest; headings left; no grid lines; the keys in the monospace font.
-        self.shortcuts_table = DataTable("No command has a shortcut.")
-        self._layout.addWidget(self.shortcuts_table)
-        self.refresh_shortcuts()
-
-    def refresh_shortcuts(self) -> None:
-        """The table again from the registry."""
-        commands = self._commands()
-        rows = commands.shortcut_rows() if commands is not None else []
-        table = self.shortcuts_table
-        table.set_table(_SHORTCUT_HEADERS, [Row(list(values)) for values in rows], stretch=len(_SHORTCUT_HEADERS) - 1,
-                        code=(len(_SHORTCUT_HEADERS) - 1,))
-        table.view.verticalHeader().setDefaultSectionSize(ROW_HEIGHT)
-        # Every row in view: the page scrolls, not the table.
-        table.fit_rows()
 
     def _build_about(self) -> None:
         import spacemissionstudio

@@ -31,6 +31,7 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from . import file_places
 from .theme import SPACE, set_role
 
 
@@ -68,7 +69,7 @@ class _ProgramLine(QWidget):
 
     def _on_browse(self) -> None:
         chosen, _ = QFileDialog.getOpenFileName(self, f"The flight-software program of {self.spacecraft}",
-                                                self.path_edit.text().strip() or str(self.folder or Path.home()))
+                                                self.path_edit.text().strip() or str(self.folder or file_places.home()))
         if chosen:
             self.path_edit.setText(chosen)
 

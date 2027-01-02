@@ -50,9 +50,16 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from ..engine import run_store
 from ..engine.results import ResultSet
+from . import preferences
 from .background_threads import start_detached
 
 logger = logging.getLogger(__name__)
+
+
+def store_limits() -> tuple[int, int]:
+    """(runs, bytes) that the store keeps: the user's choice (Settings › Runs, decision PREF-4)."""
+    return preferences.value(preferences.KEEP_RUNS), preferences.value(preferences.KEEP_GB) * 1024 ** 3
+
 
 MAX_RUNS = 5  # runs whose series stay in memory (all of them without a store)
 SAVE_DELAY_MS = 1000  # [ms] after a run ends, its save starts (its views are shown by then)
@@ -186,7 +193,7 @@ class _SaveWorker(QThread):
             logger.exception("Saving the run failed")
             error = f"Could not save {record.name}: {exc}"
         try:
-            deleted = list(run_store.prune(self._root))
+            deleted = list(run_store.prune(self._root, *store_limits()))
         except Exception:  # noqa: BLE001 -- pruning is tidying up: the next save tries again
             logger.exception("Pruning the saved runs failed")
             deleted = []
@@ -286,7 +293,7 @@ class RunHistory(QObject):
                                    record.scenario_path or "")
         except run_store.RunStoreError as exc:
             error = str(exc)
-        self._apply_save(record, saved, error, list(run_store.prune(self.store_root)))
+        self._apply_save(record, saved, error, list(run_store.prune(self.store_root, *store_limits())))
         return record
 
     def _save_next(self) -> None:
@@ -348,7 +355,7 @@ class RunHistory(QObject):
                                        record.epoch_utc, record.finished, record.cancelled, record.scenario_path or "")
             except run_store.RunStoreError as exc:
                 error = str(exc)
-            self._apply_save(record, saved, error, list(run_store.prune(self.store_root)))
+            self._apply_save(record, saved, error, list(run_store.prune(self.store_root, *store_limits())))
             self.saved.emit(record)
 
     def set_pinned(self, record: RunRecord, pinned: bool) -> None:

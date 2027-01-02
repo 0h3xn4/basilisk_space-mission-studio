@@ -82,7 +82,7 @@ from collections.abc import Callable
 from .. import constants
 from ..config import registry
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import PropellantBudgetConfig
+from ..schema.scenario import PropellantBudgetConfig, usable_cpu_count
 from .trace import Quantity, Trace, helper
 
 G0_M_S2 = constants.STANDARD_GRAVITY_M_S2  # [m/s^2]
@@ -1077,9 +1077,8 @@ def altitude_trade(scenario, spacecraft_name: str, altitudes_km=None, result=Non
             report(_sweep_at(job))
     else:
         import multiprocessing
-        import os
 
-        count = min(len(jobs), workers or os.cpu_count() or 1)
+        count = min(len(jobs), workers or usable_cpu_count())
         # spawn: a clean interpreter per worker (forking a process running Qt
         # or Basilisk threads is unsafe). A Pool, unlike ProcessPoolExecutor,
         # can be terminated: Cancel stops the running sweeps at once instead

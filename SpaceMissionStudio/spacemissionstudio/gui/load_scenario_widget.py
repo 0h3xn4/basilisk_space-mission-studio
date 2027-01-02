@@ -715,7 +715,7 @@ class LoadScenarioWidget(QWidget):
     path_chosen = Signal(object)  # pathlib.Path
     scenario_customized = Signal(object)  # schema.scenario.Scenario, built by TemplateCustomizeWizard
     blank_requested = Signal()  # "New blank scenario": MainWindow.on_new
-    learn_hidden = Signal()  # Learn's Hide: Settings › Layout follows
+    learn_hidden = Signal()  # Learn's Hide: Settings › Start and files follows
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -846,6 +846,10 @@ class LoadScenarioWidget(QWidget):
         self.learn.hide_requested.connect(self._on_hide_learn)
         column.addWidget(self.learn)  # parent it first: shown parentless it would be a window
         self.learn.setVisible(not home_settings.learn_hidden())
+        # Users looked for the preferences and did not find the rail's gear (2027-01, decision PREF-1).
+        self.settings_button = QPushButton("Settings")
+        self.settings_button.setIcon(icon("settings", "text.secondary"))
+        column.addWidget(self.settings_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         self.start_scroll = QScrollArea()
         self.start_scroll.setObjectName("homeStart")
@@ -866,12 +870,17 @@ class LoadScenarioWidget(QWidget):
         self.filter_shortcut.activated.connect(self.focus_filter)
         return self.start_scroll
 
+    def set_settings_action(self, action) -> None:
+        """The command of Home's Settings button: MainWindow's."""
+        self.settings_button.setToolTip(action.toolTip())
+        self.settings_button.clicked.connect(action.trigger)
+
     def set_learn_actions(self, actions) -> None:
         """Learn's commands (the manual, the shortcuts, the palette): MainWindow's."""
         self.learn.set_actions(list(actions))
 
     def show_learn(self, shown: bool) -> None:
-        """Show or hide Learn, and keep the choice (Settings › Layout)."""
+        """Show or hide Learn, and keep the choice (Settings › Start and files)."""
         home_settings.set_learn_hidden(not shown)
         self.learn.setVisible(shown)
 
