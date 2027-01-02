@@ -129,8 +129,9 @@ The tool lets a mission analyst do the following without writing code:
 ### 7.2 Software inventory (H.2.1<7.2>)
 
 - **Hardware:** a PC (x86-64), with no special hardware.
-  - Memory: not measured systematically (SRS-R-02). A five-year run
-    recorded at the default interval used 452 MB (HISTORY.md).
+  - Memory: not measured systematically (SRS-R-02). A run of
+    1713 days recorded every 600 s used 424 MB (template 18 made longer,
+    2027-01-02). An earlier five-year run used 452 MB (HISTORY.md).
   - Disk: the audit's environment, with Basilisk and the development
     tools, took 1.4 GB. Basilisk's kernels and other reference data
     take about 117 MB (UM chapter 6), and the tool's data cache 42 MB.

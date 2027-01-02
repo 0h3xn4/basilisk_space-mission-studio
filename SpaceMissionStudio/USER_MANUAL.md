@@ -1290,8 +1290,9 @@ reads, logs and changes nothing of this. The how-to is
 2. Also set **Record every [s]** (for example 600 s). If not, the
    results fill the memory.
 
-For scale: 5 years of LEO station keeping took approximately 50 min and
-450 MB. Mission sequences, phasing keeping and Monte Carlo have a limit
+For scale: 4.7 years in a low Earth orbit took 17 min and 420 MB. This
+was template 18 with a duration of 5 years and a record every 600 s, on a
+cloud computer on 2027-01-02. Mission sequences, phasing keeping and Monte Carlo have a limit
 of 100 days.
 
 ### The run history

@@ -121,7 +121,7 @@ into segments, which the app joins. For a long run, set **Record every**
 | Run | Time |
 |---|---|
 | Template 22: one day, orbit only | About 5 s |
-| Five years of LEO station keeping | About 50 minutes |
+| Almost five years in a low Earth orbit (template 18 made longer) | About 17 minutes |
 
 Mission sequences, phasing keeping, ROE formations, optical navigation,
 runs around a small body and Monte Carlo batches are limited to 100 days.
