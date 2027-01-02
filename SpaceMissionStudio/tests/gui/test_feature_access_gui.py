@@ -267,11 +267,12 @@ def test_the_scenario_commands_click_the_pages_buttons(window, qapp, quiet_dialo
 
     monkeypatch.setattr(QDialog, "exec", lambda self: opened.append(type(self).__name__) or QDialog.DialogCode.Rejected)
     for command_id in ("scenario.generate_constellation", "scenario.generate_phasing_formation",
-                       "scenario.generate_roe_formation", "scenario.spacecraft_from_template"):
+                       "scenario.generate_roe_formation", "scenario.spacecraft_from_template",
+                       "scenario.save_satellite"):
         window.commands.action(command_id).trigger()
         qapp.processEvents()
     assert opened == ["WalkerConstellationDialog", "PhasingFormationDialog", "RoeFormationDialog",
-                      "SatelliteGalleryDialog"]
+                      "SatelliteGalleryDialog", "SaveSatelliteDialog"]
 
 
 def test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown(window, qapp, monkeypatch):

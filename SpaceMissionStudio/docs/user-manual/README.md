@@ -27,6 +27,7 @@ the navigation rail, or press `F1`.
 | Build a mission of your own | [Build your own scenario](build-your-own-scenario.md) |
 | Read the plots, the events and the exports | [Read the results](read-the-results.md) |
 | Start from a satellite of the examples, or swap one for another | [The satellite gallery](satellite-gallery.md) |
+| Save a satellite of your own, and use it in each new scenario | [Save your own satellite](satellite-gallery.md#save-your-own-satellite) |
 | See the run in 3D | [3D View](3d-view.md) |
 
 ## Orbits and maneuvers

@@ -33,7 +33,10 @@ radio, data, thermal model and equipment list, and the pointing mode it
 was made for. The orbit, the maneuvers and the station keeping belong to
 the mission, not to the satellite, and stay out. :func:`swapped` puts
 another satellite in place of a spacecraft's own and :func:`changes` says
-what that changes."""
+what that changes.
+
+The satellites that users save themselves (:mod:`.own_satellites`) work the
+same way: their :class:`Variant` names a file of its own."""
 
 from __future__ import annotations
 
@@ -71,11 +74,15 @@ DEFAULT = "default"  # Variant.source of the satellite that Add starts with
 class Variant:
     """One satellite of a mission: ``source`` is the number of its mission,
     a preset's name or :data:`DEFAULT`, ``spacecraft`` its name there (the
-    first one when empty). ``label`` tells it from the satellite's others."""
+    first one when empty). ``label`` tells it from the satellite's others.
+    A satellite of the user's has a scenario ``file`` instead, and
+    ``step_s``, the dynamics step [s] of the scenario it was saved from."""
 
     source: str
     spacecraft: str = ""
     label: str = ""
+    file: str = ""
+    step_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +108,11 @@ class Satellite:
     def title(self) -> str:
         """Its name and mass, which no other satellite has."""
         return f"{self.name}, {self.facts['mass_kg']:.0f} kg"
+
+    @property
+    def spacecraft_name(self) -> str:
+        """What a new spacecraft made of it is called."""
+        return self.key
 
     @property
     def picture(self) -> Path:
@@ -305,6 +317,8 @@ def _mission_file(number: str) -> Path:
 
 def source_spacecraft(variant: Variant) -> SpacecraftConfig:
     """The satellite of ``variant`` as it flies in its mission."""
+    if variant.file:
+        return load_scenario(variant.file).spacecraft[0]
     if variant.source == DEFAULT:
         from ..model3d.satellites import default_spacecraft_values
 
@@ -340,12 +354,13 @@ def _clear(spacecraft, names) -> None:
         setattr(spacecraft, name, getattr(empty, name))
 
 
-def _own_paths(model) -> None:
-    """The satellite's mesh files named by their place in the app: the
-    scenario it goes into has another folder. A save copies them beside the
-    scenario (``scenario_files``)."""
-    for mesh in model.meshes:
-        mesh.path = (SCENARIOS / "templates" / mesh.path).resolve().as_posix()
+def _own_paths(model, variant: Variant) -> None:
+    """The satellite's mesh files named by their place in the app, or among
+    the user's satellites: the scenario it goes into has another folder. A
+    save copies them beside the scenario (``scenario_files``)."""
+    folder = Path(variant.file).parent if variant.file else SCENARIOS / "templates"
+    for mesh in model.meshes if model is not None else ():
+        mesh.path = (folder / mesh.path).resolve().as_posix()
 
 
 def _areas(spacecraft, derived) -> None:
@@ -363,6 +378,12 @@ def _in_orbit_only(spacecraft) -> None:
     become fixed parts of the body, so the mass stays what it was."""
     from ..model3d import model as model3d
 
+    if spacecraft.rf_link is not None:
+        spacecraft.rf_link.antenna_pattern = "fixed"  # the others turn with the satellite
+    if spacecraft.model is None:  # a satellite of the user's; its dry mass has what moves in it
+        _clear(spacecraft, _NEEDS_ATTITUDE)
+        return
+
     segments = all_segments(spacecraft)
     moving = bool(spacecraft.solar_arrays or segments)
     parts, joints = {p.name: p for p in spacecraft.model.parts}, {j.name: j for j in spacecraft.model.joints}
@@ -373,20 +394,18 @@ def _in_orbit_only(spacecraft) -> None:
                 part.mass_kg = segment.mass_kg / len(carried)
     _clear(spacecraft, _NEEDS_ATTITUDE)
     spacecraft.model.release_arrays()
-    if spacecraft.rf_link is not None:
-        spacecraft.rf_link.antenna_pattern = "fixed"  # the others turn with the satellite
     if moving:
         for part in spacecraft.model.parts:
             part.counts_toward_mass = part.counts_toward_mass or part.mass_kg > 0.0
         model3d.apply(spacecraft, _derived(spacecraft.model), orbit_only=True)
 
 
-def _refresh_facets(spacecraft, derived, wanted: bool) -> None:
+def _refresh_facets(spacecraft, wanted: bool) -> None:
     """The flat plates for drag and solar pressure from the 3D model, when
     they are ``wanted`` and one of the two acts."""
     wanted = wanted and (spacecraft.enable_drag or spacecraft.enable_srp)
     spacecraft.model.apply_facets = wanted
-    spacecraft.facets = list(derived.facets or []) if wanted else []
+    spacecraft.facets = list(_derived(spacecraft.model).facets or []) if wanted else []
     if not spacecraft.facets:
         spacecraft.facet_shadowing = False
 
@@ -397,9 +416,9 @@ def new_spacecraft(variant: Variant, name: str, *, orbit_only: bool = False) -> 
     mission."""
     spacecraft = source_spacecraft(variant)
     spacecraft.name = name
-    _own_paths(spacecraft.model)
-    derived = _derived(spacecraft.model)
-    _areas(spacecraft, derived)
+    _own_paths(spacecraft.model, variant)
+    if not variant.file:  # the user's own says its areas
+        _areas(spacecraft, _derived(spacecraft.model))
     _clear(spacecraft, _MISSION)
     spacecraft.orbit = _placeholder_orbit()
     if spacecraft.fsw_mode == "locationPointing":  # its target is a body or station of its mission
@@ -407,7 +426,7 @@ def new_spacecraft(variant: Variant, name: str, *, orbit_only: bool = False) -> 
     if orbit_only:
         _in_orbit_only(spacecraft)
     elif spacecraft.model is not None and spacecraft.model.apply_facets and not spacecraft.facets:  # its mission simulated the orbit only
-        _refresh_facets(spacecraft, derived, True)
+        _refresh_facets(spacecraft, True)
     return spacecraft
 
 
@@ -432,10 +451,14 @@ def swapped(spacecraft: SpacecraftConfig, variant: Variant, *, everything: bool 
     elif result.power is not None and chosen.power is not None:  # the cells are on the body, the rest is not
         for name in ("panel_area_m2", "panel_normal_b"):
             setattr(result.power, name, copy.deepcopy(getattr(chosen.power, name)))
-    if not orbit_only:
-        wanted = chosen.model is not None and chosen.model.apply_facets
-        _refresh_facets(result, _derived(result.model), wanted or bool(spacecraft.facets))
+    model = chosen.model
+    if not orbit_only and model is not None and (model.apply_facets or not (variant.file and chosen.facets)):
+        _refresh_facets(result, model.apply_facets or bool(spacecraft.facets))
+    elif not orbit_only and not (result.enable_drag or result.enable_srp):  # the user's own plates, which nothing uses
+        result.facets, result.facet_shadowing = [], False
     _drop_lost_mounts(result)
+    if result.model is None:  # a satellite of the user's without a model: the analyses of one have nothing to look at
+        result.model_analyses = None
     result.thermal = _thermal_that_fits(result, spacecraft, chosen, everything)
     return result
 
@@ -443,7 +466,7 @@ def swapped(spacecraft: SpacecraftConfig, variant: Variant, *, everything: bool 
 def _drop_lost_mounts(spacecraft) -> None:
     """A device mounted on a part that is gone keeps no mount: its own
     position and direction act again."""
-    parts = {part.name for part in spacecraft.model.parts}
+    parts = {part.name for part in spacecraft.model.parts} if spacecraft.model is not None else set()
     for owner, name in [*((device, "mount") for device in [*spacecraft.sensors, *spacecraft.actuators]),
                          (spacecraft.rf_link, "antenna_mount")]:
         mount = getattr(owner, name, None)
@@ -489,6 +512,11 @@ def _refused(spacecraft, setup: Setup, bodies: list) -> bool:
     return False
 
 
+def _flown_step_s(variant: Variant) -> float | None:
+    """The dynamics step [s] that the satellite of ``variant`` flew with; None when it is not known."""
+    return variant.step_s if variant.file else _mission_step_s(variant.source)
+
+
 @lru_cache(maxsize=None)
 def _mission_step_s(source: str) -> float | None:
     """The dynamics step [s] that a mission with attitude flies its
@@ -504,7 +532,7 @@ def _step_needed_s(variant: Variant, spacecraft) -> float | None:
     the satellite of ``variant``: its mission's, when something on board
     moves or controls it (decision GAL-7)."""
     moves = spacecraft.solar_arrays or all_segments(spacecraft) or spacecraft.actuators or spacecraft.fsw_mode
-    return _mission_step_s(variant.source) if moves else None
+    return _flown_step_s(variant) if moves else None
 
 
 @dataclass(frozen=True)
@@ -549,13 +577,32 @@ def set_up(setup: Setup, wanted, variant: Variant) -> Setup:
     if SUN in wanted:
         gravity = replace(gravity, third_body_perturbers=[*gravity.third_body_perturbers, "sun"])
     if STEP in wanted:
-        settings = replace(settings, dynamics_task_rate_s=_mission_step_s(variant.source) or settings.dynamics_task_rate_s,
+        settings = replace(settings, dynamics_task_rate_s=_flown_step_s(variant) or settings.dynamics_task_rate_s,
                            fsw_task_rate_s=None,
                            environment_task_rate_s=None, record_interval_s=settings.effective_record_interval_s())
     return Setup(setup.orbit_only and ATTITUDE not in wanted, gravity, settings)
 
 
 # -- what to tell about a satellite -------------------------------------------------------------------------------------
+
+def facts_of(spacecraft, derived=None) -> dict:
+    """What the gallery shows of ``spacecraft`` without building it
+    (``Satellite.facts``); ``derived`` is its 3D model when it is built already. A
+    spacecraft without a 3D model has no size, and one without a part named
+    ``bus`` no size of its bus: these are None."""
+    found = {"mass_kg": spacecraft.dry_mass_kg, "size_m": None, "bus_m": None, "parts": 0}
+    bounds = None if spacecraft.model is None else (derived or _derived(spacecraft.model)).bounds()
+    if bounds is None:
+        return found
+    low, high = bounds
+    bus = next((part.dimensions_m for part in spacecraft.model.parts if part.name == "bus"), None) or {}
+    if bus and "x" not in bus:  # a round or many-sided one: its width across, and its height
+        across = next((value for name, value in bus.items() if name != "height"), None)
+        bus = {"x": across, "y": across, "z": bus.get("height")}
+    size = [bus.get(axis) for axis in "xyz"]
+    return found | {"size_m": [round(float(v), 2) for v in high - low],
+                    "bus_m": None if None in size else size, "parts": len(spacecraft.model.parts)}
+
 
 _DEVICES = {"reaction_wheel": "Reaction wheels", "magnetic_torque_rod": "Torque rods", "thruster": "Thrusters",
             "star_tracker": "Star trackers", "imu": "Gyros", "coarse_sun_sensor": "Sun sensors",

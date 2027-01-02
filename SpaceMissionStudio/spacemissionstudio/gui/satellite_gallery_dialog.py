@@ -16,7 +16,9 @@
 #
 #
 """The satellite gallery: every satellite of ``engine.satellite_gallery``
-with its picture, for a new spacecraft or in place of one's own.
+with its picture, for a new spacecraft or in place of one's own. The
+satellites that the user saved (``engine.own_satellites``) come first; their
+name can be changed here, and they can be deleted.
 
 On the left the pictures, which come from files, so the dialog opens at
 once; a filter and the kinds narrow them. On the right what the chosen one
@@ -25,7 +27,7 @@ board; for a swap (``spacecraft`` given) a table of every value that
 changes, before anything does. Under it stands what the scenario lacks for
 the satellite to work, each with a tick to have it set too.
 
-The dialog changes nothing: :attr:`SatelliteGalleryDialog.result_spacecraft`
+The dialog changes nothing in the scenario: :attr:`SatelliteGalleryDialog.result_spacecraft`
 and :meth:`~SatelliteGalleryDialog.result_setup` are what its button
 stands for, and the caller puts them into the scenario."""
 
@@ -37,17 +39,22 @@ from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem,
-                               QRadioButton, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget,
+                               QMessageBox, QPushButton, QRadioButton, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ..engine import own_satellites
 from ..engine import satellite_gallery as gallery
-from .theme import SPACE, TOKENS, set_role, ui_font
-from .value_sheet import ValueSheet
-from .widgets import ComboBox, ScrollBody, paint_picture_ground, set_table_look
+from ..schema.scenario import ScenarioValidationError
+from .feedback import report
+from .theme import SPACE, TOKENS, icon, set_role, ui_font
+from .value_sheet import NoteList, ValueSheet
+from .widgets import ComboBox, ScrollBody, flow_row, paint_picture_ground, set_table_look
 
 CARD_PICTURE = QSize(168, 112)  # [px] a card's picture
 DETAIL_PICTURE = QSize(300, 200)  # [px] the chosen satellite's
 _KEY = Qt.ItemDataRole.UserRole
+_OWN = "own"  # the kind filter's entry for the user's satellites
+_SIGN = 32  # [px] the sign in place of a picture that is not there
 
 NEW_NOTE = ("Sets the 3D model with its mass, center of mass, inertia and surfaces, and everything listed on board. "
             "The orbit, the target it points at and the maneuvers are yours to set. All of it can be edited afterwards.")
@@ -56,6 +63,12 @@ EVERYTHING_NOTE = ("The new satellite's devices take the place of yours. What it
 SWAP_NOTE = "The name, the orbit, the pointing and the maneuvers stay. Undo brings the old satellite back."
 SOURCE_NOTE = ("These satellites are generic designs made for this app, not models of real satellites, and come without "
                "any warranty. The manual's page Sources lists where their sizes come from.")
+
+
+OWN_NOTE = "Your own satellite, saved on {day} with SpaceMissionStudio {version}."
+NONE_FOUND = "No satellite matches the filter."
+NONE_OWN = ("You have no satellite of your own yet.\n\nTo save one, select a spacecraft in Scenario › Spacecraft and click "
+            "Save to gallery...")
 
 
 def _size(metres) -> str:
@@ -68,10 +81,14 @@ class _Pictures:
     def __init__(self) -> None:
         self._kept: dict[tuple, QPixmap] = {}
 
-    def get(self, key: str, size: QSize, ratio: float) -> QPixmap:
-        at = (key, size.width(), ratio)
+    def get(self, satellite, size: QSize, ratio: float) -> QPixmap:
+        """The picture of ``satellite``, or an empty one: a satellite of the
+        user's can be without."""
+        at = (satellite.key, size.width(), ratio)
         if at not in self._kept:
-            whole = QPixmap(str(gallery.BY_KEY[key].picture))
+            whole = QPixmap(str(satellite.picture))
+            if whole.isNull():
+                return whole
             picture = whole.scaled(size * ratio, Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation)
             picture.setDevicePixelRatio(ratio)
@@ -84,9 +101,9 @@ class _CardDelegate(QStyledItemDelegate):
     mass and the size of its bus. Colours are read when drawn, so a theme
     switch needs nothing else."""
 
-    def __init__(self, pictures: _Pictures, parent: QWidget) -> None:
+    def __init__(self, pictures: _Pictures, satellites: dict, parent: QWidget) -> None:
         super().__init__(parent)
-        self._pictures = pictures
+        self._pictures, self._satellites = pictures, satellites
 
     def sizeHint(self, _option, _index) -> QSize:  # noqa: N802 -- Qt API name
         name, fact = QFontMetrics(ui_font("body", "semibold")), QFontMetrics(ui_font("caption"))
@@ -100,12 +117,18 @@ class _CardDelegate(QStyledItemDelegate):
         widget = item.widget
         style = widget.style() if widget is not None else QApplication.style()
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, item, painter, widget)  # surface, hover, selection
-        satellite = gallery.BY_KEY[index.data(_KEY)]
+        satellite = self._satellites[index.data(_KEY)]
         inside = option.rect.adjusted(SPACE["sm"], SPACE["sm"], -SPACE["sm"], -SPACE["sm"])
         ratio = widget.devicePixelRatioF() if widget is not None else 1.0
         painter.save()
         paint_picture_ground(painter, QRect(inside.topLeft(), CARD_PICTURE))
-        painter.drawPixmap(inside.topLeft(), self._pictures.get(satellite.key, CARD_PICTURE, ratio))
+        picture = self._pictures.get(satellite, CARD_PICTURE, ratio)
+        if picture.isNull():
+            sign = QRect(0, 0, _SIGN, _SIGN)
+            sign.moveCenter(QRect(inside.topLeft(), CARD_PICTURE).center())
+            icon("box").paint(painter, sign)
+        else:
+            painter.drawPixmap(inside.topLeft(), picture)
         name_font = ui_font("body", "semibold")
         below = QRect(inside.left(), inside.top() + CARD_PICTURE.height() + SPACE["xs"], inside.width(),
                       2 * QFontMetrics(name_font).lineSpacing())
@@ -120,8 +143,12 @@ class _CardDelegate(QStyledItemDelegate):
 
 
 def facts_line(satellite) -> str:
-    """The mass and the size of the bus, as a card says them."""
-    return f"{satellite.facts['mass_kg']:.0f} kg, bus {_size(satellite.facts['bus_m'])} m"
+    """The mass and the size of the bus, as a card says them; of a satellite without a bus its whole size."""
+    facts = satellite.facts
+    mass = f"{facts['mass_kg']:.0f} kg"
+    if facts["bus_m"]:
+        return f"{mass}, bus {_size(facts['bus_m'])} m"
+    return f"{mass}, {_size(facts['size_m'])} m" if facts["size_m"] else mass
 
 
 class SatelliteGalleryDialog(QDialog):
@@ -136,6 +163,8 @@ class SatelliteGalleryDialog(QDialog):
         super().__init__(parent)
         self._setup, self._before, self._names, self._problem_of = setup, spacecraft, set(names), problem_of
         self._pictures = _Pictures()
+        self._satellites: dict[str, gallery.Satellite] = {}  # by key, the user's first
+        unreadable = self._read_satellites()
         self._attitude = spacecraft is None and not names  # its tick: on in an empty scenario, else as last set
         self._declined: set[str] = set()  # the other ticks taken away
         self._needs: dict[str, gallery.Need] = {}
@@ -153,6 +182,7 @@ class SatelliteGalleryDialog(QDialog):
         self.kind_combo = ComboBox()
         self.kind_combo.setAccessibleName("Kind of satellite")
         self.kind_combo.addItem("All kinds", userData="")
+        self.kind_combo.addItem("Your own satellites", userData=_OWN)
         for kind in gallery.KINDS:
             self.kind_combo.addItem(kind, userData=kind)
         self.count_label = set_role(QLabel(), tone="secondary")
@@ -160,12 +190,15 @@ class SatelliteGalleryDialog(QDialog):
         row.addWidget(self.kind_combo)
         row.addWidget(self.count_label)
         layout.addLayout(row)
+        self.unreadable_notes = NoteList("warning", [f"Not shown: {problem}" for problem in unreadable])
+        layout.addWidget(self.unreadable_notes)
 
         body = QHBoxLayout()
         body.setSpacing(SPACE["md"])
         self.list_widget = self._build_list()
         body.addWidget(self.list_widget, 1)
-        self.none_label = set_role(QLabel("No satellite matches the filter."), tone="secondary")
+        self.none_label = set_role(QLabel(NONE_FOUND), tone="secondary")
+        self.none_label.setWordWrap(True)
         self.none_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         body.addWidget(self.none_label, 1)
         self.details = ScrollBody(self._build_details())
@@ -199,7 +232,7 @@ class SatelliteGalleryDialog(QDialog):
         view.setSpacing(SPACE["xs"])
         view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        view.setItemDelegate(_CardDelegate(self._pictures, view))
+        view.setItemDelegate(_CardDelegate(self._pictures, self._satellites, view))
         card = CARD_PICTURE.width() + 2 * SPACE["sm"] + 2 * SPACE["xs"]
         view.setMinimumWidth(2 * card + view.verticalScrollBar().sizeHint().width() + 2 * SPACE["sm"])
         return view
@@ -217,7 +250,16 @@ class SatelliteGalleryDialog(QDialog):
         self.variant_combo.setAccessibleName("Version")
         self.facts_sheet = ValueSheet()
         column.addWidget(self.picture_label)
-        for widget in (self.name_label, self.description_label, self.variant_combo, self.facts_sheet):
+        self.describe_button = QPushButton("Name and description...")
+        self.describe_button.setToolTip("Change the name, the kind and the description of your satellite.")
+        self.describe_button.clicked.connect(self._on_describe)
+        self.delete_button = QPushButton("Delete...")
+        self.delete_button.setToolTip("Take your satellite out of the gallery. Scenarios that were saved with it keep it.")
+        self.delete_button.clicked.connect(self._on_delete)
+        self.own_row = flow_row(self.describe_button, self.delete_button)
+        self.unusable_label = set_role(QLabel(), status="critical")
+        for widget in (self.name_label, self.description_label, self.own_row, self.unusable_label, self.variant_combo,
+                       self.facts_sheet):
             column.addWidget(widget)
         self.needs_title = set_role(QLabel("What the scenario needs for it"), role="heading")
         self.needs_box = QVBoxLayout()
@@ -233,8 +275,8 @@ class SatelliteGalleryDialog(QDialog):
         self.source_label = set_role(QLabel(SOURCE_NOTE), role="caption")
         for label in (self.note_label, self.source_label):
             column.addWidget(label)
-        for label in (self.name_label, self.description_label, self.problem_label, self.note_label,
-                      self.source_label):
+        for label in (self.name_label, self.description_label, self.unusable_label, self.problem_label,
+                      self.note_label, self.source_label):
             label.setWordWrap(True)
         column.addStretch(1)
         return panel
@@ -280,36 +322,47 @@ class SatelliteGalleryDialog(QDialog):
 
     # -- the list -------------------------------------------------------------------------------------------------
 
+    def _read_satellites(self) -> list[str]:
+        """The user's satellites and the app's; why a satellite of the user's cannot be read."""
+        own, problems = own_satellites.listed()
+        self._satellites.clear()
+        self._satellites.update((satellite.key, satellite) for satellite in [*own, *gallery.SATELLITES])
+        return problems
+
     def _fill(self, *_changed) -> None:
         """The satellites that the filter and the kind leave, the chosen one kept when it is among them."""
         words, kind = self.search.text().casefold().split(), self.kind_combo.currentData()
-        chosen = self.satellite()
+        item = self.list_widget.currentItem()
+        chosen = None if item is None else item.data(_KEY)
         self.list_widget.blockSignals(True)
         self.list_widget.clear()
-        for satellite in gallery.SATELLITES:
+        for satellite in self._satellites.values():
             text = " ".join((satellite.name, satellite.kind, satellite.description, facts_line(satellite))).casefold()
-            if (not kind or satellite.kind == kind) and all(word in text for word in words):
+            own = isinstance(satellite, own_satellites.OwnSatellite)
+            if (not kind or satellite.kind == kind or (own and kind == _OWN)) and all(word in text for word in words):
                 item = QListWidgetItem(satellite.name)
                 item.setData(_KEY, satellite.key)
-                item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{satellite.name}, {facts_line(satellite)}")
+                item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{satellite.name}, {facts_line(satellite)}"
+                             + (", your own" if own else ""))
                 item.setToolTip(satellite.description)
                 self.list_widget.addItem(item)
-                if chosen is satellite:
+                if chosen == satellite.key:
                     self.list_widget.setCurrentItem(item)
         self.list_widget.blockSignals(False)
         found = self.list_widget.count()
-        self.count_label.setText(f"{found} of {len(gallery.SATELLITES)}")
+        self.count_label.setText(f"{found} of {len(self._satellites)}")
+        self.none_label.setText(NONE_OWN if kind == _OWN and not words else NONE_FOUND)
         self.list_widget.setVisible(found > 0)
         self.none_label.setVisible(found == 0)
         if found and self.list_widget.currentItem() is None:
             self.list_widget.setCurrentRow(0)
-        elif self.satellite() is not chosen:
+        elif found == 0 or self.list_widget.currentItem().data(_KEY) != chosen:
             self._on_satellite()
 
     def satellite(self):
         """The chosen satellite, or None."""
         item = self.list_widget.currentItem()
-        return None if item is None else gallery.BY_KEY[item.data(_KEY)]
+        return None if item is None else self._satellites[item.data(_KEY)]
 
     def variant(self):
         """The chosen version of the chosen satellite, or None."""
@@ -332,8 +385,14 @@ class SatelliteGalleryDialog(QDialog):
         if satellite is None:
             self.result_spacecraft = None
             return
-        self.picture_label.setPixmap(self._pictures.get(satellite.key, DETAIL_PICTURE, self.devicePixelRatioF()))
+        own = isinstance(satellite, own_satellites.OwnSatellite)
+        picture = self._pictures.get(satellite, DETAIL_PICTURE, self.devicePixelRatioF())
+        self.picture_label.setPixmap(picture)
+        self.picture_label.setVisible(not picture.isNull())
         self.picture_label.setAccessibleName(f"Picture of {satellite.name}")
+        self.own_row.setVisible(own)
+        self.source_label.setText(OWN_NOTE.format(day=satellite.saved, version=satellite.version) if own else SOURCE_NOTE)
+        self.description_label.setVisible(bool(satellite.description))
         self.name_label.setText(satellite.name)
         self.description_label.setText(satellite.description)
         self.variant_combo.blockSignals(True)
@@ -356,14 +415,31 @@ class SatelliteGalleryDialog(QDialog):
         return self._attitude if key == gallery.ATTITUDE else key not in self._declined
 
     def _refresh(self, *_changed) -> None:
-        """Make the spacecraft of the choices, and say what it is or changes."""
+        """Make the spacecraft of the choices, and say what it is or changes.
+        A satellite of the user's whose files are gone or damaged says so."""
         satellite, variant = self.satellite(), self.variant()
         if satellite is None:
             return
+        problem = ""
+        try:
+            self._make(satellite, variant)
+        except (ScenarioValidationError, OSError) as exc:
+            if not variant.file:
+                raise
+            self.result_spacecraft, self._needs, problem = None, {}, f"It cannot be used: {exc}"
+            self.board_sheet.set_rows([]) if self._before is None else self._show_changes([])
+            self.facts_sheet.set_rows([])
+            self._show_needs()
+        self.unusable_label.setText(problem)
+        self.unusable_label.setVisible(bool(problem))
+        self.ok_button.setEnabled(not problem)
+
+    def _make(self, satellite, variant) -> None:
         self._needs = gallery.attitude_need(variant, self._setup)
         setup = gallery.set_up(self._setup, self._needs if self._attitude else (), variant)
         if self._before is None:
-            made = gallery.new_spacecraft(variant, self._free_name(satellite.key), orbit_only=setup.orbit_only)
+            made = gallery.new_spacecraft(variant, self._free_name(satellite.spacecraft_name),
+                                          orbit_only=setup.orbit_only)
             self.board_sheet.set_rows([(name, text, "") for name, text in gallery.on_board(made)])
         else:
             everything = self.everything_radio.isChecked()
@@ -371,14 +447,16 @@ class SatelliteGalleryDialog(QDialog):
             self.choice_note.setText(EVERYTHING_NOTE if everything else BODY_NOTE)
             self._show_changes(gallery.changes(self._before, made))
         self.result_spacecraft = made
+        sizes = (("Size, arrays open", satellite.facts["size_m"]), ("Bus", satellite.facts["bus_m"]))
         self.facts_sheet.set_rows([
-            ("Mass", f"{made.dry_mass_kg:.4g}", "kg"), ("Size, arrays open", _size(satellite.facts["size_m"]), "m"),
-            ("Bus", _size(satellite.facts["bus_m"]), "m"), ("3D model", str(len(made.model.parts)), "parts")])
+            ("Mass", f"{made.dry_mass_kg:.4g}", "kg"), *((name, _size(size), "m") for name, size in sizes if size),
+            ("3D model", str(len(made.model.parts)) if made.model else "none", "parts" if made.model else "")])
         self._needs |= gallery.needs(variant, made, setup)
         self._show_needs()
         if self._before is None:
             off = gallery.ATTITUDE in self._needs and not self._attitude
             self.board_sheet.empty_label.setText("Nothing: the scenario simulates the orbit only." if off else
+                                                 "Nothing: it was saved without devices." if variant.file else
                                                  "Nothing: its example simulates the orbit only.")
 
     def _free_name(self, name: str) -> str:
@@ -425,6 +503,38 @@ class SatelliteGalleryDialog(QDialog):
         self._show_problem()
 
     def _show_problem(self) -> None:
-        problem = self._problem_of(self.result_spacecraft, self.result_setup()) if self._problem_of else ""
+        ask = self._problem_of is not None and self.result_spacecraft is not None
+        problem = self._problem_of(self.result_spacecraft, self.result_setup()) if ask else ""
         self.problem_label.setText(f"The scenario then has a problem to solve: {problem}")
         self.problem_label.setVisible(bool(problem))
+
+    # -- the user's own ---------------------------------------------------------------------------------------------
+
+    def _on_describe(self) -> None:
+        from .satellite_save_dialog import DescribeSatelliteDialog
+
+        dialog = DescribeSatelliteDialog(self.satellite(), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._read_satellites()
+            self._fill()
+            self._on_satellite()
+        dialog.deleteLater()
+
+    def _on_delete(self) -> None:
+        satellite = self.satellite()
+        text = (f"Delete {satellite.name} from the gallery? This cannot be undone. Scenarios that were saved with it keep "
+                "it.")
+        if satellite.has_meshes:
+            text += " It has imported 3D files: if the open scenario uses it, save the scenario first, so that it keeps them."
+        answer = QMessageBox.question(self, "Delete your satellite?", text,
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                      QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            own_satellites.delete(satellite)
+        except own_satellites.OwnSatelliteError as exc:
+            report(self, str(exc))
+        self._read_satellites()
+        self._fill()
+        self._on_satellite()

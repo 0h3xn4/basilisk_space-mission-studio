@@ -223,6 +223,9 @@ CONTOUR_PALETTES = {"Plasma": TEMPERATURE_STOPS, "Rainbow": RAINBOW_STOPS}
 #: Out-of-range colours per palette: (below the fixed range, above it), each outside its scale.
 CONTOUR_OUT_OF_RANGE = {"Plasma": ("#000000", "#00E5FF"), "Rainbow": ("#14002A", "#FF6EF5")}
 
+#: The two grounds a picture is drawn on to leave its background out (``gui.satellite_picture``): black, then white.
+CUT_OUT_GROUNDS = ("#000000", "#FFFFFF")
+
 
 def contour_band_colours(count: int, palette: str = "Plasma") -> list[str]:
     """``count`` flat band colours, coldest first, sampled at each band's

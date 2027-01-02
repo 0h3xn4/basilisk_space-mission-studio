@@ -414,6 +414,7 @@ A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 | `sweep.json`; the sweep points table CSV | `sweep --out DIR`; `sweep --csv FILE` | 5.3.3.16 |
 | The solve record (JSON) | `solve --json FILE` | 5.3.3.17 |
 | The settings of the app (JSON) | **Settings › Back up and reset** | 5.3.3.18 |
+| A user's own satellites of the gallery | **Scenario › Spacecraft › Save to gallery...** | 5.3.3.19 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -1055,6 +1056,29 @@ is not part of a scenario, and it changes no result.
 The app refuses a file above 1 MiB, or one that is not such a file. It
 checks each entry, leaves out an unknown name or a wrong value, and names
 what it left out.
+
+##### 5.3.3.19 A user's own satellites of the gallery
+
+**Save to gallery...** writes one folder for each satellite in
+`~/.spacemissionstudio/satellites/` (`engine.own_satellites`, decisions
+OWN-1 to OWN-7). A scenario does not name these files: it has its own copy
+of the satellite.
+
+| File | Content |
+|---|---|
+| `scenario.json` | The satellite: a scenario file (ICD-01) with one spacecraft. A file of an older schema version is migrated as any scenario is. |
+| `meshes/<sha>/<file>` | Its imported 3D files, in folders named after the first 12 characters of the SHA-256 of the mesh. |
+| `picture.png` | Its picture, if the computer could draw one. |
+| `satellite.json` | Its facts, as below. It is written last: a folder without it is not a satellite. |
+
+| Field of `satellite.json` | Type | Unit | Definition |
+|---|---|---|---|
+| `format`, `version` | text, integer | - | `spacemissionstudio-satellite`, 1. A later version is refused. |
+| `name`, `kind`, `description` | text | - | What the user typed: at most 60 characters for the name and 300 for the description. |
+| `saved`, `app_version` | text | - | The day (`YYYY-MM-DD`) and the version of the app that saved it. |
+| `view`, `up` | 3 numbers each | - | The direction that the picture is seen from, and the body axis that is up in it. |
+| `step_s` | number or null | s | The dynamics step of the scenario it was saved from. Null when that scenario simulated the orbit only. |
+| `facts` | object | - | `mass_kg` [kg], `size_m` and `bus_m` (3 numbers [m], or null), `parts` and `model_sha256`, which the gallery shows without reading the model. |
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

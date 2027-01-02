@@ -71,7 +71,7 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 | Budgets | Equipment list, power, mass, pointing error and propellant budgets; one report as PDF, Markdown or CSV | [Budgets](docs/user-manual/budgets.md) |
 | Lifetime | Orbital lifetime, deorbit, an ESA AD10-style propellant budget | [Lifetime and propellant](docs/user-manual/lifetime-and-budget.md) |
 | Radiation | The trapped protons and electrons along the orbit, and their dose behind an aluminium shield | [Radiation belts](docs/user-manual/lifetime-and-budget.md#radiation-belts) |
-| Satellites | A gallery with the satellites of all templates, for a new spacecraft or in place of another one | [Satellite gallery](docs/user-manual/satellite-gallery.md) |
+| Satellites | A gallery with the satellites of all templates and the ones that you save yourself, for a new spacecraft or in place of another one | [Satellite gallery](docs/user-manual/satellite-gallery.md) |
 | 3D model | The spacecraft from shapes, `.obj` meshes or an IDM-CIC model, with its mass properties and equipment | [3D model](docs/user-manual/3d-model.md), [IDM-CIC](docs/user-manual/idm-cic.md) |
 | Design checks | Fields of view, thrusters, mass budget, launcher fit; disturbance torques, blinding, shading, re-entry | [Model analyses](docs/user-manual/model-analyses.md) |
 | Thermal | A thermal model on the 3D model: hot, cold and nominal cases, ray-traced radiation with arrays that turn, sweeps, a thermal Monte Carlo | [Thermal analysis](docs/user-manual/thermal.md) |

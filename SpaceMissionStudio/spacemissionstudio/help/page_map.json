@@ -228,7 +228,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 4, Use the satellite gallery",
-   "sections": {}
+   "sections": {
+    "save-your-own-satellite": "Save your own satellite"
+   }
   },
   "docs/user-manual/scripts.md": {
    "pdf": "SMS-HOWTO.pdf",

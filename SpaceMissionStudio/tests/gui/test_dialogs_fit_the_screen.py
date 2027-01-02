@@ -229,6 +229,23 @@ def _satellite_gallery(_path):
     return dialog
 
 
+def _save_satellite(_path):
+    from spacemissionstudio.engine import satellite_gallery as gallery
+    from spacemissionstudio.gui.satellite_save_dialog import SaveSatelliteDialog
+
+    own = gallery.new_spacecraft(gallery.BY_KEY["earth-observation-150"].variants[0], "sat-1")
+    return SaveSatelliteDialog(own, gallery.Setup())
+
+
+def _describe_satellite(_path):
+    from spacemissionstudio.engine import own_satellites
+    from spacemissionstudio.engine import satellite_gallery as gallery
+    from spacemissionstudio.gui.satellite_save_dialog import DescribeSatelliteDialog
+
+    own = gallery.new_spacecraft(gallery.SATELLITES[0].variants[0], "sat-1")
+    return DescribeSatelliteDialog(own_satellites.save(own, gallery.Setup(), "My satellite", gallery.KINDS[0]))
+
+
 _FACTORIES = {
     "help_dialog.ManualDialog": _simple("help_dialog", "ManualDialog"),
     "help_dialog.ImageViewer": _image_viewer,
@@ -276,6 +293,9 @@ _FACTORIES = {
     "sensor_actuator_editor._ItemEditorDialog": _sensor_dialog,
     "facet_editor.BoxFacetDialog": _simple("facet_editor", "BoxFacetDialog"),
     "satellite_gallery_dialog.SatelliteGalleryDialog": _satellite_gallery,
+    "satellite_save_dialog._Dialog": _simple("satellite_save_dialog", "_Dialog", "Name and description", None),
+    "satellite_save_dialog.SaveSatelliteDialog": _save_satellite,
+    "satellite_save_dialog.DescribeSatelliteDialog": _describe_satellite,
     "roe_formation_dialog.RoeFormationDialog": _formation("roe_formation_dialog", "RoeFormationDialog"),
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
     "firmware_wizard.FirmwareWizard": _firmware_wizard,
