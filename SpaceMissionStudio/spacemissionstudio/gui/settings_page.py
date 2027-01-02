@@ -62,7 +62,15 @@ from .settings_shortcuts import ShortcutSection
 from .theme import (CONTENT_MAX_WIDTH_PX, PAGE_TREE_WIDTH, ROW_HEIGHT, SPACE, UI_SCALES, largest_fitting_ui_scale, reduce_motion,
                     set_reduce_motion, set_role, set_ui_scale_setting, ui_scale_setting)
 from .value_sheet import ValueTable
-from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, connect_while_alive, finish_form
+from .widgets import (
+    ActionButton,
+    ActionCheckBox,
+    ComboBox,
+    SegmentedControl,
+    connect_while_alive,
+    finish_form,
+    layout_item_widget,
+)
 
 
 # The tip after the first run (slice TR-R1a-27): shown once per user, kept in the settings file.
@@ -309,12 +317,11 @@ class SettingsPage(PreferenceSections, ShortcutSection, QScrollArea):
         for key, part in self.section_parts.items():
             for form in part.findChildren(QFormLayout):
                 for row in range(form.rowCount()):
-                    label = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
-                    field = form.itemAt(row, QFormLayout.ItemRole.FieldRole)
-                    if label is None or field is None or not label.widget().text():
+                    label = layout_item_widget(form, row, QFormLayout.ItemRole.LabelRole)
+                    field = layout_item_widget(form, row, QFormLayout.ItemRole.FieldRole)
+                    if label is None or field is None or not label.text():
                         continue
-                    found.append(Setting(key, label.widget().text(), _words_of(field.widget(), tooltips=False),
-                                         field.widget()))
+                    found.append(Setting(key, label.text(), _words_of(field, tooltips=False), field))
         return found
 
     def show_section(self, key: str) -> None:
