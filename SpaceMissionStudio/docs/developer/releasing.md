@@ -1555,6 +1555,15 @@ scenario file stays at schema version 49. Six corrections change results
 pictures of the flight software in C are new. The other 38 were taken again and
 compared with those in `docs/images/`, which are up to date.
 
+2.41.0 was published on 2027-01-02 for Linux and Windows. Its release pull
+request #696 was merged at 06:42:53 UTC as `b747d85`. CI on that commit
+([run 53261702696](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53261702696)) passed at 07:48. The tag
+workflow ([run 53268680644](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53268680644)) passed the release check and tagged
+`b747d85` at 07:53:49. The release workflow
+([run 53268784866](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53268784866)) passed at the first attempt, attached the 11 files and
+published the release at 08:49:23. The record of the publication sets the
+front-page `README.md` to 2.41.0.
+
 <!-- check-writing: on -->
 
 ---

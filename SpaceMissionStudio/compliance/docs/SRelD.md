@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 105, 2027-01-02. Remediation R14.
+Document: SMS-SRelD, issue 106, 2027-01-02. Remediation R14.
 
-**Status:** release **2.41.0**, prepared 2027-01-02, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.41.0 is a minor release: it adds features.
+**Status:** release **2.41.0**, published 2027-01-02 (08:49 UTC) for Linux
+and Windows, tag `spacemissionstudio-v2.41.0` on `b747d85`. 2.41.0 is a
+minor release: it adds features.
 
 It holds the comparison with other programs. The app now writes a complete
 flight software in C, which template 58 flies. New settings change how the app
@@ -35,7 +35,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.41.0 | Not yet (prepared 2027-01-02) |
+| 2.41.0 | 2027-01-02 (08:49 UTC) |
 | 2.40.0 | 2027-01-01 (22:20 UTC) |
 | 2.39.0 | 2026-12-31 (10:50 UTC) |
 | 2.38.0 | 2026-12-30 (18:58 UTC) |
@@ -116,7 +116,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.41.0 release pull request: the changes since the 2.40.0 tag, #690 to #695 (the comparison with other programs and its corrections (#690), the watch over the Linux test workers (#691), the record of the 2.40.0 publication (#692), the flight software in C with template 58 (#693), the documents compared with the app (#694), and the settings that change how the app works (#695)), and the release's records. To be tagged `spacemissionstudio-v2.41.0` with the tag workflow. |
+| Baseline | `develop` after the 2.41.0 release pull request #696: the changes since the 2.40.0 tag, #690 to #695 (the comparison with other programs and its corrections (#690), the watch over the Linux test workers (#691), the record of the 2.40.0 publication (#692), the flight software in C with template 58 (#693), the documents compared with the app (#694), and the settings that change how the app works (#695)), and the release's records. Tagged `spacemissionstudio-v2.41.0` on `b747d85` (`b747d85801548ad41b2e991a4677256b78c3a6ef`) with the tag workflow. |
 |  | 2.40.0's baseline was `develop` after the 2.40.0 release pull request #688: the changes since the 2.39.0 tag, #682 to #687 (the record of the 2.39.0 publication (#682), the three corrections that Basilisk 2.13.0 makes itself now (#683), the faster app (#684), the fixes of the end-to-end test (#685), the fixes of the visual review (#686), and the centre of mass in orbit-only runs with the message about a refused port (#687)), and the release's records. Tagged `spacemissionstudio-v2.40.0` on `5fed5df` (`5fed5dfefa22dfbc61f7ae0c58c9c962e1bc3533`) with the tag workflow. |
 |  | 2.39.0's baseline was `develop` after the 2.39.0 release pull request #680: the changes since the 2.38.0 tag, #668 to #679 (the cFS commands that wait for the connection (#669), the record of the 2.38.0 publication (#670), the calmer card of values in the 3D view that fits the scenario (#671), Qt's classes made before the workers start (#672), the pace of the live 3D view in C++ (#674), the loops with device firmware in C++ (#676), the pointing error of target pointing and the values during a run (#677), the refresh of the documents and pictures (#679), and changes of the tests only (#668, #673, #675, #678)), and the release's records. Tagged `spacemissionstudio-v2.39.0` on `82d169e` (`82d169ee527c84e6a7ccb41212c1b9b3df68185e`) with the tag workflow. |
 |  | 2.38.0's baseline was `develop` after the 2.38.0 release pull request #666: the changes since the 2.37.0 tag, #647, #655 to #658 and #660 to #665 (the test runs that share out their work (#647), the link to NASA cFS with template 56 (#655), the forms without JSON boxes (#656), the gallery of satellites (#657), the check that each template can be made from a blank scenario (#658), the attitude controllers with template 57 (#660), the record of the 2.37.0 publication (#661), the steps of a run in C++ in two parts (#662, #663), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665)), and the release's records. Tagged `spacemissionstudio-v2.38.0` on `5d2b203` (`5d2b203459b3d903883d105f7214e80236118284`) with the tag workflow. |
@@ -816,7 +816,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.41.0
 
-Prepared 2027-01-02. 2.41.0 is a minor release: it adds features. It
+Published 2027-01-02 (08:49 UTC), tagged 2027-01-02 (07:53 UTC).
+2.41.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.40.0 tag. Section 4
 lists the pull requests:
 - **Comparison with other programs** (#690): 110 cases with 24 outside
@@ -841,6 +842,40 @@ its own version 4, the thermal section at 12 and the firmware section at 1.
 
 The app contains no part of cFS. The user gets it from NASA, with its own
 licence. NEPTUNE stays parked and is not in this release.
+
+#### How 2.41.0 was tagged and published
+
+- The release pull request #696 was merged at 06:42:53 UTC on 2027-01-02
+  as `b747d85`, with a merge commit. Its head was `7f0be20`. There,
+  "SpaceMissionStudio" ([run 53255535515](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53255535515)), the licences, the
+  install scripts, the Windows installer and the release guard
+  passed at the first attempt. "SpaceMissionStudio C++" ([run 53246903063](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53246903063))
+  passed on `af04119`. After it, #694 and the release change no C++
+  part. The tree of `b747d85` is the tree of
+  `7f0be20`.
+- The Linux and Windows shards of the pull request were the full suite.
+  No second full suite ran in a cloud container.
+- CI ("SpaceMissionStudio") on `develop`'s head `b747d85`
+  ([run 53261702696](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53261702696)) passed at 07:48 UTC.
+- The tag workflow ([run 53268680644](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53268680644)) ran from 07:52:46 to
+  07:53:54 UTC. It ran the release check on `b747d85` and passed.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.41.0`
+  (annotated, not signed, D-13; tag object `5acd9b5`,
+  `5acd9b5b0cbcc881a33ac126e1f8dc368422fa16`) on commit `b747d85`
+  (`b747d85801548ad41b2e991a4677256b78c3a6ef`) at 07:53:49 UTC on
+  2027-01-02, the day of the CHANGELOG heading.
+- The release workflow ([run 53268784866](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/53268784866)) passed at the first attempt. The
+  Windows tests took 27 to 44 minutes in five shards, and the Linux
+  tests 35 to 50 minutes in four. It attached the 11 files and
+  published the release at 08:49:23 UTC. It was never public
+  without its files.
+- On 2027-01-02, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows`
+  (2) and `SHA256SUMS-sources` (2). The `.deb`
+  holds the five C++ libraries, the three extensions and the 22 PDF
+  editions. The build log shows the C++ parts packed into the setup program.
 
 ### Release 2.40.0
 
