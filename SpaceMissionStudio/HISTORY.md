@@ -26556,3 +26556,47 @@ The records: SRelD issue 104 ("How 2.40.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.40.0).
+
+## Release 2.41.0 prepared (2027-01-02)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+stays at schema version 49.
+
+Contents since 2.40.0 (`git log 5fed5df..develop`):
+- the comparison with other programs and its corrections (#690, EXV-1 to
+  EXV-6, findings EV-1 to EV-11);
+- the watch over the Linux test workers (#691, CI-17);
+- the record of the 2.40.0 publication (#692);
+- a complete flight software in C that the app writes, and template 58 (#693,
+  CFT-1 to CFT-5);
+- every document compared with the app (#694);
+- the settings that change how the app works (#695, PREF-1 to PREF-8).
+
+Six corrections change results, and `docs/changes.md` has the list: orbits
+around Jupiter, Mercury, Mars and Venus (K-79), Lambert transfers with whole
+turns (K-80), the US Standard Atmosphere 1976 (K-81), the Sun's axes in two
+analyses (K-82) and the planner's windows (K-83). The release notes start with
+them. The owner accepted them on 2027-01-01, before #690 was merged. K-79 and
+K-80 are the two known faults that 2.40.0 named.
+
+All 41 pictures of the manual that `scripts/capture_screenshots.py` takes were
+taken again and compared. #693 to #695 had already brought theirs, and 38 show
+the app as it is now. The three of the flight software in C are replaced: they
+showed a C file from before its last change, and were taken without the app's C++
+plots.
+
+Nobody has tried the cFS guide, cFS in WSL or the ground link guide yet. The
+release notes, the how-tos and the known limitations say so. No person looked
+at this version on a Windows desktop.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.41.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.41.0` moved the waiting entries under
+2.41.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. SRelD issue 105 records the release, with the
+corrected problems K-79 to K-84. The SDP, SRS, ICD and CSD (a change record
+row each), SUM, `releasing.md` and the `README.md` are up to date. The PDF
+editions are new.
+
+The space weather is not refreshed: no package carries it since #440, and
+the app fetches it on its first start.
