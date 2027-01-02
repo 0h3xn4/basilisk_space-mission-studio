@@ -24,7 +24,7 @@
 #               decision GL-28), as a folder of one library and two .py files
 #   step_modules  the modules of a run that work in each step, an extension
 #               of Basilisk too (cpp/step_modules, decision STEP-1)
-#   controller  the user's own controller, an extension of Basilisk too
+#   controller  the user's own controller and the torque rods' module, an extension of Basilisk too
 #               (cpp/controller, decision CTL-7), as such a folder
 #
 # Usage:
@@ -99,9 +99,10 @@ extension_tools() {
     for name in "${wanted[@]}"; do grep "^$name==" "$script_dir/constraints-extension-hashes.txt"; done > "$build/tools.txt"
     "${install[@]}" --require-hashes --only-binary :all: --no-deps --target "$tools" -r "$build/tools.txt"
 }
-# build_extension FOLDER MODULE: the module of cpp/FOLDER, into the package's _native/FOLDER.
+# build_extension FOLDER MODULE...: the modules of cpp/FOLDER, into the package's _native/FOLDER.
 build_extension() {
-    local python="${SMS_PYTHON:-python3}" tools="$build/tools" folder="$1" module="$2"
+    local python="${SMS_PYTHON:-python3}" tools="$build/tools" folder="$1" module
+    shift
     [ -d "$tools" ] || extension_tools
     [ -z "$windows" ] || tools=$(cygpath -m "$tools")
     export PYTHONPATH="$tools"
@@ -109,10 +110,12 @@ build_extension() {
         -DPython3_EXECUTABLE="$("$python" -c "import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())")" >/dev/null
     cmake --build "$build/$folder" --parallel
     unset PYTHONPATH
-    install_library "$build/$folder/$folder/_$module.$extension" "$package/_native/$folder"
-    install -m 644 "$build/$folder/$folder/$module.py" "$build/$folder/$folder/_bsk_compatibility.py" \
-        "$package/_native/$folder/"
+    for module in "$@"; do
+        install_library "$build/$folder/$folder/_$module.$extension" "$package/_native/$folder"
+        install -m 644 "$build/$folder/$folder/$module.py" "$package/_native/$folder/"
+    done
+    install -m 644 "$build/$folder/$folder/_bsk_compatibility.py" "$package/_native/$folder/"
 }
 if [ -d "$cpp/ground_link" ]; then build_extension ground_link sms_ground_link; else echo "no ground link in this release's C++ code"; fi
 if [ -d "$cpp/step_modules" ]; then build_extension step_modules sms_step_modules; fi
-if [ -d "$cpp/controller" ]; then build_extension controller designedController; fi
+if [ -d "$cpp/controller" ]; then build_extension controller designedController rodMomentumManagement; fi

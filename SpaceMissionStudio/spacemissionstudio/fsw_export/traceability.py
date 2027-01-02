@@ -74,9 +74,9 @@ MODULE_FIELDS: dict[tuple[str, str], Source] = {
     ("thrMomentumDumping", "thrMinFireTime"): Source("momentum_dumping.thr_min_fire_time",
                                                      f"{_DUMPING}: thr_min_fire_time"),
     ("tamComm", "dcm_BS"): Source(None, "-", "fixed: identity (engine.fsw)"),
-    ("mtbMomentumManagement", "wheelSpeedBiases"): Source("magnetic_momentum_management.wheel_speed_biases_rad_s",
+    ("rodMomentumManagement", "wheelSpeedBiases"): Source("magnetic_momentum_management.wheel_speed_biases_rad_s",
                                                           f"{_MTB}: wheel speed biases"),
-    ("mtbMomentumManagement", "cGain"): Source("magnetic_momentum_management.c_gain", f"{_MTB}: c_gain"),
+    ("rodMomentumManagement", "cGain"): Source("magnetic_momentum_management.c_gain", f"{_MTB}: c_gain"),
 }
 
 # The fixed configuration messages, by payload type.

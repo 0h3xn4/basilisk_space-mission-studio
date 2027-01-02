@@ -1323,6 +1323,21 @@ def _array_drive(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
+def _rod_momentum(writer: _Writer, model: Model, task: Task) -> None:
+    """``rod_momentum.module()``: the momentum management with the torque
+    rods (decision ROD-4), then its values from the journal; its messages
+    come in the messages part."""
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.imports.add("from spacemissionstudio.engine import rod_momentum")
+    writer.body.append("")
+    writer.emit(f"{name} = rod_momentum.module()",
+                "SpaceMissionStudio's module, the law of Basilisk's mtbMomentumManagement")
+    writer.emit(f"{name}.ModelTag = {_text(model.tag)}")
+    _plain(writer, name, model.tag)
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
 def _detumble(writer: _Writer, model: Model, task: Task) -> None:
     """``detumble.DetumbleController``: a spacecraft's B-dot detumble
     (decisions BD-1 to BD-8), made with the journal's values; its messages
@@ -2422,6 +2437,7 @@ _MODULE_WRITERS = {
     **{name: _sms_helper for name in _SMS_HELPERS},
     "SolarArrayDriveModule": _array_drive,
     "DetumbleController": _detumble,
+    "rodMomentumManagement": _rod_momentum,
     "ModeManager": _mode_manager,
     "ApproachGuidanceModule": _approach,
     "ApproachThrustModule": _approach,
@@ -2640,8 +2656,11 @@ def _compare_connections(service, built: Built, report: CheckReport) -> None:
 
 
 def _compiled(module) -> bool:
-    """A compiled Basilisk module (not a recorder, not a Python module)."""
+    """A compiled Basilisk module (not a recorder, not a Python module), or
+    the torque rods' module, whose messages are Basilisk's in both versions."""
     kind = type(module).__module__
+    if type(module).__name__ == "rodMomentumManagement":
+        return True
     return (hasattr(module, "ModelTag") and kind.startswith("Basilisk.") and not kind.startswith("Basilisk.architecture")
             and not type(module).__name__.endswith("Recorder"))  # a recorder's tag differs by compiler
 

@@ -48,7 +48,9 @@ own build. An install without it uses the Python modules, which give the same nu
 (`spacemissionstudio/engine/controller_extension.py`, decision CTL-7). Its source is in the Python package,
 `spacemissionstudio/fsw_export/app_modules`, because the flight software export writes it into its projects.
 `SMS_CONTROLLER_LIBRARY` names the folder of your own build. An install from source refuses a run with such a
-controller until you build it.
+controller until you build it. The same extension has the app's momentum management of the magnetic torque rods,
+`rodMomentumManagement` (decision ROD-2). An install from source runs the same module in Python, and the two give
+the same numbers.
 
 | Folder | What it holds | Needs |
 |---|---|---|
@@ -63,7 +65,7 @@ controller until you build it.
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
 | `step_modules/` | The app's modules that work in each step of a run, with a build of its own | The same |
-| `controller/` | A user's own attitude controller, with a build of its own | The same |
+| `controller/` | A user's own attitude controller and the momentum management of the torque rods, with a build of their own | The same |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
 | `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
 | `firmware/` | The loops with the firmware of a device: the exchange, the faults, the motor, the coils, the valves and the record | The same |
@@ -138,7 +140,8 @@ The user's own controller is built in the same way, with the same tools:
 ```bash
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/controller -B /tmp/controller -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/controller
-SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_native_designed_controller.py
+SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_native_designed_controller.py \
+  cpp/tests/test_native_rod_momentum.py
 ```
 
 ## Build and test on Windows

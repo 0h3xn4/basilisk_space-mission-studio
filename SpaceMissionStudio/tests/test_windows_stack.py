@@ -282,6 +282,16 @@ def test_a_controller_that_the_app_cannot_use_stops_the_bundle(bundle, tmp_path,
         exec(bundle._CONTROLLER_CHECK, {})  # noqa: S102 -- this checkout's own code
 
 
+def test_a_torque_rod_module_that_the_app_cannot_use_stops_the_bundle(bundle, monkeypatch):
+    """The app would run its Python module, and be slower without a word (decision ROD-2)."""
+    from spacemissionstudio.engine import controller_extension
+
+    monkeypatch.setattr(controller_extension, "extension", lambda: None)
+    monkeypatch.setattr(controller_extension, "rod_momentum", lambda: None)
+    with pytest.raises(SystemExit, match="C module of the torque rods"):
+        exec(bundle._CONTROLLER_CHECK, {})  # noqa: S102 -- this checkout's own code
+
+
 def test_a_cpp_library_that_the_app_cannot_use_stops_the_bundle(bundle, monkeypatch):
     """The app falls back to its Python code without a word on the screen: the check names the library."""
     for name in ("CORE", "PAGES", "PLOTS", "STYLE", "VIEW3D"):

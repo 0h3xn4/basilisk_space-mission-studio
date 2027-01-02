@@ -596,7 +596,7 @@ gets one `ReactionWheelStateEffector`, built by
 `simIncludeRW.rwFactory`, wheels in actuator order. `rwMotorTorque` turns
 the control torque into one torque per wheel (`ArrayMotorTorqueMsg`) and
 the effector reads it at `rwMotorCmdInMsg`; with magnetic momentum
-management, `mtbMomentumManagement` writes that command instead.
+management, `rodMomentumManagement` writes that command instead.
 
 **The friction path.** `RWConfigPayload` has `fCoulomb` [N*m],
 `fStatic`, `betaStatic` and `cViscous`. The effector keeps

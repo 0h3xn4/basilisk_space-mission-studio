@@ -1643,8 +1643,9 @@ class MomentumDumpingConfig:
 @dataclass
 class MagneticMomentumManagementConfig:
     """Continuous reaction-wheel momentum management via this
-    spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's
-    ``mtbMomentumManagement``, a materially different strategy from
+    spacecraft's ``"magnetic_torque_rod"`` actuators -- the
+    module ``rodMomentumManagement`` (``engine.rod_momentum``: the law of
+    Basilisk's ``mtbMomentumManagement``), a materially different strategy from
     :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst
     approach: rather than waiting for total momentum to cross a
     threshold and firing a discrete pulse, this continuously biases the
@@ -1676,7 +1677,7 @@ class MagneticMomentumManagementConfig:
 
     ``wheel_speed_biases_rad_s`` needs exactly one entry per
     ``"reaction_wheel"`` actuator on this spacecraft, in the same order
-    those actuators are listed -- Basilisk's ``mtbMomentumManagement``
+    those actuators are listed -- ``rodMomentumManagement``
     maps them positionally, not by name. ``None`` (the default) means no
     magnetic momentum management is simulated -- reaction wheels
     accumulate momentum indefinitely, exactly as before this feature

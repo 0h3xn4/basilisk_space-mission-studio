@@ -67,9 +67,8 @@ from dataclasses import dataclass, field
 
 from .. import __version__ as _tool_version
 from . import cdecl, sources
-from ..engine.controller_extension import PACKAGE
 from ..schema import firmware as firmware_schema
-from .catalog import BASILISK_REVISION, BASILISK_VERSION, MODULES, NOT_EXPORTED
+from .catalog import BASILISK_REVISION, BASILISK_VERSION, MODULES, NOT_EXPORTED, python_name
 from .digest import fsw_config_digest
 from .model import (Constant, FswCapture, InputLink, MessageType, ModuleInstance, Param, Port, layout_of)
 from .traceability import CONSTANT_MESSAGES, module_field_source
@@ -301,14 +300,14 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     ordered = _tasks_in_order(service, tasks, fsw_task_name)
     position = {id(m): i for i, m in enumerate(ordered)}
 
-    fsw_models = [m for m in ordered if type(m).__module__.startswith(("Basilisk.fswAlgorithms.", f"{PACKAGE}."))
+    fsw_models = [m for m in ordered if python_name(type(m))
                   and str(getattr(m, "ModelTag", "")).startswith(prefix)]
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
         raise CaptureError(f"{spacecraft_name} has no flight software. It needs the simulation mode Full attitude (Scenario › "
                            "General) and an FSW mode (the Attitude section of the spacecraft)")
     _check_fsw_task(service, tasks, fsw_task_name, fsw_models, spacecraft_name)
-    unknown = sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models} - set(MODULES))
+    unknown = sorted({python_name(type(m)) for m in fsw_models} - set(MODULES))
     if unknown:
         raise CaptureError(f"{spacecraft_name}: these modules cannot be exported yet: {', '.join(unknown)}")
     fsw_ids = {id(m) for m in fsw_models}
@@ -328,7 +327,7 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     # connected field: the generated C interface covers them all.
     from .generate import source_closure
 
-    for type_name in source_closure(sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models}))[1]:
+    for type_name in source_closure(sorted({python_name(type(m)) for m in fsw_models}))[1]:
         message_type(type_name)
 
     names = {}
@@ -342,7 +341,7 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     struct_fields: dict[int, list[cdecl.Field]] = {}
     output_at: dict[int, tuple[object, str, str]] = {}
     for m in fsw_models:
-        entry = MODULES[type(m).__module__.rsplit(".", 1)[1]]
+        entry = MODULES[python_name(type(m))]
         struct_fields[id(m)] = cdecl.parse_struct(sources.read_text(entry.header), entry.config_struct)
         for f in struct_fields[id(m)]:
             if f.is_output:
@@ -363,8 +362,8 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
     constants: dict[int, Constant] = {}
     reads: list[tuple[str, int, int]] = []  # ("<module>.<field>", local payload address, size)
     for m in fsw_models:
-        python_name = type(m).__module__.rsplit(".", 1)[1]
-        instance = ModuleInstance(tag=m.ModelTag, name=names[id(m)], python_name=python_name,
+        module_name = python_name(type(m))
+        instance = ModuleInstance(tag=m.ModelTag, name=names[id(m)], python_name=module_name,
                                   module_id=int(m.moduleID))
         for f in struct_fields[id(m)]:
             if f.is_message:
@@ -416,7 +415,7 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
                 if f.c_type != "BSKLogger":
                     raise CaptureError(f"{m.ModelTag}.{f.name}: pointer field of type {f.c_type}")
             else:
-                source = module_field_source(python_name, f.name)
+                source = module_field_source(module_name, f.name)
                 instance.params.append(Param(
                     f.name, f.c_type, f.dims, f.unit, f.description, _parameter_value(messaging, m, f),
                     scenario_path=source.scenario_path if source else None,

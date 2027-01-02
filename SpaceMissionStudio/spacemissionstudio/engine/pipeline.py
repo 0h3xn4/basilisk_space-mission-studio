@@ -46,7 +46,6 @@ import threading
 from contextlib import contextmanager
 
 from ..fsw_export import catalog, cdecl
-from . import controller_extension
 
 _GRAPH_LOCK = threading.Lock()
 
@@ -182,7 +181,7 @@ PREFIXED_DEVICES = {"midStepState_": "midStepState"}  # midStepState: dp87, rkf7
 SMS_FLIGHT_SOFTWARE = frozenset({
     "StationKeepingController", "ConstantFrameThrustController", "PhasingKeepingController",
     "GeoStationKeepingController", "LibrationStationKeepingController", "RoeFormationController", "FormationControlBridge", "_CommsPointingArbitrator",
-    "designedController"})
+    "designedController", "rodMomentumManagement"})
 
 
 def owner_of(tag: str, spacecraft: list[str] | tuple[str, ...]) -> dict:
@@ -401,10 +400,7 @@ def _struct_name(cls) -> str:
     if name.endswith("MsgPayload"):
         return name
     module = catalog.MODULES.get(name)
-    if module is not None and getattr(cls, "__module__", "") in (
-            f"Basilisk.fswAlgorithms.{name}", f"{controller_extension.PACKAGE}.{name}"):
-        return module.config_struct
-    return ""
+    return module.config_struct if module is not None and catalog.python_name(cls) == name else ""
 
 
 def _declared_fields(obj) -> dict:

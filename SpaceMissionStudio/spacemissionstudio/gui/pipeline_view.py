@@ -688,7 +688,8 @@ MODEL_PAGES = {
     "rateServoFullNonlinear": ("flight-software-and-navigation", "the-modules"),
     "lowPassFilterTorqueCommand": ("flight-software-and-navigation", "the-modules"),
     "ModeManager": ("flight-software-and-navigation", "the-pointing-modes"),
-    "mtbMomentumManagement": ("flight-software-and-navigation", "the-attitude-controllers-gains-their-units"),
+    "rodMomentumManagement": ("flight-software-and-navigation", "the-attitude-controllers-gains-their-units"),
+    "mtbMomentumManagement": ("flight-software-and-navigation", "the-attitude-controllers-gains-their-units"),  # in an older run
     "sunSafePoint": ("operations", "attitude-and-slews"),
     "hillPoint": ("operations", "attitude-and-slews"),
 }
