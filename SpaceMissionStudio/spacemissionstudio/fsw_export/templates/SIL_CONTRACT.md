@@ -133,7 +133,12 @@ The simulation answers `HELLO_ACK` only when:
 - the step equals the simulation's flight-software step;
 - the input, output and telemetry ports have the same names, in the same
   order, with the same message types, payload sizes and layout hashes as
-  the spacecraft's own flight software in this scenario.
+  the spacecraft's own flight software in this scenario. After these
+  input ports, a program can list sensors of the spacecraft as further
+  inputs: star trackers, IMUs, coarse Sun sensors, magnetometers and the
+  position of the navigation. It lists those that it reads, in the order
+  that it likes. A sensor that the spacecraft does not have is an
+  `ERROR`. A program without them stays as it is.
 
 The layout hash (`spacemissionstudio.fsw_export.model.layout_hash`)
 identifies a payload type together with its exact binary layout: field
@@ -156,7 +161,8 @@ zeros when the flag is 0).
   ports whose flag is 1, then resets. A second `RESET` starts the flight
   software over.
 - `STEP` (time: the step's time) carries the inputs of this step, as the
-  simulation's own flight-software modules read them. The flight
+  simulation's own flight-software modules read them, and the sensors
+  that the program listed. The flight
   software writes the ports whose flag is 1, runs one step and answers
   `OUTPUT`.
 

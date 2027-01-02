@@ -228,6 +228,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     open_template("07_attitude_pointing_with_adcs_hardware.json")
     capture_controller_design(window, out, spin, wait)
     capture_own_control_law(window, out, spin, wait)
+    capture_flight_software_in_c(window, out, spin, wait)
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
@@ -721,6 +722,51 @@ def capture_own_control_law(window, out: Path, spin, wait) -> None:
     spin(0.3)  # [s]
     window.grab().save(str(out / "controller_test_own_law.png"))
     print(f"wrote {out / 'controller_test_own_law.png'}")
+
+
+def capture_flight_software_in_c(window, out: Path, spin, wait) -> None:
+    """``flight_software_in_c_source.png``, ``..._criteria.png`` and
+    ``..._run.png``: template 58 with the C files that the app writes,
+    built (Software › Firmware › Source), its SIL criteria, and the SIL run
+    with the values that the code sends."""
+    import shutil
+
+    from spacemissionstudio.gui.firmware_page import SOURCE_TAB
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    name = "58_flight_software_in_c.json"
+    path = Path(tempfile.mkdtemp(prefix="sms-shot-c-")) / name
+    shutil.copy(TEMPLATES_DIR / name, path)
+    window.open_path(path)
+    spin(TOAST_S)
+    page = window.software_workspace.firmware_page
+    window.show_view(page)
+    wait(lambda: page.starter.button.isEnabled(), 60.0, "the project of template 58")  # [s]
+    page.starter.create(next(choice for choice in page.starter.choices() if choice.starter))
+    wait(lambda: page.files.row_count() > 1, 60.0, "the C files of template 58")  # [s]
+    page.build_button.click()
+    wait(lambda: page._job is None and page.badge.text() == "Built", 300.0, "the build of template 58")  # [s]
+    page.tabs.setCurrentIndex(next(k for k in range(page.tabs.count()) if page.tabs.tabText(k) == SOURCE_TAB))
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "flight_software_in_c_source.png"))
+
+    window.show_view(window.software_workspace.sil_criteria_page)
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "flight_software_in_c_criteria.png"))
+
+    page.fly_button.click()
+    spin(2.0)  # [s]
+    window.on_run()
+    runs = window.software_workspace.sil_runs_page
+    wait(lambda: runs.comparison.plots is not None and runs.comparison.report is not None, 300.0,
+         "the SIL run of template 58")  # [s]
+    window.show_view(runs)
+    plots = runs.comparison.plots
+    runs.comparison.views.setCurrentWidget(plots)
+    plots.show_series("sat-1.sil_debug.mode")
+    spin(5.0)  # [s]
+    window.grab().save(str(out / "flight_software_in_c_run.png"))
+    print(f"wrote {out / 'flight_software_in_c_*.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:

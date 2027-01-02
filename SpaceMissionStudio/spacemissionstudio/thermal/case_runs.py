@@ -53,6 +53,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM, CENTRAL_BODY_J2, EARTH_GM_M3_S2
+from ..schema import firmware as firmware_schema
 from ..schema.epochs import parse_epoch_utc
 from . import progress as monitoring
 
@@ -267,6 +268,7 @@ def flight_scenario(scenario, sc_name: str, case_flight: CaseFlight, period_s: f
     run_days = scenario.sim_settings.duration_days
     orbits = period_s / 86400.0  # [day] per orbit
     flown.sim_settings.duration_days = max(_LEAST_ORBITS * orbits, min(run_days, _MOST_ORBITS * orbits))
+    firmware_schema.cut_to_duration(flown)
     return flown
 
 

@@ -56,7 +56,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     scenario = _template("07")
     wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
     assert wizard.step_label.text() == "Step 1 of 4: What to test" and wizard.choice().is_attitude
-    wizard.choice_list.setCurrentRow(3)
+    wizard.choice_list.setCurrentRow(4)
     wizard.go(1)
     wizard.go(2)
     assert wizard.stack.currentIndex() == 1 and wizard.problem.text() == "Choose the folder of your C files."
@@ -73,7 +73,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     assert wizard.review.value("Folder") == str(tmp_path / "fw") and wizard.review.value("C files") == "2"
     assert any(label.text() == TRUST_TEXT for label in wizard.findChildren(type(wizard.step_label)))
     assert wizard.create() and wizard.result() == wizard.DialogCode.Accepted
-    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[3].devices[0]]
+    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[4].devices[0]]
     assert wizard.project.source.defines == {"BOARD": "2", "USE_FLOAT": ""}
     assert [p.id for p in wizard.section.projects] == [wizard.project.id]
     wizard.wait()
@@ -84,7 +84,7 @@ def test_a_wrong_entry_name_is_refused_and_the_attitude_entry_is_fixed(qtbot, tm
     reason; for the attitude flight software the entry fields are off."""
     scenario = _template("07")
     wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
-    wizard.choice_list.setCurrentRow(2)
+    wizard.choice_list.setCurrentRow(3)
     wizard.go(1)
     wizard.folder_edit.setText(str(tmp_path))
     wizard.go(2)
@@ -123,7 +123,7 @@ def test_the_window_adds_the_project_and_undo_takes_it_back(qtbot, monkeypatch, 
     assert window.open_path(path)
 
     def run(wizard):
-        wizard.choice_list.setCurrentRow(2)
+        wizard.choice_list.setCurrentRow(3)
         wizard.go(1)
         wizard.folder_edit.setText(str(tmp_path / "fw"))
         wizard.go(3)
@@ -186,3 +186,24 @@ def test_control_law_in_c_makes_a_project_from_the_controller_test(qtbot, tmp_pa
     firmware._update_buttons()
     firmware.fly_button.click()
     assert window.run_page.sil_form.path_edit.text() == str(program) and not window.run_page.sil_form.consented()
+
+
+def test_the_first_step_says_what_the_starter_files_do_and_what_a_complete_one_needs(qtbot, tmp_path):
+    """Template 07: the empty and the complete flight software each say what
+    their files do. Without a star tracker only the empty one is offered,
+    and it says what is missing (decision CFT-2)."""
+    scenario = _template("07")
+    wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
+    assert "do nothing yet: you write the flight software" in wizard.choice_note.text()
+    wizard.choice_list.setCurrentRow(1)
+    assert wizard.choice().starter and "a flight software that flies the spacecraft" in wizard.choice_note.text()
+    wizard.choice_list.setCurrentRow(4)
+    assert wizard.choice_note.isHidden()
+    wizard.wait()
+
+    craft = scenario.spacecraft[0]
+    craft.sensors = [sensor for sensor in craft.sensors if sensor.kind != "star_tracker"]
+    wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
+    assert not any(choice.starter for choice in wizard.choices)
+    assert "sat-1 also needs a star tracker." in wizard.choice_note.text()
+    wizard.wait()

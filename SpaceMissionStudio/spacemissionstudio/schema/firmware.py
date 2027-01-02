@@ -1576,6 +1576,21 @@ def validate_section(section, scenario) -> None:
     section.validate(scenario)
 
 
+def cut_to_duration(scenario) -> None:
+    """After a copy of a scenario got a shorter duration: its SIL commands,
+    faults and criteria past the new end are left out, as they have no time
+    to act in and the copy would not validate."""
+    section = scenario.firmware
+    if section is None:
+        return
+    end_s = scenario.sim_settings.duration_days * 86400.0  # [s]
+    kept = [SilSetup(setup.spacecraft, [c for c in setup.criteria if c.window is None or c.window[1] <= end_s],
+                     setup.requirement, [f for f in setup.faults if f.start_s < end_s],
+                     [c for c in setup.commands if c.time_s <= end_s]) for setup in section.sil]
+    scenario.firmware = FirmwareConfig(section.version, section.projects,
+                                       [s for s in kept if s.criteria or s.faults or s.commands])
+
+
 def compact_into(data: dict) -> None:
     """In a scenario's ``asdict`` data: leave out ``firmware`` when it is
     None, else write its compact form (:func:`compact`)."""

@@ -64,6 +64,7 @@ import numpy as np
 from ..engine import control_gains
 from ..engine.attitude import dcm_to_mrp, mrp_to_dcm_one
 from ..schema import attitude_controllers as controllers
+from ..schema import firmware as firmware_schema
 from ..schema.flight_software import FlightSoftwareConfig, FswModuleConfig
 from .control_margins import Cancelled, ControlMarginsError, controlled_spacecraft, prepare
 
@@ -257,6 +258,7 @@ def _test_scenario(scenario, name: str, candidate: Candidate, duration_s: float)
     """A copy of ``scenario`` for one run (module docstring)."""
     copied = copy.deepcopy(scenario)
     copied.sim_settings.duration_days = duration_s / 86400.0
+    firmware_schema.cut_to_duration(copied)
     copied.sim_settings.record_interval_s = 0.0  # every step
     copied.mission_sequence = []
     sc = next(s for s in copied.spacecraft if s.name == name)

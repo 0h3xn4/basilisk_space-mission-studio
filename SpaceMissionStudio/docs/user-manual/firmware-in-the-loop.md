@@ -24,6 +24,8 @@ spacecraft's wheels.
 3. Choose what to test: one wheel, all wheels, the attitude flight
    software, or only its control law
    ([Writing your own control law in C](../../USER_MANUAL.md#writing-your-own-control-law-in-c)).
+   The attitude flight software can start empty or complete
+   ([Write your flight software in C](flight-software-in-c.md)).
 4. Choose your folder.
    Or click **Create Starter Files** for files that build as they are.
    A file that is already there is kept.

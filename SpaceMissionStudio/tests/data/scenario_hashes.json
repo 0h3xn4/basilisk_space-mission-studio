@@ -226,5 +226,9 @@
   "57_rate_limited_turn_with_a_steering_law": {
     "saved_text_sha256": "62b315169d92d8b354892483194c51f1b6acd90ae1627c8092768435bf4e96fa",
     "scenario_sha256": "e8601a330300953b9b4107db5545d42259b61fa5f8fe7051e052582fd7700557"
+  },
+  "58_flight_software_in_c": {
+    "saved_text_sha256": "c2df646f5ed9df0cce271d745796a4e9f4f05305c7e0453e078c5ec92ee66176",
+    "scenario_sha256": "67858a6eaa42bb6ad295866944a2191a451e5e3415fcf8b21b087e48b866b93b"
   }
 }

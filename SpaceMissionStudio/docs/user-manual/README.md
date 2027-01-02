@@ -86,6 +86,7 @@ the navigation rail, or press `F1`.
 | Task | Page |
 |---|---|
 | Add flight-software modules, or change the pointing mode during a run | [Choose the modules and pointing modes](flight-software-and-sil.md#choose-the-modules-and-pointing-modes) |
+| Write a complete attitude flight software in C for your spacecraft, and fly it | [Write your flight software in C](flight-software-in-c.md) |
 | Export the flight software, or fly your own in C, C++ or Python in the loop | [Flight software and SIL](flight-software-and-sil.md) |
 | See the telemetry of a run in Yamcs, AIT-Core or another ground tool, and send commands to the run | [See a run in a ground tool](ground-link.md) |
 | Put the flight software of a run on the Software Bus of NASA cFS, and command it from there | [Connect a run to NASA cFS](cfs.md) |

@@ -26,7 +26,8 @@ secondary header), one byte that is 1 once the port has been written, and
 then every scalar of the payload in the order of :func:`.model.leaves`,
 big-endian and without padding. The application process identifier is
 :data:`FIRST_APID` plus the port's index over the inputs, the outputs and
-the telemetry.
+the telemetry. The sensors that a program of the user's reads come after
+them, so the identifiers of the others stay as they are.
 """
 
 from __future__ import annotations
@@ -95,11 +96,12 @@ class Packet:
 
 
 def packets(cap: FswCapture) -> list[Packet]:
-    """One packet per port of ``cap``, in the order of the identifiers."""
-    found = []
-    for group in ("inputs", "outputs", "telemetry"):
-        for port in getattr(cap, group):
-            fields = tuple(PacketField(name, kind, count, offset) for offset, count, kind, name in
-                           leaves(cap.message_types[port.message_type].layout))
-            found.append(Packet(FIRST_APID + len(found), group, port, fields))
-    return found
+    """One packet per port of ``cap``: its inputs, outputs and telemetry, in
+    that order."""
+    ports = [(group, port) for group in ("inputs", "outputs", "telemetry") for port in getattr(cap, group)]
+    sensors = {port.name for port in cap.sensors}
+    numbered = sorted(ports, key=lambda one: one[1].name in sensors)
+    apids = {port.name: FIRST_APID + k for k, (_group, port) in enumerate(numbered)}
+    return [Packet(apids[port.name], group, port,
+                   tuple(PacketField(name, kind, count, offset) for offset, count, kind, name in
+                         leaves(cap.message_types[port.message_type].layout))) for group, port in ports]

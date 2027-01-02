@@ -16,6 +16,12 @@ the Basilisk modules the export came from. The protocol is in
 | `adapter/fsw_adapter_ports.c` | Generated: the port tables (names, types, sizes, layout hashes) and the glue between the structs and the SIL harness |
 | `host/fsw_host.c`, `generated/fsw_sil.c` | The same harness the export uses, built as `fsw_adapter_host` |
 
+The adapter of an export has the inputs of the exported modules. It does
+not have the readings of the sensors. To write a program that reads the
+star tracker, the gyro or the Sun sensors, start it in the app: **Software
+› Firmware**, **New Firmware Test...**. There the app can also write a
+complete flight software in C for you.
+
 The payload types are Basilisk's own (`basilisk/architecture/msgPayloadDefC/`).
 The layout check that the simulation runs before the first step makes
 sure their binary layout is the one the simulation uses.

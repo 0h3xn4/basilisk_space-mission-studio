@@ -968,6 +968,31 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             _short_duration_page("A run with cFS takes as long as its simulated time."),
         ],
     ),
+    "58_flight_software_in_c.json": TemplateWizardSpec(
+        template_filename="58_flight_software_in_c.json",
+        pages=[
+            WizardPageSpec(
+                title="Tumble after the separation",
+                intro="The C code stops this turn with the torque rods.",
+                fields=[
+                    *[WizardField(
+                        f"Rate about {axis}", f"The body's rate about its {axis} axis at the start.",
+                        lambda s, i=i: math.degrees(_sc(s).omega_bn_b_init_rad_s[i]),
+                        lambda s, v, i=i: _sc(s).omega_bn_b_init_rad_s.__setitem__(i, math.radians(v)),
+                        -10.0, 10.0, decimals=2, step=0.5, suffix=" deg/s", hint="Faster: a longer detumble",
+                    ) for i, axis in enumerate("XYZ")],
+                    WizardField(
+                        "Largest rod dipole", "The largest magnetic dipole of each torque rod.",
+                        lambda s: next(a for a in _sc(s).actuators
+                                       if a.kind == "magnetic_torque_rod").params["max_dipole_a_m2"],
+                        lambda s, v: [a.params.update(max_dipole_a_m2=v) for a in _sc(s).actuators
+                                      if a.kind == "magnetic_torque_rod"],
+                        1.0, 200.0, decimals=1, step=5.0, suffix=" A·m²", hint="Larger: a shorter detumble",
+                    ),
+                ],
+            ),
+        ],
+    ),
     "57_rate_limited_turn_with_a_steering_law.json": TemplateWizardSpec(
         template_filename="57_rate_limited_turn_with_a_steering_law.json",
         pages=[
