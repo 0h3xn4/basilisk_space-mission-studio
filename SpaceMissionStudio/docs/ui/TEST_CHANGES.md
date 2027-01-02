@@ -7504,3 +7504,60 @@ No test was removed or made weaker.
 | `tests/gui/test_sky_view_widget.py::test_the_sky_view_shows_the_run_and_follows_the_time_cursor` | Read the heading "Earth exclusion [deg]" on one line | Reads it with its line break as a space | Headings of two lines (LK-12) |
 | `tests/gui/test_window_fits_the_screen.py::test_a_page_larger_than_the_window_scrolls` | Opened the Timeline, whose row of kinds was wider than the window | Opens Orbit and lifetime | The Timeline's kinds wrap, so its page is no longer wider (LK-8) |
 | `cpp/tests/test_native_style.py` | – | Compares more controls in both looks: a form with labels, a group that is off, a button with an icon | LK-1, LK-2, LK-4 |
+
+## The flight software in C and template 58 (2027-01-01, CFT-1 to CFT-5)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `tests/test_fil_starter.py`, `tests/gui/test_firmware_wizard.py` | The control law was the second choice, the wheels came after it | One place later: the complete flight software is the second choice | CFT-2 |
+| `tests/gui/test_home.py`, `tests/test_monte_carlo_statistics.py`, `tests/test_schema_fields.py` | 57 templates (56 with a dry mass) | 58 (57) | Template 58 |
+| `tests/gui/test_cfs_from_an_empty_scenario.py` | Had the helpers that type a scenario | Takes them from `tests/typed_scenario.py`; what it checks is the same | The test of template 58 uses them too |
+| `tests/golden_capture.py` | – | Template 58 is compared by shape on another standard library, as template 07, whose satellite and navigation errors it has | The random numbers differ between the libraries |
+| `tests/test_flight_software_in_c.py`, `tests/gui/test_flight_software_from_an_empty_scenario.py` | – | New: the sensors of a program, the C files, the flight of template 58 against the simulation's truth, and template 58 typed into an empty scenario | CFT-1 to CFT-5 |
+| `cpp/tests/test_sil_exchange.py`, `.github/workflows/spacemissionstudio-cpp.yml` | – | New: a program that reads sensors, with faults on them, gives the same flight, traces and packets with the exchange in C++ (which the installers have) and in Python; the tests of template 58 also run with the one in C++ | CFT-1 |
+| `tests/test_series_names.py`, `tests/test_script_export.py`, `cpp/tests/ground_link_runs.py` | Shorten a template's duration | Also take out the pass or fail criteria whose time is past the new end (`cut_to_duration`), else template 58 is refused | CFT-5 |
+
+## Comparison with outside programs (2027-01-01)
+
+- `tests/test_atmosphere_tables.py`: the US Standard Atmosphere 1976 ends at
+  87.179 km of height, which is 86 km of geopotential altitude (EV-10). A new
+  check has the density that the standard lists for 80 km.
+- `tests/test_scene3d.py`,
+  `test_the_sun_direction_at_an_equinox_and_a_solstice`: the direction is in
+  J2000 now (EV-7). The test turns it to the equator of the date, in which an
+  equinox is defined.
+- `tests/golden/30_mars_optical_navigation.json`: recorded again with Mars's
+  gravity constant of DE440 (EV-4).
+- `tests/validation/test_v01_time_scales.py` to `test_v06_ccsds_oem.py`: the
+  limits are the same. Each difference now also goes to the page of the
+  validation.
+
+## More comparisons with outside programs (2027-01-01)
+
+- `tests/validation/external_cases.py`: the latch of ATT-07 has a damping of
+  5 % in place of 2 %, which is the default, so the comparison can see the
+  setting. Its reference from Pinocchio was made again. The limits are the
+  same.
+
+## The watch over the Linux test workers (2027-01-01, CI-17)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `tests/test_ci_test_watch.py` | – | New: reads memory and the running test, picks the worker to stop, and stops a stand-in hung worker with its stack written | Linux test shard 4 lost its runner twice with no log (CI-17) |
+
+## App preferences (PREF-1 to PREF-8, 2027-01-02)
+
+- **New:** `tests/gui/test_preferences.py`: the values and their checks,
+  the preferences file, the page (list, search, palette, narrow window),
+  and what each preference does.
+- **Changed:** `tests/gui/test_settings_page.py::test_the_settings_forms_share_one_label_column`
+  counted three drop-down lists on the page; it has eleven now. Each of
+  them still has to show its entries whole within the field width. The
+  test puts each list back as it was.
+
+## The names of areas, pages and menus in the documents (2027-01-02)
+
+| Test | Was | Is | Why |
+|---|---|---|---|
+| `tests/gui/test_menu_bar.py::test_the_paths_in_the_documents_are_places_of_the_app` | – | New: each path such as **Orbit › Lifetime and disposal** in the user documents is an area and its page, or a menu and its item | Names of areas that no longer exist stayed in the documents |
+| `tests/gui/test_menu_bar.py::test_the_term_list_has_each_area_and_its_pages` | – | New: the term list of the writing standard names each area and each page of the app | The term list was that of release 2.11.0 |

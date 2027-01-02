@@ -23627,3 +23627,137 @@ the app: Qt with the style sheet, and the C++ style and pages.
 **Not changed:** the bands of passes and of eclipses behind a plot have the
 same grey, on purpose (SRelD K-46). The pictures come from Linux without a
 screen. A Windows desktop was not available for this review.
+
+## The flight software in C and template 58 (2027-01-01, CFT-1 to CFT-5)
+
+Burki asked for a template with proper C flight software (2027-01-01,
+19:48 UTC), before the tutorial videos.
+
+- **CFT-1: a program that the app builds can read the sensors.** Before,
+  a program of the user's got only the inputs of the app's own modules:
+  the navigation, not the star tracker, the gyro or the Sun sensors. So
+  nobody could write an attitude filter. The capture of a spacecraft now
+  lists its sensors apart (`FswCapture.sensors`), and the adapter of a
+  project built in the app has them as further inputs, after the others.
+  The program names those that it reads in its HELLO. An exported project,
+  the protocol's version, the packet identifiers and programs from before
+  do not change. A fault on a sensor that the program does not read is
+  named in the report. Not taken: new inputs for the exports too, which
+  would change each exported interface for modules that do not read them.
+- **CFT-2: the app writes the files; the repository has no second copy
+  for one template.** The C files are in
+  `fsw_export/templates/flight_software/`, and `mission_config.h` and
+  `fsw_adapter.c` are filled for the spacecraft. So the code of template
+  58 is the code that a user gets in a new scenario (TRC-1). It is offered
+  only for a spacecraft that has the hardware; else the wizard says what is
+  missing. The torque rods, the Sun sensors and the magnetometer are
+  optional. The code is written from published equations, which each file
+  and `docs/sources.md` name. Basilisk's modules are not in it.
+- **CFT-3: Create Starter Files is also on the Firmware page.** A
+  template is one file, so the C files of its project are not there when
+  it is opened. The button writes them next to the saved scenario, and
+  never over a file.
+- **CFT-4: template 58 flies the satellite of template 07** with three
+  torque rods of 15 A·m², on an orbit over the line between day and night.
+  There, the solar cells see the Sun in the safe mode and in Earth
+  pointing. Its Sun sensors see 170 deg, because with 110 deg the
+  direction of the Sun was up to 35 deg wrong. A normal run uses the app's
+  flight software, which is the reference of the pointing error.
+- **CFT-5: a shorter copy of a scenario drops the SIL entries past its
+  end** (`schema.firmware.cut_to_duration`). The rule that a window ends
+  inside the run stays for the scenario itself.
+
+## The app is compared with outside programs, and six results change (2027-01-01)
+
+Burki asked on 2027-01-01 to validate each feature, setting and simulation
+against existing, established and trusted programs. On the same day Burki
+chose "Merge all six" for the fixes that change results.
+
+- **EXV-1. What counts as a reference.** A program or a published value that
+  others made. A comparison with Basilisk or with the project's own code does
+  not count, because the app runs on them. Where nothing was at hand, the page
+  says so.
+- **EXV-2. The results of the outside programs are stored, not the
+  programs.** Each file names the program, its version and its inputs. So the
+  comparisons run with each change of the app, without the other programs, and
+  nobody has to accept their licences. NASA's 42 gave no stored result.
+- **EXV-3. Measured, not claimed.** The pages are made from the measured
+  differences and from the settings that the tests really used. A test fails
+  if a page is out of date, if a difference has no case, or if a new setting
+  has no answer.
+- **EXV-4. Planets use the gravity constants of JPL's DE440** (EV-3, EV-4;
+  NAIF's `gm_de440.tpc`, in `constants.py`). This is for the body that is
+  orbited. A planet that pulls from far away keeps the constant with its
+  moons. The Earth, the Moon and the Sun keep Basilisk's values.
+- **EXV-5. Of two Lambert solutions, the smaller burn flies** (EV-2).
+- **EXV-6. Not changed.** Eclipses take the Earth as a sphere (EV-1). The
+  series of control moment gyros are one step late, as Basilisk writes them
+  (EV-5). Files with more than 16 digits in a number are refused, as the
+  standard asks (EV-9). NRLMSISE-00 takes the magnetic index of the day
+  (EV-11).
+
+## A watch over the Linux test workers (CI-17, 2027-01-01)
+
+- **Decision CI-17: the Linux test step runs `scripts/ci_test_watch.py`
+  beside pytest.** On 2027-01-01 Linux test shard 4 lost its hosted
+  runner twice. Each time the step had run for about 67 minutes, and it
+  took 29 on the re-run. GitHub kept no log, so nothing named the test.
+- The watch reads `/proc` every 10 s. Every 5 minutes it prints the
+  memory left and each worker's memory and test, from the order files of
+  the crash evidence (SRelD K-44).
+- It stops the worker that uses the most memory with `SIGABRT` when less
+  than 1 GB is left. It stops a worker that has run one test for more
+  than 30 minutes. The longest Linux test takes about 14 minutes.
+  A worker still there a minute later gets `SIGKILL`.
+- pytest-xdist then reports the worker as crashed while it ran that
+  test, so the runner keeps its log. No new dependency: the watch reads
+  `/proc` itself, instead of pytest-timeout and psutil.
+
+## App preferences (PREF-1 to PREF-8, 2027-01-02)
+
+Burki: "Users are missing a preferences/settings option for the app. it
+must be genuinely useful." The app had a Settings page, behind a gear
+without a word, as one long page without a list. It had no setting for
+runs or files.
+
+- **Decision PREF-1: Settings is easy to find and to search.** Home has a
+  **Settings** button. The page has a list of its sections and **Find a
+  setting**. The palette has an entry for each labelled row, made from the
+  page itself, so a new setting is found without more work.
+- **Decision PREF-2: a preference belongs to the app.** It is kept in
+  `~/.spacemissionstudio/settings.ini` (`gui/preferences.py`), never in a
+  scenario. It changes no scenario file and no number of a run. Each
+  default is what the app did before, so an update changes nothing for a
+  user who sets nothing.
+- **Decision PREF-3: what happens around a run is the user's choice.**
+  Save first: a failed save starts no run, and a template is never
+  written. At the end: the results, the 3D view or nothing; a failure
+  always opens the Log. The notification comes only while another window
+  is in front (`QApplication.alert`, `beep`), so there is no new
+  dependency and no notification service.
+- **Decision PREF-4: the limits of the saved runs are settings** (20 runs
+  and 2 GB by default, as before). The page shows the space in use and
+  says what is deleted. Pinned runs stay, as before.
+- **Decision PREF-5: cores to keep free** goes to the batches through the
+  environment variable `SPACEMISSIONSTUDIO_CORES_FREE`
+  (`schema.scenario.usable_cpu_count`), since they run in processes of
+  their own. The number of processes does not change the results of a
+  batch. At least one core works.
+- **Decision PREF-6: exported plots can always be light.** The figure is
+  built again in the light theme's colours, on a white page. The plot on
+  the screen does not change. Without the setting, an export keeps the
+  colours of the theme and has no background, as before.
+- **Decision PREF-7: an own shortcut is one more, not another.** The
+  app's shortcut keeps working. Thus each tooltip, page of the manual and
+  video that names one stays true. Keys that type text, edit text, or
+  have a use already are refused, with that use named. If a later version
+  gives the same keys to a command of its own, the app's command wins.
+- **Decision PREF-8: the settings file is JSON and is checked as it is
+  read.** It can come from anywhere: an unknown name or a wrong value is
+  left out and named. It holds no folder, compiler, offline choice or
+  name, which belong to one computer.
+
+Left out on purpose: the interval of the recovery copies and the folder of
+the saved runs (a wrong value loses work), local time in place of UTC (two
+time scales on one screen lead to errors), and the switches of the 3D View
+(its Show menu keeps them already).

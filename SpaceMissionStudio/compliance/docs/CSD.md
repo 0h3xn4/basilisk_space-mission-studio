@@ -50,6 +50,7 @@ What each version after 1.1.0 changed in the frames and the time scales.
 | 2.25.0 | Adds the pipeline of a run: the `pipeline` command, `pipeline.json` and Run › Pipeline, each module with its task's period [s] and rate [Hz]. The build journal and the module inspector give each value as the build sets it on the Basilisk attribute, with its unit; they convert no value. Explain's Simulation section gives the integration step and the recording interval in seconds, and each task's rate [Hz] and period [s]. No new frame or time conversion. |
 | 2.26.0 | Corrects frames and times from the December 2026 audit. Compute RAAN for LTAN uses the mean Sun's right ascension in J2000 (EME2000), not the true Sun of date (SIM-03). Mean RAAN, argument of periapsis and true anomaly are wrapped to 0 to 360° (HF-09). The ground map and the 3D View's track use the run's Earth-fixed frame (SIM-12), and the Orbit page says that classical elements around another body are referred to Earth's J2000 equator (SIM-07). The eclipse, solar-panel, battery net-power and atmosphere-density series carry the time of the state they were computed from, one dynamics step before the tick (SIM-06). An event edge is midway between two samples (SIM-05). Exported CSV files name the frame EME2000 and give `time_s` as TDB seconds since t0, with t0 in UTC (HF-15); the frame is no longer called ECI. |
 | 2.40.0 | The gravity model takes the planet's orientation at the time of each stage of a step, from the orientation and the rate that SPICE gives at the start of the step. Basilisk turns it, not the app (decision B213-12). The atmosphere models calculate the geodetic altitude and latitude from the two radii of WGS-84 themselves (B213-13). No new frame or time conversion. |
+| 2.41.0 | The Sun for the eclipses of an imported orbit, and for a thermal case at a beta angle, is in J2000. Before, it was in the mean equator and equinox of the date (EV-7). The altitudes of the US Standard Atmosphere 1976 are geopotential, and the app turns them into heights above the surface with the standard's radius of 6356.766 km (EV-10). The planner gives the edge of each window at the time when the limit is reached, between two samples (EV-8). The central body's gravity constant is that of the planet without its moons, from JPL's DE440 (EV-3, EV-4). |
 
 ## 1 Introduction (A.2.1<1>)
 
@@ -59,7 +60,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.40.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.41.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)
