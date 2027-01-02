@@ -183,7 +183,7 @@ What cannot be computed is a human action:
 | SRS-Q-02 zero static-analysis findings | Analyse | `ruff check` in CI |
 | SRS-Q-03 complexity ≤ 15 for new code | Measure | `metrics.py` lists every function above 15 |
 | SRS-M-01 CI on every change | Inspect | The workflow's triggers (RD4) |
-| SRS-M-02 workarounds isolated | Inspect | The SDD 4.5. Since 2027-01-01, no such module is left. |
+| SRS-M-02 workarounds isolated | Inspect | The SDD 4.5. The modules for F-01 and F-07 were removed on 2027-01-01. `engine/mid_step.py` is left. |
 
 #### 6.3.2 Inputs (I.2.1<6.3.2>)
 

@@ -1099,8 +1099,8 @@ writing check does not read the table.
 
 <!-- check-writing: on -->
 
-The view shown moves into a window of its own with **Open in Own
-Window** (in **View › Own Windows**). The views: **Results › 3D View**,
+The view shown moves into a window of its own with **Open in own
+window** (in **View › Own Windows**). The views: **Results › 3D View**,
 the thermal page and the 2D map. In that window, or on its placeholder, it reads Bring back. A view's window carries the global
 commands and those of its area, so their shortcuts work there too.
 

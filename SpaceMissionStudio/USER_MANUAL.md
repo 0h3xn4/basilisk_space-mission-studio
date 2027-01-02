@@ -804,8 +804,11 @@ of its name is sufficient ("events", "sat-1", "05 formation",
 "1.000 m²". A field without a unit is a plain number (a coefficient,
 a fraction). This manual and the messages of the app name a field with
 its unit in brackets, "Dry mass [kg]", as the scenario file does. When
-you type a number, only the number changes; the unit stays. An
-optional group (Station keeping, Power budget, Monte Carlo and the
+you type a number, only the number changes; the unit stays. You can
+write a decimal comma ("12,5"). A number with two meanings, such as
+"1,500", is refused with a message.
+
+An optional group (Station keeping, Power budget, Monte Carlo and the
 other groups) shows only its title while it is off. Tick it to see and
 set its fields.
 

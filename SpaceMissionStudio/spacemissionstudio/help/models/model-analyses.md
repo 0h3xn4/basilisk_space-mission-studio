@@ -196,8 +196,8 @@ under `disturbances.sizing`, at a margin of 0.
 
 ### How each model analysis figure was computed
 
-`analyses.run_analyses.report` gives each figure of Results › Model
-Analyses its trace (`RunReport.traces`). Each input names the series of
+`analyses.run_analyses.report` gives each figure of the model
+analyses its trace (`RunReport.traces`). Each input names the series of
 the run that it was read from, with its column and, for one sample,
 its index.
 
