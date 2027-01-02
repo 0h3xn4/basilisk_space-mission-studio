@@ -620,7 +620,8 @@ and shows their output.
   or frozen, or be Molniya, Tundra or geostationary orbits. See
   [Orbit design](../models/orbit-design.md).
 - **Coverage and revisit:** how often one spacecraft or a constellation
-  sees each place on the Earth. A map and a table show the mean and the
+  sees each place on the Earth. The field of view is a cone, or that of a
+  payload, a camera or an antenna. A map and a table show the mean and the
   longest gap. See [Coverage and revisit](../models/coverage.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.

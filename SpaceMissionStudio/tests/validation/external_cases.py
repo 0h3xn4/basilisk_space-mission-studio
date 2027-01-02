@@ -337,6 +337,19 @@ COVERAGE = {"tle": TLES["low"][:2], "epoch_utc": "2026-03-01T12:00:00", "days": 
             "cell_deg": 30.0, "places": tuple((lat, -180.0 + (k + 0.5) * 360.0 / count) for lat, count in
                                               ((-75.0, 3), (-45.0, 8), (-15.0, 12), (15.0, 12), (45.0, 8), (75.0, 3))
                                               for k in range(count))}
+#: COV-02: what payloads see from an orbit that crosses the equator at about 14:00, on a spacecraft that points
+#: its z axis to the centre of the Earth. The directions are in its own axes: x along the flight, y to its right.
+PAYLOAD_COVERAGE = {
+    "tle": (TLES["low"][0], "2 99001  97.6000  15.0000 0012000 120.3000 239.9000 15.05000000    13"),
+    "epoch_utc": "2026-03-01T12:00:00", "days": 10.0, "cell_deg": 10.0, "region": (20.0, 60.0, 0.0, 60.0),
+    "places": tuple((lat, (k + 0.5) * 60.0 / count) for lat, count in ((25.0, 5), (35.0, 5), (45.0, 4), (55.0, 3)) for k in range(count)),
+    "elevation_deg": 5.0,
+    "payloads": {
+        "line camera": {"pixels": (8000, 1), "pitch_um": 20.0, "focal_mm": 500.0, "look": (0.0, 0.2, 1.0), "along": (1.0, 0.0, 0.0),
+                        "sun_deg": 15.0},
+        "picture camera": {"pixels": (3000, 2000), "pitch_um": 20.0, "focal_mm": 150.0, "look": (0.3, -0.4, 1.0), "along": (1.0, 0.4, 0.0)},
+        "radar": {"frequency_ghz": 9.65, "length_m": 1.2, "height_m": 0.3, "look": (0.0, 0.7, 1.0), "along": (1.0, 0.0, 0.0)},
+        "receiver": {"beam_deg": 70.0, "look": (0.5, 0.3, 1.0), "along": (1.0, 0.0, 0.0), "elevation_deg": 12.0}}}
 #: PWR-01: a panel that faces the Sun, a constant load and a battery.
 ENERGY = {"tle": (TLES["low"][0], "2 99001  97.6000 342.0000 0012000 120.3000 239.9000 15.05000000    16"),
           "epoch_utc": "2026-03-01T12:00:00", "hours": 12.0, "area_m2": 0.5, "efficiency": 0.28,

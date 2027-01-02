@@ -37,7 +37,7 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         return loaded
     scenario, _file_record = loaded
     look = coverage.Look(args.elevation_deg, args.cone_deg, args.item, args.at_least, args.sun_elevation_deg,
-                         tuple(args.spacecraft or ()))
+                         tuple(args.spacecraft or ()), args.payload)
     region = coverage.Region(*args.latitude_deg, *args.longitude_deg, args.cell_deg)
     try:
         coverage.check(look, region, scenario)  # before a run that would be for nothing
@@ -75,7 +75,10 @@ def add_coverage_command(subparsers) -> None:
                        help="the spacecraft is at least this high above the place's horizon (default: 10)")
     p_cov.add_argument("--cone-deg", type=_finite_float_arg, default=None,
                        help="and the place is inside a cone straight down of this full angle")
-    p_cov.add_argument("--item", default="", help="and the place is in the field of view of this camera or antenna, as "
+    seen_by = p_cov.add_mutually_exclusive_group()
+    seen_by.add_argument("--payload", default="", help="and the place is in reach of this payload of the scenario, as it "
+                         "points in the run, with the sunlight, the elevation and the range that it needs")
+    seen_by.add_argument("--item", default="", help="and the place is in the field of view of this camera or antenna, as "
                        "it points in the run")
     p_cov.add_argument("--at-least", type=int, default=1, help="spacecraft that see the place at once (default: 1)")
     p_cov.add_argument("--sun-elevation-deg", type=_finite_float_arg, default=None,

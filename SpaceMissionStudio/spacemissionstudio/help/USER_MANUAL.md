@@ -4703,6 +4703,9 @@ which targets it detected.
 For a broadband antenna, a table tells how long each place has a link, and a
 map shows the places.
 
+**Orbit › Coverage** tells how often the payload sees each place on the
+Earth ([Coverage and revisit](#coverage-and-revisit)).
+
 **Can work** is the part of the time in which
 it sees the ground, in enough sunlight when it needs it. You can change the payload after
 the run. Another edit of the scenario needs a new run. **Save CSV...**
@@ -5451,11 +5454,19 @@ each place on the Earth, and how long the place waits in between. It is
 for runs around the Earth only.
 
 1. Choose the **Spacecraft**: one, or all of them.
-2. Choose the **Field of view**: everything above the elevation, a cone
-   straight down, or a camera or antenna.
-3. For a camera that needs daylight, tick **Sun at least**.
+2. Choose the **Field of view**. It can be everything above the
+   elevation, a cone straight down, a payload, or a part of the 3D model.
+3. For a camera that needs daylight, tick **Sun at least**. A payload for
+   sunlight has this limit already.
 4. For a part of the Earth, give the **Latitude** and the **Longitude**.
 5. In **Show**, choose what the colours of the map mean.
+
+To see what an instrument of your own covers, add it on **Scenario ›
+[Payloads](#payloads)** first, and run the scenario. It is then in the
+list as, for example, **camera (payload)**. It looks where the attitude of
+the run points it, with the sunlight, the elevation and the range that it
+needs. A strip that is narrower than a cell shows as single places. Choose
+smaller **Cells** to see it.
 
 Pause over the map to read one place. The table gives the numbers by
 latitude, and the sheet beside the map gives those of the whole region.

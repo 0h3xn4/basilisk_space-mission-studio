@@ -15,7 +15,7 @@
 #
 #
 #
-"""Orbit › Coverage (GMAT review GM-02, decisions CV-1 to CV-7): how often
+"""Orbit › Coverage (GMAT review GM-02, decisions CV-1 to CV-12): how often
 the spacecraft of the run shown see each place on the Earth, and how long
 the place waits in between (``analyses.coverage``). A map, a table by
 latitude and the numbers of the whole region.
@@ -96,7 +96,9 @@ class CoveragePage(QWidget):
         self.spacecraft_combo.setToolTip("The spacecraft that look at the ground")
         self.by_combo = ComboBox()
         self.by_combo.setToolTip("What a spacecraft sees: every place above the elevation, those in a cone straight down, "
-                                 "or those that one of its cameras or antennas sees, as it points in the run")
+                                 "those in reach of a payload from Scenario › Payloads, or those that a camera or "
+                                 "an antenna of the 3D model sees. A payload, a camera and an antenna look where the "
+                                 "run points them")
         self.elevation_field = NumberField("deg", 0.0, 89.0, 1, 1.0, coverage.DEFAULT_ELEVATION_DEG)
         self.elevation_field.setToolTip("The spacecraft is at least this high above the horizon of the place")
         self.cone_field = NumberField("deg", 0.1, 180.0, 1, 1.0, DEFAULT_CONE_DEG)
@@ -187,6 +189,7 @@ class CoveragePage(QWidget):
         self._run = (scenario, result, label) if result is not None and scenario is not None else None
         names = [sc.name for sc in scenario.spacecraft if f"{sc.name}.position_N" in result.series] if self._run else []
         items = coverage.item_names(scenario) if self._run else []
+        payloads = coverage.payload_names(scenario) if self._run else []
         self._filling = True
         spacecraft, by = self.spacecraft_combo.currentText(), self.by_combo.currentData()
         self.spacecraft_combo.clear()
@@ -195,6 +198,8 @@ class CoveragePage(QWidget):
         self.by_combo.clear()
         self.by_combo.addItem("Everything above the elevation", ELEVATION)
         self.by_combo.addItem("A cone straight down", CONE)
+        for payload in payloads:
+            self.by_combo.addItem(f"{payload} (payload)", f"payload {payload}")
         for item in items:
             self.by_combo.addItem(item, f"item {item}")
         self.by_combo.setCurrentIndex(max(self.by_combo.findData(by), 0))
@@ -221,9 +226,10 @@ class CoveragePage(QWidget):
         by, name = self.by_combo.currentData() or ELEVATION, self.spacecraft_combo.currentText()
         return coverage.Look(
             self.elevation_field.value(), self.cone_field.value() if by == CONE else None,
-            by.removeprefix("item ") if by not in (ELEVATION, CONE) else "", self.least_spin.value(),
+            by.removeprefix("item ") if by.startswith("item ") else "", self.least_spin.value(),
             self.sun_field.value() if self.daylight_box.isChecked() else None,
-            () if name in ("", ALL_SPACECRAFT) else (name,))
+            () if name in ("", ALL_SPACECRAFT) else (name,),
+            by.removeprefix("payload ") if by.startswith("payload ") else "")
 
     def region(self) -> coverage.Region:
         return coverage.Region(self.south_field.value(), self.north_field.value(), self.west_field.value(),

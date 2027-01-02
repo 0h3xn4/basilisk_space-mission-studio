@@ -533,19 +533,29 @@ class Kind:
     stores: bool = True
     #: the form of its field of view on the globe and the map: "rectangle", "round", or "" for one that is not drawn
     outline: str = ""
+    #: the form of what it covers in ``analyses.coverage``: "rectangle", "round", or "" for a kind that does not
+    #: cover the ground (:mod:`.sight`)
+    covers: str = ""
+    #: ``min_elevation_deg(design)``: of the spacecraft above the horizon of a place that it serves
+    min_elevation_deg: Callable = lambda _design: 0.0
+    #: ``longest_range_m(design)``: to a place that it serves; None: no limit
+    longest_range_m: Callable = lambda _design: None
 
 
 KINDS = {
     "optical": Kind(_optical_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
                     optical.resolution_m, lambda d: d.min_sun_elevation_deg,
-                    lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm), outline="rectangle"),
+                    lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm), outline="rectangle",
+                    covers="rectangle"),
     "infrared": Kind(_infrared_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
                      infrared.resolution_m, detector=lambda d: (d.pixel_pitch_um, d.focal_length_mm),
-                     outline="rectangle"),
+                     outline="rectangle", covers="rectangle"),
     "radar": Kind(_radar_part, lambda d: (radar.half_elevation_deg(d), radar.half_azimuth_deg(d)), radar.resolution_m,
-                  least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part, outline="rectangle"),
+                  least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part, outline="rectangle",
+                  covers="rectangle"),
     "receiver": Kind(_receiver_part, lambda d: (receiver.half_angle_deg(d), receiver.half_angle_deg(d)), images=False,
-                     along=_receiver_along),
+                     along=_receiver_along, covers="round", min_elevation_deg=lambda d: d.min_elevation_deg,
+                     longest_range_m=receiver.longest_range_m),
     "occultation": Kind(_occultation_part, lambda d: (min(d.azimuth_deg, 89.0), 1.0), images=False, along=_occultation_along),
     "altimeter": Kind(_altimeter_part, lambda d: (altimeter.half_angle_deg(d), altimeter.half_angle_deg(d)), images=False,
                       along=_altimeter_along, outline="round"),
@@ -553,7 +563,8 @@ KINDS = {
                                                         surveillance.half_angle_deg(d, d.pixels_along)), images=False,
                          along=_surveillance_along, ground=False),
     "broadband": Kind(_broadband_part, lambda d: (broadband.half_angle_deg(d), broadband.half_angle_deg(d)), images=False,
-                      along=_broadband_along, stores=False, outline="round"),
+                      along=_broadband_along, stores=False, outline="round", covers="round",
+                      min_elevation_deg=lambda d: d.min_elevation_deg),
 }
 
 

@@ -144,6 +144,11 @@ A difference in percent is relative to the other program's value.
 | COV-01 | mean gap of each place | 0.0384 s | 2 s | TAT-C |
 | COV-01 | number of accesses of each place | 0 | 0 | TAT-C |
 | COV-01 | time in view of each place in 5 days | 0.613 s | 5 s | TAT-C |
+| COV-02 | accesses missed or too many, of all places and payloads | 0 | 0 | Orekit |
+| COV-02 | first access of each place | 0.0675 s | 2 s | Orekit |
+| COV-02 | longest gap of each place | 0.0669 s | 2 s | Orekit |
+| COV-02 | mean gap of each place | 0.0404 s | 2 s | Orekit |
+| COV-02 | time in view of each place in 10 days | 0.735 s | 2 s | Orekit |
 
 ### Attitude and moving parts
 
@@ -540,10 +545,12 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `HingedSegmentConfig` | own | `cell_area_m2`, `cell_normal_b`, `cells_covered_until_move` | solar cells on a segment (tests/test_arms.py) |
 | `ImportRecord` | record | `spacecraft`, `target`, `format`, `source`, `sha256`, `values`, `time_utc`, `author`, `details` | its name, what it belongs to, or where it came from |
 | `ImuParameters` | own | `rate_lsb_rad_s`, `rate_range_rad_s`, `accel_lsb_m_s2`, `accel_range_m_s2`, `rate_bias_x_rad_s`, `rate_bias_y_rad_s`, `rate_bias_z_rad_s`, `accel_bias_x_m_s2`, `accel_bias_y_m_s2`, `accel_bias_z_m_s2`, `mount_yaw_deg`, `mount_pitch_deg`, `mount_roll_deg`, `stale_steps`, `noise_scale` | a model of a device on the firmware bench; no outside model of the same device was found |
-| `InfraredBandConfig` | published | `center_um`, `width_um`, `quantum_efficiency`, `reads` | - |
+| `InfraredBandConfig` | program | `center_um`, `width_um` | - |
+| `InfraredBandConfig` | published | `quantum_efficiency`, `reads` | - |
 | `InfraredBandConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `InfraredConfig` | published | `scan`, `detector`, `aperture_mm`, `focal_length_mm`, `transmission`, `pixels_across`, `pixels_along`, `integration_ms`, `detector_k`, `dark_current_e_s`, `optics_k`, `bits`, `scene_k`, `background_k`, `cold_load_w`, `cooler_efficiency`, `bands` | - |
-| `InfraredConfig` | standard | `obscuration`, `pixel_pitch_um`, `read_noise_e`, `full_well_e`, `netd_mk`, `netd_f_number`, `time_constant_ms`, `compression`, `fire_k`, `reject_k` | a first value of the same published comparison |
+| `InfraredConfig` | program | `scan`, `focal_length_mm`, `pixel_pitch_um`, `pixels_across`, `pixels_along`, `integration_ms` | - |
+| `InfraredConfig` | published | `detector`, `aperture_mm`, `transmission`, `detector_k`, `dark_current_e_s`, `optics_k`, `bits`, `scene_k`, `background_k`, `cold_load_w`, `cooler_efficiency`, `bands` | - |
+| `InfraredConfig` | standard | `obscuration`, `read_noise_e`, `full_well_e`, `netd_mk`, `netd_f_number`, `time_constant_ms`, `compression`, `fire_k`, `reject_k` | a first value of the same published comparison |
 | `InstrumentConfig` | program | `data_rate_bps`, `initial_data_gbit` | - |
 | `InstrumentConfig` | record | `name` | its name, what it belongs to, or where it came from |
 | `InstrumentConfig` | own | `power_w` | the power that the instrument takes |
@@ -600,19 +607,22 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `ObserverSiteConfig` | own | `latitude_deg`, `longitude_deg`, `altitude_m`, `min_elevation_deg` | a place on the Earth; the same geometry as a ground station in LNK-01 |
 | `OccultationConfig` | published | `gps`, `galileo`, `glonass`, `antennas`, `azimuth_deg`, `bottom_km` | - |
 | `OccultationConfig` | standard | `beidou`, `top_km`, `rate_kbps` | a first value of the same published comparison |
-| `OpticalBandConfig` | published | `center_nm`, `width_nm`, `radiance_w_m2_sr_um`, `quantum_efficiency`, `pixel_pitch_um`, `tdi_stages` | - |
+| `OpticalBandConfig` | program | `center_nm`, `width_nm`, `radiance_w_m2_sr_um` | - |
+| `OpticalBandConfig` | published | `quantum_efficiency`, `pixel_pitch_um`, `tdi_stages` | - |
 | `OpticalBandConfig` | record | `name` | its name, what it belongs to, or where it came from |
-| `OpticalConfig` | published | `aperture_mm`, `focal_length_mm`, `obscuration`, `transmission`, `pixel_pitch_um`, `pixels_across`, `integration_ms`, `rate_error_deg_s`, `read_noise_e`, `full_well_e`, `bits`, `compression`, `bands` | - |
-| `OpticalConfig` | standard | `scan`, `pixels_along`, `dark_current_e_s`, `min_sun_elevation_deg` | a first value of the same published comparison |
+| `OpticalConfig` | program | `pixel_pitch_um`, `pixels_along`, `integration_ms`, `min_sun_elevation_deg` | - |
+| `OpticalConfig` | published | `aperture_mm`, `focal_length_mm`, `obscuration`, `transmission`, `pixels_across`, `rate_error_deg_s`, `read_noise_e`, `full_well_e`, `bits`, `compression`, `bands` | - |
+| `OpticalConfig` | standard | `scan`, `dark_current_e_s` | a first value of the same published comparison |
 | `OpticalNavigationConfig` | run | `seed` | the seed of its noise |
 | `OpticalNavigationConfig` | own | `field_of_view_deg`, `resolution_px`, `camera_mrp_cb`, `measurement_interval_s`, `center_noise_px`, `radius_noise_px`, `min_radius_px`, `max_phase_angle_deg`, `initial_position_sigma_m`, `initial_velocity_sigma_mps`, `process_noise_position_m`, `process_noise_velocity_mps` | the filter finds the orbit of a run again (tests/test_optical_navigation_run.py); no outside program with the same filter was found |
 | `OrbitIC` | program | `type`, `semi_major_axis_km`, `eccentricity`, `inclination_deg`, `raan_deg`, `arg_periapsis_deg`, `anomaly_type`, `true_anomaly_deg`, `mean_anomaly_deg`, `position_km`, `velocity_km_s`, `tle_line1`, `tle_line2` | - |
 | `OrbitIC` | standard | `libration_system`, `libration_point`, `libration_family`, `libration_branch`, `libration_amplitude_km`, `libration_phase_deg`, `libration_y_amplitude_km`, `libration_z_phase_deg` | the state that these settings give is compared with Orekit in ORB-22, by a direct call |
 | `OrbitIC` | own | `element_frame` | the axes that the elements refer to |
 | `PartPoseConfig` | record | `part`, `position_b_m`, `rotation_deg` | how the drawing looks when it is stowed |
+| `PayloadConfig` | program | `boresight_b`, `along_b` | - |
 | `PayloadConfig` | record | `name`, `kind`, `spacecraft`, `equipment` | its name, what it belongs to, or where it came from |
 | `PayloadConfig` | record | `optical`, `radar`, `infrared`, `receiver`, `occultation`, `altimeter`, `surveillance`, `broadband` | sections and lists; their own settings have their own answer |
-| `PayloadConfig` | own | `boresight_b`, `along_b`, `altitude_km`, `off_nadir_deg` | where it looks, and a height in place of the orbit's, against hand calculations |
+| `PayloadConfig` | own | `altitude_km`, `off_nadir_deg` | a tilt and a height in place of the orbit's, against hand calculations |
 | `PayloadConfig` | own | `power_w`, `standby_power_w`, `duty_cycle` | the power and the data that a payload hands on to the budgets |
 | `PayloadsConfig` | record | `version` | its name, what it belongs to, or where it came from |
 | `PayloadsConfig` | record | `items` | sections and lists; their own settings have their own answer |
@@ -633,10 +643,12 @@ The names are those of the scenario file. [The list of the fields](../../complia
 | `PropellantBudgetConfig` | own | `mission_years`, `dry_mass_includes_margin`, `system_margin_fraction`, `tank_capacity_kg`, `isp_s`, `thrust_angle_deg`, `misalignment_deg`, `plume_efficiency`, `modulation_efficiency`, `injection_sma_error_km`, `injection_eccentricity_error`, `injection_inclination_error_deg`, `injection_raan_delta_v_m_s`, `orbit_acquisition_delta_v_m_s`, `transfer_delta_v_m_s`, `in_plane_control_delta_v_m_s`, `out_of_plane_control_delta_v_m_s`, `formation_delta_v_m_s`, `collision_avoidance_count`, `attitude_thruster_propellant_kg`, `disposal`, `clearance_sma_drop_km`, `disposal_lifetime_years`, `controlled_reentry_delta_v_m_s`, `controlled_reentry_last_burn_m_s`, `hall_thruster_ignition_kg` | sums with the rocket equation against hand calculations (compliance/validation/budgets-vv.md) |
 | `RFLinkConfig` | program | `tx_power_w`, `frequency_hz`, `data_rate_bps`, `tx_antenna_gain_dbi`, `implementation_loss_db`, `required_ebno_db` | - |
 | `RFLinkConfig` | own | `antenna_beamwidth_deg`, `antenna_pattern`, `antenna_gain_table`, `antenna_front_to_back_db`, `antenna_boresight_b`, `antenna_mount` | a pattern that the user types, and the level behind the antenna; ITU-R S.1528 is compared in the broadband payload |
-| `RadarConfig` | published | `mode`, `frequency_ghz`, `antenna_length_m`, `antenna_height_m`, `peak_power_w`, `pulse_duty`, `bandwidth_mhz`, `prf_hz`, `processed_doppler_hz`, `weighting`, `noise_figure_db`, `scene_length_km` | - |
+| `RadarConfig` | program | `antenna_length_m`, `antenna_height_m` | - |
+| `RadarConfig` | published | `mode`, `frequency_ghz`, `peak_power_w`, `pulse_duty`, `bandwidth_mhz`, `prf_hz`, `processed_doppler_hz`, `weighting`, `noise_figure_db`, `scene_length_km` | - |
 | `RadarConfig` | standard | `antenna_efficiency`, `losses_db`, `temperature_k`, `channels`, `bits`, `oversampling`, `compression`, `steering_deg` | a first value of the same published comparison |
-| `ReceiverConfig` | published | `frequency_mhz`, `tx_power_w`, `message_ms`, `interval_s`, `channels`, `overlap`, `rx_gain_dbi`, `beam_deg`, `noise_k`, `bandwidth_khz`, `snr_db`, `losses_db`, `separable`, `density_per_mkm2`, `regions` | - |
-| `ReceiverConfig` | standard | `tx_gain_dbi`, `message_bits`, `min_elevation_deg` | a first value of the same published comparison |
+| `ReceiverConfig` | program | `beam_deg`, `min_elevation_deg` | - |
+| `ReceiverConfig` | published | `frequency_mhz`, `tx_power_w`, `message_ms`, `interval_s`, `channels`, `overlap`, `rx_gain_dbi`, `noise_k`, `bandwidth_khz`, `snr_db`, `losses_db`, `separable`, `density_per_mkm2`, `regions` | - |
+| `ReceiverConfig` | standard | `tx_gain_dbi`, `message_bits` | a first value of the same published comparison |
 | `RoeFormationConfig` | record | `chief_spacecraft`, `targets` | its name, what it belongs to, or where it came from |
 | `RoeFormationConfig` | own | `control_law`, `tolerance_m`, `correction_window_days`, `max_drift_m`, `max_burn_fraction_of_orbit`, `differential_drag`, `drag_estimate_window_days`, `continuous_gain`, `target_refresh_s` | a formation in relative orbital elements, by the method of D'Amico and others (tests/test_roe_formation.py); the motion is compared in ORB-23 |
 | `RoeTargetConfig` | own | `start_day`, `roe_m` | the formation that is wanted, and when |

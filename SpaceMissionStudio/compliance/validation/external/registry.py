@@ -214,8 +214,7 @@ REST: dict[str, dict[str, dict[str, str]]] = {
     "PartPoseConfig": {RECORD: {"how the drawing looks when it is stowed": "*"}},
     "PayloadConfig": {RECORD: {LABEL: "kind spacecraft equipment", SECTIONS: "optical radar infrared receiver occultation "
                                 "altimeter surveillance broadband"},
-                      OWN: {"where it looks, and a height in place of the orbit's, against hand calculations": "boresight_b along_b "
-                            "off_nadir_deg altitude_km",
+                      OWN: {"a tilt and a height in place of the orbit's, against hand calculations": "off_nadir_deg altitude_km",
                             "the power and the data that a payload hands on to the budgets": "power_w standby_power_w duty_cycle"}},
     "PayloadsConfig": {RECORD: {SECTIONS: "items"}},
     "PhasingKeepingConfig": {RECORD: {LABEL: "chief_spacecraft"},
