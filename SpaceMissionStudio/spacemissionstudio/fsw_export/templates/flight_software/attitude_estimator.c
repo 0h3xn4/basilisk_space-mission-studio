@@ -208,7 +208,7 @@ void attitude_estimator_step(AttitudeEstimator *filter, const SensorReadings *se
 
     filter->valid = filter->started && sensors->time_s - filter->tracker_time_s <= STAR_TRACKER_TIMEOUT_S;
     for (k = 0; k < 4; k++) {
-        filter->valid = filter->valid && isfinite(filter->q[k]);
+        filter->valid = filter->valid && fabs(filter->q[k]) < 2.0;  /* a unit quaternion; a NaN fails this, too */
     }
 }
 
