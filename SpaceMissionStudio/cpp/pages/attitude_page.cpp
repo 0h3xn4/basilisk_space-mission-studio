@@ -174,7 +174,7 @@ attitudePage(Form& form, const PageContext& context)
         "Control gain [1/s]",
         { 1e-9, 1e6, 6, 0.001, 0.003 },
         "Control gain mapping each wheel's speed error (from its bias above) to a desired magnetic torque: the torque"
-        " is -cGain times the wheels' momentum error (Basilisk's mtbMomentumManagement), so the gain is in 1/s. "
+        " is -cGain times the wheels' momentum error, so the gain is in 1/s. "
         "Higher = more aggressively pulls wheel speed toward the bias, at the cost of a more aggressive torque-rod "
         "command.");
 

@@ -94,15 +94,19 @@ The tool uses these Basilisk modules (from its imports):
 |---|---|
 | `architecture` | `messaging`, `sysModel` |
 | `simulation` | `spacecraft`, `svIntegrators`, `GravityGradientEffector`, `dragDynamicEffector`, `facetDragDynamicEffector`, `facetSRPDynamicEffector`, `radiationPressure`, `extForceTorque`, `thrusterDynamicEffector`, `reactionWheelStateEffector`, `hingedRigidBodyStateEffector`, `MtbEffector`, `fuelTank`, `msisAtmosphere`, `exponentialAtmosphere`, `zeroWindModel`, `spaceWeatherData`, `magneticFieldWMM`, `eclipse`, `ephemerisConverter`, `groundLocation`, `simpleNav`, `starTracker`, `imuSensor`, `coarseSunSensor`, `magnetometer`, `sensorThermal`, `motorThermal`, `tempMeasurement`, `simpleSolarPanel`, `simpleBattery`, `simplePowerSink`, `simpleInstrument`, `partitionedStorageUnit`, `spaceToGroundTransmitter` |
-| `fswAlgorithms` | `inertial3D`, `hillPoint`, `velocityPoint`, `sunSafePoint`, `locationPointing`, `attTrackingError`, `mrpFeedback`, `rwMotorTorque`, `cssWlsEst`, `tamComm`, `mtbMomentumManagement`, `thrForceMapping`, `thrFiringSchmitt`, `thrMomentumManagement`, `thrMomentumDumping`, `eulerRotation`, `mrpRotation`, `attRefCorrection`, `mrpPD`, `mrpSteering`, `prvSteering`, `rateServoFullNonlinear`, `lowPassFilterTorqueCommand`, `lambertPlanner`, `lambertSolver`, `lambertValidator`, `meanOEFeedback`, `hillFrameRelativeControl` |
+| `fswAlgorithms` | `inertial3D`, `hillPoint`, `velocityPoint`, `sunSafePoint`, `locationPointing`, `attTrackingError`, `mrpFeedback`, `rwMotorTorque`, `cssWlsEst`, `tamComm`, `thrForceMapping`, `thrFiringSchmitt`, `thrMomentumManagement`, `thrMomentumDumping`, `eulerRotation`, `mrpRotation`, `attRefCorrection`, `mrpPD`, `mrpSteering`, `prvSteering`, `rateServoFullNonlinear`, `lowPassFilterTorqueCommand`, `lambertPlanner`, `lambertSolver`, `lambertValidator`, `meanOEFeedback`, `hillFrameRelativeControl` |
 | `utilities` | `SimulationBaseClass`, `macros`, `orbitalMotion`, `RigidBodyKinematics`, `simIncludeGravBody` (gravity bodies and the SPICE interface), `simIncludeRW`, `simIncludeThruster`, `simSetPlanetEnvironment`, `simHelpers`, the Monte Carlo `Controller` and dispersions, `DataFile`, `get_path` |
 
 The flight-software export (SRS-F-18) also redistributes Basilisk C
 sources:
-- **What:** the include closure of the fifteen `fswAlgorithms` C modules
+- **What:** the include closure of the 22 `fswAlgorithms` C modules
   above that can be exported. It includes the architecture utilities,
-  payload headers and C message templates that they need: 90 files and
+  payload headers and C message templates that they need: 89 files and
   Basilisk's `LICENSE`.
+- **A changed module:** `rodMomentumManagement` in
+  `spacemissionstudio/fsw_export/app_modules` is a changed version of
+  Basilisk's `mtbMomentumManagement` (ISC, decision ROD-1). Its files have
+  Basilisk's notice and say that they are changed.
 - **From where:** copied unchanged from the 2.13.0 revision
   (`c6470606cb74641eeec80c9bd4dae344cdaa9fd6`) into
   `spacemissionstudio/fsw_export/basilisk_fsw_sources.zip`.

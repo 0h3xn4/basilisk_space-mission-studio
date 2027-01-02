@@ -205,7 +205,7 @@ def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_
     a coarse sun sensor and the solar array all on +Z, the axis
     ``sunSafePoint`` turns to the Sun, and three orthogonal wheels. Three
     orthogonal torque rods continuously steer the wheels back toward rest
-    against Earth's field (``mtbMomentumManagement``), as on most LEO
+    against Earth's field (``rodMomentumManagement``), as on most LEO
     spacecraft of this class, so their momentum never builds up.
 
     ``detailed`` (the default) gives it the flight detail of

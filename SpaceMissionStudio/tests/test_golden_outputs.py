@@ -106,19 +106,22 @@ def test_on_another_library_a_template_is_held_to_1e_5_unless_listed():
         assert golden_capture.compare(golden, moved) == []
 
 
-def test_a_spiked_series_keeps_its_samples_but_not_its_extremes_on_another_library():
-    """Decision B213-11: the rod command of template 51 leaves its curve for one step, at another time
-    on another computer. Its extremes are compared on the recording library only, its samples everywhere."""
+def test_the_rod_command_is_held_as_every_other_output():
+    """Decision ROD-5: Basilisk's solver gave the rods a wrong command for a step, at another time on another
+    computer, so the extremes of template 51's command were not compared on another library, and its samples to 1 %
+    only. The app's module has no such steps: each value is held to 1e-5 there, and to 1e-6 on the recording
+    library."""
     name = "track-sat.mtb_dipole_commanded"
     golden = _fingerprint({name: _series("A*m^2", "x", [-1.0, 0.5, 1.0])})
     golden["template"] = "51_sun_tracking_solar_arrays.json"
-    spike, moved = copy.deepcopy(golden), copy.deepcopy(golden)
+    spike = copy.deepcopy(golden)
     spike["run"]["series"][name]["data"][0].update(min=-3.4, max=1.7)
-    moved["run"]["series"][name]["data"][0]["samples"][1] = 0.6
     assert len(golden_capture.compare(golden, spike)) == 2
+    assert _changed(golden, name, [-1.0, 0.5 + 2e-6, 1.0])
     golden["rng_library"] = "another library"
-    assert golden_capture.compare(golden, spike) == []
-    assert len(golden_capture.compare(golden, moved)) == 1
+    assert len(golden_capture.compare(golden, spike)) == 2
+    assert _changed(golden, name, [-1.0, 0.5 + 2e-6, 1.0]) == []
+    assert _changed(golden, name, [-1.0, 0.5 + 2e-5, 1.0])
 
 
 def _fingerprint(series: dict) -> dict:
@@ -253,11 +256,11 @@ def test_a_steered_template_holds_its_thermal_numbers_to_one_percent_or_a_floor_
 
 def test_on_another_library_numbers_are_held_to_one_percent():
     """Off the recording platform every number of a template listed at
-    1 % (template 21: switching controllers turn last bits into shifted
-    switches there) is held to 1 % of its scale: a 0.1 % change passes, a
+    1 % (template 41: its attitude follows the errors of its navigation,
+    which another library draws) is held to 1 % of its scale: a 0.1 % change passes, a
     5 % one does not, and a count still must match."""
     golden = _fingerprint({"sat.rw_speeds": _series("rad/s", "wheel_0", [-2.0, 1.0, 2.0])})
-    golden["template"] = "21_disturbance_torques.json"
+    golden["template"] = "41_velocity_pointing_with_navigation_errors.json"
     golden["rng_library"] = "another library"
     assert _changed(golden, "sat.rw_speeds", [-2.0, 1.002, 2.0]) == []
     assert _changed(golden, "sat.rw_speeds", [-2.0, 1.1, 2.0])
@@ -283,42 +286,18 @@ def test_a_wing_at_rest_and_a_thermal_number_have_a_floor():
 
 
 def test_only_the_named_amplified_series_gets_a_wider_tolerance():
-    """Template 27's wheel speeds may move by 1e-5 of their scale (its
-    barely damped hinge mode amplifies last bits: 1.04e-6 measured between
-    two CI runs), and so may template 33's (1.19e-6 measured between CI
-    and a development machine); 1e-4 is still caught there, and the same
-    2e-6 change is caught in another template's wheels and in template
-    27's other series."""
+    """Template 53's wheel speeds may move by 4e-4 of their scale (the
+    joint of two spacecraft amplifies last bits: 4.32e-5 measured); 1e-3 is
+    still caught there, and the same 4e-6 change is caught in the wheels of
+    templates 27 and 33, whose torque rods needed a wider tolerance before
+    decision ROD-1, and in template 53's position."""
     golden = _fingerprint({"flex-sat.rw_speeds": _series("rad/s", "wheel_0", [-2.0, 0.5, 2.0]),
-                           "flex-sat.body_rate_omega_BN_B": _series("rad/s", "x", [-2.0, 0.5, 2.0])})
-    golden["template"] = "27_flexible_solar_arrays.json"
-    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-6, 2.0]) == []
-    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 2e-4, 2.0])
-    assert _changed(golden, "flex-sat.body_rate_omega_BN_B", [-2.0, 0.5 + 4e-6, 2.0])
-    golden["template"] = "33_microsat_thermal.json"
-    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-6, 2.0]) == []
-    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 2e-4, 2.0])
-    golden["template"] = "07_attitude_pointing_with_adcs_hardware.json"
-    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-6, 2.0])
-
-
-def test_on_another_library_the_rod_command_of_template_51_is_held_to_one_percent():
-    """Decision CI-12: on one Windows runner the rod command of template 51 moved by 7.47e-4 of its scale, where the
-    template is held to 5e-4 there; the same tree gave 0 on another. Its rod command is held to 1 % on another
-    library, its other outputs keep 5e-4, the recording library keeps 1e-5, and the spread still shows the move."""
-    rods, wheels = "track-sat.mtb_dipole_commanded", "track-sat.rw_speeds"
-    golden = _fingerprint({rods: _series("A*m^2", "x", [-2.0, 0.5, 2.0]),
-                           wheels: _series("rad/s", "wheel_0", [-2.0, 0.5, 2.0])})
-    golden["template"] = "51_sun_tracking_solar_arrays.json"
-    moved = [-2.0, 0.5 + 2.0 * 7.5e-4, 2.0]
-    assert _changed(golden, rods, moved)
-    golden["rng_library"] = "another library"
-    assert _changed(golden, rods, moved) == []
-    assert _changed(golden, rods, [-2.0, 0.5 + 2.0 * 2e-3, 2.0]) == []
-    assert _changed(golden, rods, [-2.0, 0.5 + 2.0 * 2e-2, 2.0])
-    assert _changed(golden, wheels, moved)
-    actual = copy.deepcopy(golden)
-    actual["run"]["series"][rods]["data"][0]["samples"] = moved
-    assert golden_capture.cross_library_spread(golden, actual) == (1, pytest.approx(7.5e-4, rel=1e-6))
-    golden["template"] = "13_magnetic_torque_rod_momentum_management.json"
-    assert _changed(golden, rods, moved)
+                           "flex-sat.position_N": _series("m", "x", [-2.0, 0.5, 2.0])})
+    golden["template"] = "53_robotic_arm_catches_a_satellite.json"
+    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-4, 2.0]) == []
+    assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 2e-3, 2.0])
+    assert _changed(golden, "flex-sat.position_N", [-2.0, 0.5 + 4e-6, 2.0])
+    for template in ("07_attitude_pointing_with_adcs_hardware.json", "27_flexible_solar_arrays.json",
+                     "33_microsat_thermal.json"):
+        golden["template"] = template
+        assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-6, 2.0])

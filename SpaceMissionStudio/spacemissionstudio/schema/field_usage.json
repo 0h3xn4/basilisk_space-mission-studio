@@ -553,10 +553,10 @@
    {"attribute": "rwMotorCmdInMsg", "module": "ReactionWheelStateEffector", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "48", "51", "55", "58"], "unit": "", "with": []}
   ],
   "spacecraft[].magnetic_momentum_management.c_gain": [
-   {"attribute": "cGain", "module": "mtbMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "48", "51", "55", "58"], "unit": "", "with": []}
+   {"attribute": "cGain", "module": "rodMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "48", "51", "55", "58"], "unit": "", "with": []}
   ],
   "spacecraft[].magnetic_momentum_management.wheel_speed_biases_rad_s": [
-   {"attribute": "wheelSpeedBiases", "module": "mtbMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "48", "51", "55", "58"], "unit": "rad/s", "with": []}
+   {"attribute": "wheelSpeedBiases", "module": "rodMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "48", "51", "55", "58"], "unit": "rad/s", "with": []}
   ],
   "spacecraft[].model_analyses.residual_dipole_a_m2": [
    {"attribute": "dipole", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "A*m^2", "with": []}

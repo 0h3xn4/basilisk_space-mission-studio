@@ -678,8 +678,14 @@ if extension() is None:
 """
 
 
-#: And for the user's own controller (decision CTL-7): extension() raises where it cannot be used.
-_CONTROLLER_CHECK = "from spacemissionstudio.engine.controller_extension import extension; extension()"
+#: And for the user's own controller (decision CTL-7): extension() raises where it cannot be used. Without the
+#: module of the torque rods (ROD-2) the app would run the one in Python and be slower.
+_CONTROLLER_CHECK = """
+from spacemissionstudio.engine.controller_extension import extension, rod_momentum
+extension()
+if rod_momentum() is None:
+    raise SystemExit("the bundled app cannot use its C module of the torque rods")
+"""
 
 
 def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:

@@ -92,27 +92,14 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   thermal model) follows the attitude, so its numbers are held to 1 % or
   :data:`STEERED_THERMAL_FLOOR` (0.05 K, W, Wh or duty), whichever is
   larger; its texts still match exactly.
-- Template 27's reaction wheels are driven through two flexible arrays
-  whose hinge mode is barely damped (0.2 Hz, damping ratio 0.005), which
-  amplifies last-bit differences: its wheel speeds moved by 1.04e-6 of
-  their scale between two CI runs of the same commit on Linux (PR #266),
-  where every other output stays within 1e-6. They are held to
-  :data:`AMPLIFIED_SERIES` (about ten times that).
-- Template 23's wheel speeds moved by 2.6e-6 of their scale between a
-  Linux CI run and a Linux development machine (PR #471). Its torque rods'
-  momentum management solves an ill-conditioned field-rod system (Basilisk
-  prints "no convergence in 30 svdcmp iterations"), as template 33's does.
-  It has the same tolerance as template 27's.
-- Template 33's wheel speeds moved by 1.19e-6 of their scale between a
-  Linux CI run and a Linux development machine on the same commit (PR
-  #372, with NASA MSFC's December 2026 prediction); one sample near
-  0.54 mrad/s took the difference. They have the same tolerance as
-  template 27's.
-- Template 26 has both: two lightly damped wings on drives (1 % damping)
-  and that field-rod system. OpenBLAS uses other matrix kernels on a
-  processor without AVX-512, and one of its wheel speeds then moves by
-  2.39e-6 of its scale on the same machine (PR 631). Its wheel speeds have
-  the same tolerance as template 27's.
+- The torque rods of templates 13, 21, 23, 26, 27, 33 to 36, 48, 51, 55 and
+  58 had Basilisk's solver until decision ROD-1. It did not converge in
+  some steps, and the last bits decided which. Thus their rod commands and
+  wheel speeds moved by up to 2e-4 of their scale on Linux and 7.5e-4 on
+  Windows, and they had tolerances of their own. The app's module
+  (``engine.rod_momentum``) took the cause away: with a start changed by
+  3e-14 of itself, no rod command or wheel speed moves by more than 1e-7
+  (decision ROD-5), and they are held as all others.
 - Template 48's wing comes to rest at its hinge and keeps a rate of some
   1e-9 rad/s, the integrator's error. Between the two kernels it moved by
   5.6e-9 rad/s. It has a floor of its own (:data:`SERIES_FLOORS`), about
@@ -120,16 +107,6 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
 - Every number of a thermal analysis has a floor (:data:`THERMAL_FLOOR`):
   a node's conducted heat, a small difference of large flows, moved by
   1.6e-10 W between the two kernels (template 48, PR 631).
-- Template 51's torque rods solve the same ill-conditioned field-rod
-  system: on Linux CI its commanded dipoles moved by up to 3.58e-6 and its
-  wheel speeds by 1.04e-6 of their scale on one commit, where the
-  development machine that recorded them and an earlier CI run matched
-  within 1e-6 (PR 559). Both have the same tolerance as template 27's.
-  On another library, the least and greatest rod command of templates 34
-  and 51 are not compared (:data:`SPIKED_SERIES`). There the rod command
-  of template 51 is held to 1 % of its scale (:data:`CROSS_LIBRARY_SERIES`):
-  it moved by 7.47e-4 on one Windows runner and by 0 on another, and by
-  1.86e-3 on Linux with another start (decision CI-12, PR 632).
 - Templates 53 and 54 have two spacecraft joined at their ports. Basilisk
   computes the force of the joint from the difference of two positions
   measured from the Earth's center, and the last bit of such a position is
@@ -148,13 +125,8 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   :data:`CROSS_LIBRARY_TOLERANCES` to their own value, at most
   :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE` (1 %). A spacecraft whose attitude loop closes through noisy sensors
   carries the other noise into its wheels (4.8e-6 of their scale on
-  Windows), and template 21's switching magnetorquer controller moved by
-  up to 7.6e-4 of scale between two commits on Windows whose only engine
-  change (recorder seed names) changes nothing on Linux, bit for bit. The
-  cause was not found (HISTORY.md); a switching controller amplifies any
-  last-bit difference, so no small bound can be given. The fine check is
-  therefore the recording platform's; elsewhere texts, counts, events and
-  warnings still match exactly and numbers within 1 %.
+  Windows). The fine check is therefore the recording platform's;
+  elsewhere texts, counts, events and warnings still match exactly.
 
 Anything else must match exactly: texts, counts, events, warnings, keys.
 A change smaller than these tolerances is not caught; it is still a change,
@@ -189,15 +161,9 @@ MONTE_CARLO_RUNS = 2  # runs of the Monte Carlo batch
 MONTE_CARLO_SPAN_DAYS = 0.05  # [day]
 SAMPLES = 11  # evenly spaced samples kept per column
 RELATIVE_TOLERANCE = 1e-6  # [-] of each quantity's own scale
-# Series that a lightly damped mode amplifies, by (template, series kind):
+# Series where the last bits grow, by (template, series kind):
 # their own relative tolerance (module docstring), about ten times measured.
 AMPLIFIED_SERIES = {
-    ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
-    ("26_earth_observation_data_downlink.json", "rw_speeds"): 1e-5,  # [-] 2.39e-6 measured (PR 631)
-    ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
-    ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
-    ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-5,  # [-] 3.58e-6 measured (PR 559)
-    ("51_sun_tracking_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured (PR 559)
     # joined spacecraft (module docstring, PR 632): 4.32e-5 measured, a wheel speed
     **{("53_robotic_arm_catches_a_satellite.json", kind): 4e-4
        for kind in ("rw_speeds", "body_rate_omega_BN_B", "control_torque",
@@ -212,15 +178,9 @@ AMPLIFIED_SERIES = {
     ("54_separation_and_solar_array_deployment.json", "attitude_sigma_BN"): 3e-5,  # [-] 2.54e-6 measured
     **{("54_separation_and_solar_array_deployment.json", f"hinged.wing {wing}.{load}"): 6e-5  # [-] 5.26e-6 measured
        for wing in ("+z root", "+z fold 1", "-z root", "-z fold 1") for load in ("joint_force", "joint_torque")},
-    # torque rods on an ill-conditioned field-rod system (svdcmp), as 51: the step without convergence comes at another
-    # time. Measured on Linux (PR 643) with starts changed by 1e-14 to 5e-14 of themselves and OpenBLAS's kernels for
-    # other processors. 3.58e-5 on Windows CI, where the other outputs stayed within 1e-5
-    ("55_earth_observation_payloads.json", "mtb_dipole_commanded"): 2e-3,  # [-] 2.02e-4 measured
-    ("55_earth_observation_payloads.json", "rw_speeds"): 2e-3,  # [-] 1.89e-4 measured
-    ("55_earth_observation_payloads.json", "control_torque"): 1.3e-4,  # [-] 1.23e-5 measured
 }
 # On another C++ standard library (platform) than the one that recorded the
-# baseline (module docstring): 7.6e-4 measured, in a switching controller.
+# baseline (module docstring): the most that a template may be listed with.
 CROSS_LIBRARY_RELATIVE_TOLERANCE = 1e-2  # [-]
 # On another standard library, a template not listed below is held to
 # this (audit CQ-06: 1 % for every template let a Windows regression under
@@ -252,42 +212,8 @@ STEERED_THERMAL_FLOOR = 0.05
 # Outputs of the orbit, not of the attitude: the last part of a series name.
 _ORBIT_OUTPUTS = {"position_N", "velocity_N", "has_access", "slant_range", "elevation", "azimuth"}
 CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
-    # switching magnetorquer controller: 7.6e-4 between two Windows commits (module docstring); 0 on PR #442
-    "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
-    "23_starter_complete_small_satellite": 2e-4,  # [-] 1.47e-5 measured (14 numbers beyond 1e-6)
-    # torque rods on an ill-conditioned field-rod system (svdcmp), as 34: 5.17e-5 of a wheel speed's scale measured
-    # on Windows; a change of the orbit by 1e-14 of itself moves one by 1.19e-4 on Linux (PR 626)
-    "33_microsat_thermal": 1e-3,
-    # torque rods on an ill-conditioned field-rod system (svdcmp), as 23: one wheel-speed sample near
-    # 0.06 rad/s moved by 2.36e-5 of scale on Windows when rkf78 took the mid-step environment (PR 532).
-    # The steps without convergence come at other times on the two libraries: 4.47e-4 of a wheel speed's
-    # scale with Basilisk 2.13.0 (PR 613)
-    "34_microsat_flexible_thermal": 1e-3,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
-    # the same rods: one commanded dipole moved by 4.1e-5 of its scale on Windows CI (PR 631)
-    "48_eo_detailed_thermal": 5e-4,
-    # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
-    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen. Its rod command
-    # moves more and has a tolerance of its own (CROSS_LIBRARY_SERIES, decision CI-12)
-    "51_sun_tracking_solar_arrays": 5e-4,
 }
-# Series held to more than their template on another library (decision CI-12), by (template, series kind), about
-# ten times measured, at most 1 %. The rods' command of template 51 moved by 7.47e-4 of its scale on one Windows
-# runner (develop d2e76b73, 2026-12-29), where the same tree gave 0 on another, and by 1.86e-3 on Linux with a start
-# changed by 3e-14 of itself (PR 632): the step where its field-rod system (svdcmp) does not converge comes at
-# another time. Its other outputs stayed within 5e-4.
-CROSS_LIBRARY_SERIES = {("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): CROSS_LIBRARY_RELATIVE_TOLERANCE}
-
-# Outputs whose least and greatest values are not compared on another library.
-# The commanded dipole leaves its curve for a single step where Basilisk's
-# svdcmp does not converge, and the last bits decide which step that is. A
-# change of the start by 1e-14 of itself moves it on Linux too: by up to
-# 4.9 A*m^2 for one step of 0.5 s, 1 to 3 steps in 17,281 (template 51). In the
-# other templates with such rods, the rods' limit sets both values. Measured
-# on Windows: 0.0474 of the scale (34) and 0.0901 (51, PR 613). The samples,
-# the mean, the first and the last value keep the template's tolerance.
-SPIKED_SERIES = {("34_microsat_flexible_thermal.json", "mtb_dipole_commanded"),
-                 ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded")}
 
 # The long cases (audit CQ-06): a few templates run over their whole span,
 # so that effects that build up over days are seen (drag decay, station
@@ -618,9 +544,7 @@ class _Rule:
     wraps: bool = False  # an angle that wraps at 2*pi [rad] or 360 [deg]
     period: float = 2.0 * math.pi
     noise_only_shape: bool = False  # a sensor output recorded on another standard library
-    spiked: bool = False  # one of SPIKED_SERIES, recorded on another standard library
     template: str = ""  # the fingerprint's template, for AMPLIFIED_SERIES
-    cross_library_series: bool = False  # on another library, with CROSS_LIBRARY_SERIES (not when measuring the spread)
 
 
 def _unit_of_header(header: str) -> str:
@@ -635,11 +559,8 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
     floor = max(floor, SERIES_FLOORS.get((base.template, kind), 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
-    if base.cross_library_series:
-        relative = max(relative, CROSS_LIBRARY_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
-                               spiked=other_library and (base.template, kind) in SPIKED_SERIES,
                                noise_only_shape=other_library and (_is_noise(kind)
                                                                    or _steered(name, base.template)))
 
@@ -678,8 +599,7 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
         if other_library:
             relative = (cross_library_relative if cross_library_relative is not None
                         else cross_library_tolerance(template))
-        base = _Rule(relative=relative, template=template,
-                     cross_library_series=other_library and cross_library_relative is None)
+        base = _Rule(relative=relative, template=template)
         problems = []
         for key in sorted(set(golden) | set(actual)):
             if key == "rng_library":
@@ -716,8 +636,6 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
             elif rule.noise_only_shape and key not in ("n", "non_finite"):
                 continue
             elif rule.wraps and key in ("min", "max", "mean"):
-                continue
-            elif rule.spiked and key in ("min", "max"):
                 continue
             else:
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", rule))

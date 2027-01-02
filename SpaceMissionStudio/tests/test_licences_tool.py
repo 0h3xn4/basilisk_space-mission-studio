@@ -219,10 +219,11 @@ def test_a_windows_library_without_an_entry_fails_the_gate(licences, tmp_path):
 
 
 @pytest.mark.parametrize("folder_name, module", [("ground_link", "sms_ground_link"), ("step_modules", "sms_step_modules"),
-                                                 ("controller", "designedController")])
+                                                 ("controller", "designedController"),
+                                                 ("controller", "rodMomentumManagement")])
 def test_each_extension_of_basilisk_has_an_owner_in_the_windows_setup(licences, tmp_path, folder_name, module):
     """The setup's bundle has the extension before the gate looks: each of its files belongs to one entry, whose
-    licences are allowed (GL-28, STEP-1, CTL-7)."""
+    licences are allowed (GL-28, STEP-1, CTL-7, ROD-2)."""
     folder = tmp_path / "lib/python3.14/site-packages/spacemissionstudio/_native" / folder_name
     folder.mkdir(parents=True)
     for name in (f"_{module}.pyd", f"{module}.py", "_bsk_compatibility.py"):

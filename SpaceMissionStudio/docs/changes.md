@@ -17,6 +17,51 @@ case; and how it was checked.
 
 Newest first.
 
+## 2027-01-02: the command of the magnetic torque rods is right in every step (decision ROD-1)
+
+**Nine of the 58 templates change, all but one by less than a plot shows
+(23, 26, 27, 33 to 36, 48 and 51).** Each template was flown over its
+whole time, before and after.
+
+| Template | Steps with a wrong command, before | Largest change of a rod command | Largest change of a wheel speed |
+|---|---|---|---|
+| 23, complete small satellite | 2 | 20.7 A·m² in one step (the rods have 15 A·m²) | 0.040 rad/s of 37 rad/s, 0.00004 rad/s at the end |
+| 48, detailed thermal model | 1 | 0.22 A·m² | 0.0004 rad/s |
+| 51, Sun-tracking arrays | 2 | 0.13 A·m² | 0.00007 rad/s |
+| 26, data and its downlink | 22 | 0.068 A·m² | 0.0001 rad/s |
+| 35, a week of operations | 40 | 0.028 A·m² | 0.0002 rad/s |
+| 34, flexible arrays and thermal | 6 | 0.006 A·m² | 0.00001 rad/s |
+| 27, flexible arrays | 2 | 0.0055 A·m² | 0.000004 rad/s |
+| 36, three imagers | 29 | 0.0007 A·m² | 0.001 rad/s |
+| 33, thermal model | 2 | 0.00005 A·m² | 0.00007 rad/s |
+
+- After the change, no step has a wrong command.
+- A plot has fewer points than the run has steps. The table shows the
+  change at these points. It can be small where the wrong step is between
+  two of them.
+- The steps with a wrong command are other ones with other data files. The
+  regression baseline has no measured Earth orientation. There, a wrong
+  step 130 s after the start of templates 35 and 36 moved a wheel speed by
+  0.007 rad/s.
+- **Template 23** is the only one whose attitude moves: by at most 0.005°,
+  after the wrong command 75 s after the start.
+- **Regression baselines recorded again:** 23 (38 numbers, by at most 7.5e-5
+  of their scale), and 35 and 36 (13 numbers each, by at most 6.6e-5).
+  The other ten templates with the module keep theirs.
+- **The same in all templates:** orbits, passes, events, battery charge and
+  the thermal results. Templates 13, 21, 52, 55 and 58 have rods too, and
+  none of their results changes.
+- **Why:** in about one step of 10,000 to 30,000, the solver in Basilisk's
+  module (`svdcmp`) stops after 30 iterations without a result. The
+  command of that step is wrong. The last bits of the field decide which
+  step it is, so it was another one on another computer.
+- **Checked with:** the exact answer for three rods along the body axes in
+  the fields where the solver stops (`tests/test_rod_momentum.py`). Also
+  numpy's pseudo-inverse for 1 to 6 rods in any direction, and Basilisk's
+  module in the fields where its solver ends. With a start changed by 5e-14
+  of itself, the rod command of template 51 moved by 0.71 of its scale
+  before and by 1e-11 now.
+
 ## 2027-01-01: six faults that the comparison with other programs found (EV-2, EV-3, EV-4, EV-7, EV-8, EV-10)
 
 **Of the 57 templates, one run changes (30), two lists of windows (35, 36) and

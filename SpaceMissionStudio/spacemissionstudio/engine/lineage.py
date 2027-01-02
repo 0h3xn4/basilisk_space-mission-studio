@@ -253,7 +253,7 @@ RULES: tuple[Rule, ...] = (
          docs=_DOCS_FSW, note="momentum dumping: thrMomentumDumping writes the on-times"),
     Rule(rf"^{_SC}\.fuel_mass_remaining$", "basilisk_message", "fuelTank.FuelTank", "{sc}_fuelTank",
          "fuelTankOutMsg", "fuelMass", docs=_DOCS_FSW),
-    Rule(rf"^{_SC}\.mtb_dipole_commanded$", "basilisk_message", "mtbMomentumManagement.mtbMomentumManagementConfig",
+    Rule(rf"^{_SC}\.mtb_dipole_commanded$", "basilisk_message", "rod_momentum.rodMomentumManagement",
          "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds",
          alternate_tags=("{sc}_momentumBias", "{sc}_detumble"), docs=_DOCS_FSW,
          note="fsw_mode momentumBias: engine.attitude_modes' controller writes the dipoles; a detumble: "

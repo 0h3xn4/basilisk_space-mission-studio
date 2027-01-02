@@ -1079,8 +1079,8 @@ class SpacecraftEditorDialog(QDialog):
         self.mmm_c_gain = _spin(1.0e-9, 1.0e6, decimals=6, step=0.001, value=mmm0.c_gain if mmm0 else 0.003)
         self.mmm_c_gain.setToolTip(
             "Control gain mapping each wheel's speed error (from its bias above) to a desired "
-            "magnetic torque: the torque is -cGain times the wheels' momentum error (Basilisk's "
-            "mtbMomentumManagement), so the gain is in 1/s. Higher = more aggressively pulls wheel "
+            "magnetic torque: the torque is -cGain times the wheels' momentum error, so the gain "
+            "is in 1/s. Higher = more aggressively pulls wheel "
             "speed toward the bias, at the cost of a more aggressive torque-rod command."
         )
         mmm_form.addRow("Control gain [1/s]", self.mmm_c_gain)

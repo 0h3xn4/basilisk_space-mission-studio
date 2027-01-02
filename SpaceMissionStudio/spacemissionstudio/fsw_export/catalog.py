@@ -73,8 +73,9 @@ _MODULES = (
             "rwMotorTorque"),
     CModule("cssWlsEst", "fswAlgorithms/attDetermination/CSSEst", "cssWlsEst", "CSSWLSConfig", "cssWlsEst"),
     CModule("tamComm", "fswAlgorithms/sensorInterfaces/TAMSensorData", "tamComm", "tamConfigData", "tamProcessTelem"),
-    CModule("mtbMomentumManagement", "fswAlgorithms/attControl/mtbMomentumManagement", "mtbMomentumManagement",
-            "mtbMomentumManagementConfig", "mtbMomentumManagement"),
+    # The torque rods: the app's module, with the law and the names of Basilisk's mtbMomentumManagement (ROD-1).
+    CModule("rodMomentumManagement", "app_modules", "rodMomentumManagement", "rodMomentumManagementConfig",
+            "rodMomentumManagement"),
     CModule("thrForceMapping", "fswAlgorithms/effectorInterfaces/thrForceMapping", "thrForceMapping",
             "thrForceMappingConfig", "thrForceMapping"),
     CModule("thrFiringSchmitt", "fswAlgorithms/effectorInterfaces/thrFiringSchmitt", "thrFiringSchmitt",
@@ -104,6 +105,22 @@ _MODULES = (
 )
 
 MODULES: dict[str, CModule] = {m.python_name: m for m in _MODULES}
+
+#: Where the class of a module comes from: Basilisk, the app's extension
+#: (``engine.controller_extension.PACKAGE``), or the app's own in Python.
+_PACKAGES = ("Basilisk.fswAlgorithms", "_sms_native_controller")
+_IN_PYTHON = {("spacemissionstudio.engine.rod_momentum", "rodMomentumManagement")}
+
+
+def python_name(cls: type) -> str:
+    """The flight software module that ``cls`` is, by the last part of its
+    Python module's name (a key of :data:`MODULES` when it can be exported);
+    "" for a class that is no flight software in C."""
+    place, name = getattr(cls, "__module__", ""), getattr(cls, "__name__", "")
+    package, _, last = place.rpartition(".")
+    if (place, name) in _IN_PYTHON:
+        return name
+    return last if package in _PACKAGES else ""
 
 # Files the generator needs besides the modules' include closures: the
 # templates Basilisk's CMake fills in for the C message interface

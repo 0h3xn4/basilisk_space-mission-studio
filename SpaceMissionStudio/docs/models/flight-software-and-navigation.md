@@ -47,11 +47,57 @@ The header's comments for `K`, `Ki` and `integralLimit` do not agree with
 the law. The app follows the law. This changes no computed value:
 Basilisk reads the numbers as they are.
 
-The gain of the magnetic momentum management (`c_gain`, Basilisk's
-`mtbMomentumManagement` `cGain`) is in 1/s. The module's torque is
--cGain times the momentum error of the wheels (`mtbMomentumManagement.c`),
-as its header says (`[1/s]`). The app shows it as
-**Control gain [1/s]**.
+The gain of the magnetic momentum management (`c_gain`, the module's
+`cGain`) is in 1/s. The module's torque is -cGain times the momentum error
+of the wheels. The app shows it as **Control gain [1/s]**. The next
+section gives the module.
+
+## The command of the magnetic torque rods
+
+The torque rods take momentum out of the wheels all the time. Each step,
+the module `rodMomentumManagement` reads the magnetic field b and the wheel
+speeds Omega, and calculates the dipoles m of the rods:
+
+(G m) x b = -c Gs Js (Omega - Omega_bias)
+
+- G has the axes of the rods, Gs the axes of the wheels, and Js their
+  inertias. c is the **Control gain [1/s]**, and Omega_bias are the
+  **Wheel speed biases**.
+- No rod can make a torque about the direction of the field. So the module
+  takes the dipoles whose torque comes nearest to the wanted one, and of
+  these the smallest.
+- Then it limits each dipole to the **Max dipole** of its rod. The wheels
+  compensate the torque of the rods on the body.
+
+**Source.** The law and the names are those of Basilisk's module
+`mtbMomentumManagement` (Autonomous Vehicle Systems Lab, University of
+Colorado at Boulder, ISC licence). Hogan and Schaub published the law in
+the Journal of Guidance, Control, and Dynamics 38(10), 2015
+([full reference](../sources.md)). The module in the app is a changed version. Its
+source files say so. Basilisk's authors did not review it.
+
+**The difference to Basilisk's module** is only how the dipoles are
+calculated (decision ROD-1). Basilisk uses an iteration (`svdcmp`). About
+once in 10,000 to 30,000 steps, 30 tries do not give a result. The command
+of that step is then wrong by up to all of it. The last bits of the field
+decide which step that is, so two computers could give different
+commands.
+
+The app writes the equations in two directions across the field
+and solves them with a fixed number of operations. It gives the same
+dipoles as Basilisk's module to 9 digits in all the other steps.
+
+**Limits.** Use the results for design studies. They are no proof that a
+real spacecraft works. The magnetic field is that of the model in the
+scenario. The rods have no lag, no remanence and no effect on the
+magnetometer.
+
+**Code:** `spacemissionstudio/fsw_export/app_modules/rodMomentumManagement.c`
+is the module in C. The installed app flies it, and the
+[flight software export](../user-manual/flight-software-and-sil.md) writes
+it into its projects. An install from source flies the same module in
+Python (`engine/rod_momentum.py`). Both give the same bits
+(`cpp/tests/test_native_rod_momentum.py`).
 
 ## What the gains give: frequency, damping and settling
 

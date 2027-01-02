@@ -52,7 +52,9 @@ project's "never fabricate a Basilisk API" rule:
   ``thrForceMapping`` + ``thrFiringSchmitt`` (the "thruster" actuator kind's
   control-torque path, replacing ``rwMotorTorque``/
   ``reactionWheelStateEffector``): ``examples/scenarioAttitudeFeedback2T_TH.py``.
-* ``MtbEffector`` + ``tamComm`` + ``mtbMomentumManagement`` (continuous
+* ``MtbEffector`` + ``tamComm`` + ``rodMomentumManagement``, the app's
+  module with the law of Basilisk's ``mtbMomentumManagement``
+  (:mod:`.rod_momentum`, decision ROD-1; continuous
   RW momentum management via magnetic torque rods,
   :func:`build_mtb_desaturation`), including the real, un-doctored
   ``rwMotorTorqueOutMsg``-sits-between-``rwMotorTorque``-and-the-RW
@@ -176,7 +178,6 @@ from Basilisk.fswAlgorithms import (
     thrForceMapping,
     thrMomentumDumping,
     thrMomentumManagement,
-    mtbMomentumManagement,
     velocityPoint,
 )
 from Basilisk.simulation import (
@@ -202,7 +203,7 @@ from Basilisk.utilities import macros, simIncludeRW, simIncludeThruster
 
 from ..config import registry
 from ..schema.scenario import MAGNETIC_FIELDS, SUPPORTED_FSW_MODES
-from . import build_journal, control_gains, environment_models, geodesy, step_modules
+from . import build_journal, control_gains, environment_models, geodesy, rod_momentum, step_modules
 from . import sensor_models as sms_sensors
 from .orbit_maintenance import LogThinner
 
@@ -1341,7 +1342,9 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
                             indices: list[int] | None = None, fsw_task_name: str | None = None):
     """Continuous reaction-wheel momentum management via magnetic torque
     bars: a dedicated magnetometer ("TAM") + ``tamComm`` (raw sensor-frame
-    -> body-frame conversion) feed Basilisk's ``mtbMomentumManagement``,
+    -> body-frame conversion) feed ``rodMomentumManagement``
+    (:mod:`.rod_momentum`: the law of Basilisk's ``mtbMomentumManagement``
+    with a solver that ends in every step, decision ROD-1),
     which sits BETWEEN ``rwMotorTorque`` and the RW hardware -- it reads
     the ORIGINAL commanded RW motor torque (``rwMotorTorqueInMsg``) and
     republishes a modified one (``rwMotorTorqueOutMsg``) that also biases
@@ -1376,7 +1379,7 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     No equivalent of :func:`build_momentum_dumping`'s "prime one tick,
     then re-Reset()" dance is needed here -- confirmed by running this
     exact chain against a real Basilisk build (see this function's
-    verification note in HISTORY.md): ``mtbMomentumManagement`` is a
+    verification note in HISTORY.md): momentum management is a
     continuous proportional controller, not an event-triggered threshold
     -and-burst system, so it has no equivalent startup requirement.
     ``sc_index`` and ``indices`` (each torque rod's place in the
@@ -1433,8 +1436,8 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     # software, in ``fsw_task_name`` when it has a task of its own (decision TRATE-3).
     scSim.AddModelToTask(fsw_task_name or task_name, tam_comm_mod)
 
-    mtb_management = mtbMomentumManagement.mtbMomentumManagement()
-    mtb_management.ModelTag = f"{tag}_mtbMomentumManagement"
+    mtb_management = rod_momentum.module()
+    mtb_management.ModelTag = f"{tag}_mtbMomentumManagement"  # the name of Basilisk's module (decision ROD-3)
     mtb_management.wheelSpeedBiases = [float(v) for v in config.wheel_speed_biases_rad_s]
     mtb_management.cGain = config.c_gain
     mtb_management.rwParamsInMsg.subscribeTo(rw_config_msg)
@@ -2220,7 +2223,7 @@ def _journal_desat_tam(tam, field_model, env_index: int, sc_object, at: str, sen
 
 def _journal_mtb_management(mtb_management, config, block: str, tam_comm, rw_motor_torque, rw_effector) -> None:
     """Record what :func:`build_mtb_desaturation` set on
-    ``mtbMomentumManagement``."""
+    ``rodMomentumManagement``."""
     record = build_journal.record
     count = len(config.wheel_speed_biases_rad_s)  # the module's array is longer than the wheels
     record(mtb_management, "wheelSpeedBiases", _flat(mtb_management.wheelSpeedBiases)[:count], build_journal.FIELD,
