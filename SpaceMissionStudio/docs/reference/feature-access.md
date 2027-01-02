@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 309 |
+| OK | 315 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 328 |
+| All | 334 |
 
 The audit fixed these items:
 
@@ -373,13 +373,19 @@ targets from a CSV or GeoJSON file.
 | Theme: light | View › Theme: Light (`view.theme.light`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | OK |
 | Theme: dark | View › Theme: Dark (`view.theme.dark`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_dark_theme.py` | OK |
 | Theme: dim | View › Theme: Dim (`view.theme.dim`); **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_dim_theme.py::test_view_theme_dim_applies_at_once_and_settings_offers_it` | OK |
-| UI scale, reduce motion, plot units | **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_reports_and_settings.py::test_the_ui_scale_is_kept_for_the_next_start` | OK |
+| UI scale, reduce motion | **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_reports_and_settings.py::test_the_ui_scale_is_kept_for_the_next_start` | OK |
 | Work offline, the network log | **Settings › Network**; `SPACEMISSIONSTUDIO_OFFLINE` | [Network](network.md) | `tests/gui/test_network_gui.py` | OK |
 | The change history's author | **Settings › Change history** | [Change history](../user-manual/change-history.md) | `tests/gui/test_settings_page.py` | OK |
 | Reference data | **Settings › Reference data** | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | The C compiler of firmware in the loop: the choice, Find compilers and each probe | **Settings › Firmware** | [Firmware in the loop, 10.1](../developer/firmware-in-the-loop-design.md#101-the-order) (the User Manual's chapter comes with slice FIL-24) | `tests/gui/test_settings_page.py::test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe` | OK |
 | Layout check boxes | **Settings › Layout** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_a_layout_check_box_follows_its_command` | OK |
 | Reset the layout | View › Reset layout (`view.reset_layout`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_panels.py` | OK |
+| Find a setting; the list of the sections | **Settings**; the palette (Settings › section › setting) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_preferences.py::test_find_a_setting_keeps_the_sections_that_have_the_words` | OK |
+| At start, Home's Learn, the folder for your files | **Settings › Start and files** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_preferences.py::test_the_folder_for_my_files_is_where_a_new_scenario_is_saved` | OK |
+| Save before a run; what opens at its end; the notification; the cores kept free; the saved runs kept | **Settings › Runs** | [§4](../../USER_MANUAL.md#settings-for-runs) | `tests/gui/test_preferences.py` | OK |
+| Plot units, time axis, the colours, size and footer of exported plots | **Settings › Plots** | [§4](../../USER_MANUAL.md#settings-for-plots) | `tests/gui/test_preferences.py::test_an_exported_plot_is_light_and_of_the_size_chosen` | OK |
+| A shortcut of your own | **Settings › Keyboard** | [§4](../../USER_MANUAL.md#your-own-shortcuts) | `tests/gui/test_preferences.py::test_an_own_shortcut_runs_its_command_beside_the_apps_own` | OK |
+| All settings of the app to and from a file; back to the defaults | **Settings › Back up and reset** | [§4](../../USER_MANUAL.md#back-up-and-reset) | `tests/gui/test_preferences.py::test_loading_a_file_applies_it_to_the_open_window` | OK |
 | Plugins off | `SPACEMISSIONSTUDIO_PLUGINS=0` (no setting: it is for an administrator) | [Plugins](../user-manual/plugins.md) | `tests/test_plugins.py` | OK |
 
 ## Help

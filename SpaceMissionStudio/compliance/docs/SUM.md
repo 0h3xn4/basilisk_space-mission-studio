@@ -108,6 +108,7 @@ The tool lets a mission analyst do the following without writing code:
 | Results (`.csv`, `provenance.json`, `.oem`) | The output folder you choose | Your data |
 | Saved runs | `~/.spacemissionstudio/runs/` | **Run › History** and **Results › Compare** list the open scenario's |
 | Log file | `~/.spacemissionstudio/logs/` | For problem reports |
+| Settings of the app | `~/.spacemissionstudio/settings.ini`; a copy where you save one | **Settings › Back up and reset** writes them to a JSON file and reads them back. They change no scenario and no result |
 | Network log, offline choice | `~/.spacemissionstudio/logs/network.log`, `~/.spacemissionstudio/network.json`; an administrator's `/etc/spacemissionstudio/policy.json` or `%ProgramData%\SpaceMissionStudio\policy.json` | Every network use allowed or refused; **Settings › Network** (`docs/reference/network.md`) |
 
 **Security and privacy:**

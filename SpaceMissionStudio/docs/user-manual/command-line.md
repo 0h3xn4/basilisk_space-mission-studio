@@ -215,6 +215,10 @@ bundle...**. **Exports › Reproduce a bundle...** runs a bundle again in
 the app and shows the same report
 ([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
 
+**To keep processor cores free** during a batch or a sweep, set the
+environment variable `SPACEMISSIONSTUDIO_CORES_FREE` to the number of
+cores. The results stay the same.
+
 ## Analyse
 
 | Command | What it does |

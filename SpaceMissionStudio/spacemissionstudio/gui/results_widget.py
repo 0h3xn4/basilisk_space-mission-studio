@@ -196,7 +196,7 @@ from ..plot_categories import plot_group
 from ..plot_categories import range_note as _range_note
 from ..plot_categories import unwrapped as _unwrapped
 from ..schema.epochs import parse_epoch_utc
-from . import native_plots, plot_page, units
+from . import native_plots, plot_page, preferences, units
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .plot_catalog import ACCESS_TIMELINE, PlotCatalog
@@ -205,6 +205,7 @@ from .calculation_panel import Explanation
 from .readout_panel import ReadoutPanel, _is_stepped, value_at
 from .feedback import report
 from .theme import CONTROL_HEIGHT, SERIES_COLORS, SIZE, SPACE, TOKENS, WEB_FONT_STACK, on_change, set_role
+from .theme.state import colours_of
 from .theme import plotly_template as pt
 from .value_sheet import NoteList
 from .widgets import ComboBox, EmptyState, make_window, set_table_look, show_window
@@ -714,6 +715,7 @@ class ResultsWidget(QWidget):
             "its recorded position and velocity. Either falls back to elapsed time when it can't be shown."
         )
         self.x_axis_combo.setAccessibleName("X-axis")
+        self.use_time_axis(preferences.value(preferences.TIME_AXIS))  # before the signal: nothing is drawn yet
         self.x_axis_combo.currentIndexChanged.connect(self._redraw)
         top_row.addWidget(self.x_axis_combo)
         top_row = group()
@@ -1363,6 +1365,11 @@ class ResultsWidget(QWidget):
         reference = orbit_number.for_result(result, spacecraft)
         self._orbit_cache = (result, spacecraft, reference)
         return spacecraft, reference
+
+    def use_time_axis(self, axis: str) -> None:
+        """Choose the time axis ``axis`` ("elapsed", "epoch" or "orbit":
+        Settings › Plots › Time axis) for the plots."""
+        self.x_axis_combo.setCurrentIndex(self.x_axis_combo.findData(axis))
 
     def _x_mode(self) -> str:
         """The axis actually drawn: "epoch", "orbit" or "elapsed" (the first
@@ -2522,11 +2529,9 @@ class ResultsWidget(QWidget):
         if not self.figures or self._png_poll_state is not None:
             return
         if self.native_plots is not None:
-            self._write_all([self._native_picture(k, fmt) for k in range(len(self.figures))], folder, fmt)
+            self._write_all(self._native_pictures(range(len(self.figures)), fmt), folder, fmt)
             return
-        self._start_render(f"""Promise.all(Array.prototype.map.call(document.getElementById('grid').children,
-                function(gd) {{ return {self._image_js('gd', fmt)}; }}
-            )).then(function(urls) {{ window.{_PNG_RESULT_JS_VAR} = JSON.stringify(urls); }})""",
+        self._start_render(f"""Promise.all([{', '.join(self._images_js(range(len(self.figures)), fmt))}]).then(function(urls) {{ window.{_PNG_RESULT_JS_VAR} = JSON.stringify(urls); }})""",
                            str(folder), fmt, self._on_all_rendered)
 
     def export_footer_lines(self) -> list[str]:
@@ -2541,6 +2546,33 @@ class ResultsWidget(QWidget):
         return output_provenance.footer_lines(result.provenance_dict(), scenario_name=result.scenario_name,
                                               run_name=run_name)  # with STALE when the editor differs (HF-05 b)
 
+    def _images_js(self, indexes, fmt: str) -> list[str]:
+        """For each of the plots ``indexes``, a JS expression: the promise of its image. A light one is drawn on a
+        plot of its own off the screen, with the shown one's zoom, and taken away again."""
+        light = self._export_figures(indexes)
+        scripts = []
+        for index in indexes:
+            shown = f"document.getElementById({plot_page.div_id(index)!r})"
+            if index not in light:
+                scripts.append(self._image_js(shown, fmt))
+                continue
+            scripts.append(f"""(function(gd) {{
+                var figure = {light[index].to_json()}, off = document.createElement('div');
+                Object.keys(gd.layout).forEach(function(key) {{
+                    if (/^[xy]axis/.test(key) && gd.layout[key].range && gd.layout[key].autorange === false) {{
+                        figure.layout[key] = Object.assign(figure.layout[key] || {{}},
+                                                           {{range: gd.layout[key].range.slice(), autorange: false}});
+                    }}
+                }});
+                off.style.cssText = 'position:fixed;left:100vw;top:0;width:100vw;height:100vh';
+                document.body.appendChild(off);
+                function gone() {{ Plotly.purge(off); off.remove(); }}
+                return Plotly.newPlot(off, figure.data, figure.layout, {{staticPlot: true}})
+                    .then(function() {{ return {self._image_js('off', fmt)}; }})
+                    .then(function(url) {{ gone(); return url; }}, function(err) {{ gone(); throw err; }});
+            }})({shown})""")
+        return scripts
+
     def _image_js(self, plot_expr: str, fmt: str) -> str:
         """A JS expression: the promise of ``Plotly.toImage`` of the plot
         ``plot_expr`` at twice its size, with the provenance footer in a band
@@ -2548,8 +2580,9 @@ class ResultsWidget(QWidget):
         on screen does not change."""
         lines = [line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                  for line in self.export_footer_lines()]
+        width, height = preferences.plot_size()
         return f"""(function(gd) {{
-            var lines = {json.dumps(lines)}, opts = {{format: {fmt!r}, scale: 2}};
+            var lines = {json.dumps(lines)}, opts = {{format: {fmt!r}, scale: 2, width: {width}, height: {height}}};
             var full = gd._fullLayout;
             if (!lines.length || !full) {{ return Plotly.toImage(gd, opts); }}
             var size = full._size || {{l: full.margin.l, b: full.margin.b}};
@@ -2560,9 +2593,8 @@ class ResultsWidget(QWidget):
                 text: lines.join('<br>'), xref: 'paper', yref: 'paper', x: 0, y: 0, xanchor: 'left',
                 yanchor: 'top', xshift: {_FOOTER_PAD_PX} - size.l, yshift: -size.b - 4, showarrow: false,
                 align: 'left', font: {{size: {_FOOTER_FONT_PX}, color: full.font.color}}}}]);
-            // The size Plotly.toImage gives a plot without the footer (its layout's, else 700 x 450), taller.
-            layout.width = opts.width = gd.layout.width || 700;
-            layout.height = opts.height = (gd.layout.height || 450) + band;
+            layout.width = opts.width;  // Settings › Plots › Exported size, and the footer's band under it
+            layout.height = opts.height = opts.height + band;
             return Plotly.toImage({{data: gd.data, layout: layout}}, opts);
         }})({plot_expr})"""
 
@@ -2570,8 +2602,39 @@ class ResultsWidget(QWidget):
         name = self._shown[index] if index < len(self._shown) else "plot"
         return f"{index + 1:02d}_{'access_timeline' if name == ACCESS_TIMELINE else name}"
 
-    def _native_picture(self, index: int, fmt: str) -> bytes:
-        return self.native_plots.picture(index, fmt, self.export_footer_lines())
+    def _export_figures(self, indexes) -> dict[int, go.Figure]:
+        """The plots ``indexes`` built again in the light theme's colours on
+        its page, when exports are always light (Settings › Plots, decision
+        PREF-6); else none: a plot is exported as it is shown, without a
+        page behind it."""
+        if preferences.value(preferences.PLOT_COLOURS) != "light":
+            return {}
+        notes, is_epoch = list(self._band_notes), self._x_is_epoch
+        with colours_of("light"):
+            built = {index: self._build_plot(self._shown[index]) for index in indexes}
+            figures = {index: figure.update_layout(paper_bgcolor=TOKENS["bg.surface"])
+                       for index, figure in built.items() if figure is not None}
+        self._band_notes, self._x_is_epoch = notes, is_epoch
+        return figures
+
+    def _native_pictures(self, indexes, fmt: str) -> list[bytes]:
+        """The plots ``indexes`` as files of the C++ grid. Light ones take
+        the shown ones' places for the moment of the drawing, so they keep
+        the zoom and what the legend hides; the screen does not draw in
+        between."""
+        linked = [name != ACCESS_TIMELINE for name in self._shown]
+        light = self._export_figures(indexes)
+        if light:
+            self.native_plots.show([light.get(k, figure) for k, figure in enumerate(self.figures)], self._layout,
+                                   self._focused, linked)
+        try:
+            pictures = [self.native_plots.picture(index, fmt, self.export_footer_lines(), *preferences.plot_size())
+                        for index in indexes]
+        finally:
+            if light:
+                self.native_plots.show(self.figures, self._layout, self._focused, linked)
+        return [native_plots.on_page(picture, fmt, light[index].layout.paper_bgcolor) if index in light else picture
+                for index, picture in zip(indexes, pictures, strict=True)]
 
     def _on_all_rendered(self, data: object, folder: str, fmt: str) -> None:
         from .feedback import show_toast
@@ -2738,10 +2801,9 @@ class ResultsWidget(QWidget):
         if not path.lower().endswith(f".{fmt}"):
             path += f".{fmt}"
         if self.native_plots is not None:
-            self._on_plot_png_rendered(self._native_picture(self._focused, fmt), path, fmt)
+            self._on_plot_png_rendered(self._native_pictures([self._focused], fmt)[0], path, fmt)
             return
-        plot_id = plot_page.div_id(self._focused)
-        self._start_render(f"""{self._image_js(f"document.getElementById({plot_id!r})", fmt)}
+        self._start_render(f"""{self._images_js([self._focused], fmt)[0]}
                 .then(function(url) {{ window.{_PNG_RESULT_JS_VAR} = url; }})""",
                            path, fmt, self._on_plot_png_rendered)
 

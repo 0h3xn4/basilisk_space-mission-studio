@@ -34,7 +34,7 @@ from PySide6.QtWidgets import QApplication
 from .. import temp_folders
 from ..logging_setup import configure_logging
 from ..number_locale import use_decimal_point
-from . import background_threads, feedback, file_places
+from . import background_threads, feedback, file_places, preferences
 from .icons import app_icon
 from .main_window import MainWindow
 from .restart import SCALE_FROM_SETTING_ENV, apply_ui_scale, restart_command, start_again  # noqa: F401 -- public names
@@ -95,6 +95,7 @@ def main(argv: list | None = None, scenario: Path | None = None) -> int:
     # In the background: after a crash there can be hundreds of folders.
     threading.Thread(target=remove_left_behind_folders, name="left-behind-folders", daemon=True).start()
     apply_ui_scale()
+    preferences.apply_cores_free()
     set_windows_app_id()
     app = QApplication(argv if argv is not None else sys.argv)
     use_decimal_point()  # on Linux, Qt set the desktop's language for the compiled code too (E2E-28)
@@ -140,7 +141,7 @@ def main(argv: list | None = None, scenario: Path | None = None) -> int:
         window.open_path(Path(scenario))
         QTimer.singleShot(0, freeze_start_up_objects)  # once the window is up
     else:
-        # Settings › Layout › At start (home screen review 2026-12): after the recovery check, queued first.
+        # Settings › Start and files › At start (home screen review 2026-12): after the recovery check, queued first.
         window.when_built(window.start_up)
         window.when_built(freeze_start_up_objects)  # once the whole window is up
     return app.exec()

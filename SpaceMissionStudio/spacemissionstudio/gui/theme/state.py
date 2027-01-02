@@ -26,6 +26,8 @@ new code: ``TOKENS["text.secondary"]``.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from . import palettes, tokens
 
@@ -103,6 +105,18 @@ def select(mode: str) -> None:
     PALETTE.update(role_palette(mode))
     SERIES_COLORS[:] = palettes.categorical(mode)
     _current[0] = mode
+
+
+@contextmanager
+def colours_of(mode: str) -> Iterator[None]:
+    """The colours of ``mode`` while a picture for a file is made, then those
+    of the theme in use again. No widget may be drawn in between."""
+    shown = current()
+    select(mode)
+    try:
+        yield
+    finally:
+        select(shown)
 
 
 def current() -> str:

@@ -83,7 +83,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QScrollArea, QSizePolicy, QSplitter, QStyle, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
-from . import export_log, model_part_form, native_pages
+from . import export_log, file_places, model_part_form, native_pages
 from ..model3d import equipment as equipment_module
 from ..model3d import groups as groups_module
 from ..model3d import mass_import, mass_report, mesh_files, obj_io, placement
@@ -990,7 +990,7 @@ class ModelEditorDialog(QDialog):
     # -- importing ---------------------------------------------------------------------------------------------
 
     def _on_import_obj(self) -> None:
-        start = str(self._base_dir) if self._base_dir else str(Path.home())
+        start = str(self._base_dir) if self._base_dir else str(file_places.home())
         name, _ = QFileDialog.getOpenFileName(self, "Import a 3D model", start, _IMPORT_FILTER)
         if not name:
             return
@@ -1952,7 +1952,7 @@ class ModelEditorDialog(QDialog):
         self._edited("Start from the computed values")
 
     def _on_import_mass(self) -> None:
-        start = str(self._base_dir) if self._base_dir else str(Path.home())
+        start = str(self._base_dir) if self._base_dir else str(file_places.home())
         name, _ = QFileDialog.getOpenFileName(self, "Import mass properties", start,
                                               "Mass properties (*.json *.csv)")
         if name:
@@ -2119,7 +2119,7 @@ class ModelEditorDialog(QDialog):
         if not groups:
             report(self, "Nothing to export: the model has no part that can be drawn", kind="info")
             return
-        start = str((self._base_dir or Path.home()) / f"{self._spacecraft_name}.obj")
+        start = str((self._base_dir or file_places.home()) / f"{self._spacecraft_name}.obj")
         name, chosen = QFileDialog.getSaveFileName(self, "Export the 3D model", start, _EXPORT_FILTER)
         if name:
             if Path(name).suffix.lower() not in (".obj", ".glb", ".gltf"):  # no extension typed: the filter's

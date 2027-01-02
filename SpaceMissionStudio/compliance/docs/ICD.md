@@ -412,6 +412,7 @@ A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 | JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.15 |
 | `sweep.json`; the sweep points table CSV | `sweep --out DIR`; `sweep --csv FILE` | 5.3.3.16 |
 | The solve record (JSON) | `solve --json FILE` | 5.3.3.17 |
+| The settings of the app (JSON) | **Settings › Back up and reset** | 5.3.3.18 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -1035,6 +1036,24 @@ object, its keys:
 | `achieved` | object | the quantities' | Each goal's value in the best run, by key (`<quantity>@<spacecraft>@<command>`). |
 | `largest_miss_tolerances` | number or null | - | The best run's largest miss, in tolerances: 1 or less when every goal is met. |
 | `runs` | array | - | Every run in the order flown: `number`, `kind` (`start`, `measure`, `step` or `halved step`), `values`, `achieved`, `largest_miss_tolerances` and `error` (`""` unless the run failed). |
+
+##### 5.3.3.18 The settings file of the app
+
+**Settings › Back up and reset** writes the settings of the app to a JSON
+file and reads such a file back (`gui.preferences`, decision PREF-8). It
+is not part of a scenario, and it changes no result.
+
+| Field | Type | Definition |
+|---|---|---|
+| `format` | text | `spacemissionstudio-settings` |
+| `version` | integer | 1. Another version is refused. |
+| `written_by` | text | The version of the app that wrote the file. |
+| `preferences` | object | The settings that the user chose, by name. The ones that belong to one computer are not in it. |
+| `shortcuts` | object | The user's own shortcuts: the command and its keys. |
+
+The app refuses a file above 1 MiB, or one that is not such a file. It
+checks each entry, leaves out an unknown name or a wrong value, and names
+what it left out.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

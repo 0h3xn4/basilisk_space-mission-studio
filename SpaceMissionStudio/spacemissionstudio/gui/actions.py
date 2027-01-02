@@ -26,6 +26,10 @@ command palette, the menu bar (gui.menu_bar), the shortcut list and every
 tooltip are generated from here, so they cannot disagree. The window owns
 the actions, so their shortcuts work from every area, whether the menu bar
 is shown or hidden.
+
+A user can give any command one more shortcut of their own (Settings ›
+Keyboard, :meth:`ActionRegistry.set_own_keys`). The command's own keys keep
+working, so the manual and every text that names a key stay true.
 """
 
 from __future__ import annotations
@@ -60,6 +64,8 @@ class Command:
     tip: str = ""  # what it does, without the shortcut
     keywords: tuple[str, ...] = field(default_factory=tuple)  # older names the palette also matches
     unavailable: str = ""  # why it is disabled now (ActionRegistry.set_available); "" when it is not
+    built_in: tuple[QKeySequence, ...] = ()  # the app's own shortcuts of the command
+    own: str = ""  # the shortcut the user added, as Qt writes it in a file ("Ctrl+F9"); "" for none
 
     @property
     def label(self) -> str:
@@ -71,6 +77,18 @@ class Command:
         """Its first shortcut as shown ("Ctrl+S"): a standard key binds
         several on some platforms, the first is the one to learn."""
         return self.action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+
+    @property
+    def all_keys(self) -> str:
+        """Its first shortcut, then the user's own ("Ctrl+S, F9")."""
+        own = native_keys(self.own)
+        return ", ".join(keys for keys in (self.keys, own if own != self.keys else "") if keys)
+
+
+def native_keys(keys: str) -> str:
+    """``keys`` ("Ctrl+F9", as written in a file) as this system shows them."""
+    portable = QKeySequence(keys, QKeySequence.SequenceFormat.PortableText)
+    return portable.toString(QKeySequence.SequenceFormat.NativeText)
 
 
 def tooltip_text(label: str, keys: str, tip: str, unavailable: str = "") -> str:
@@ -104,6 +122,7 @@ class ActionRegistry:
         self._owner = weakref.ref(owner)
         self._commands: dict[str, Command] = {}
         self._reserved: dict[str, tuple] = {}  # command id -> (text, handler, options) until adopt()
+        self._own: dict[str, str] = {}  # command id -> the user's own shortcut (set_own_keys)
 
     def add(self, command_id: str, text: str, handler: Callable[..., object] | None = None, *,
             category: str, area: str, tip: str = "", shortcut: Keys | Sequence[Keys] | None = None,
@@ -139,9 +158,13 @@ class ActionRegistry:
         if on_window:
             # On the window, so the shortcut works in every area, the menu bar hidden too.
             owner.addAction(action)
-        command = Command(command_id, action, category, area, tip, tuple(keywords))
+        command = Command(command_id, action, category, area, tip, tuple(keywords),
+                          built_in=tuple(action.shortcuts()))
         self._commands[command_id] = command
-        self.refresh_tooltip(command_id)
+        for earlier in [c for c in self if c.own and c is not command]:
+            if QKeySequence(earlier.own, QKeySequence.SequenceFormat.PortableText) in command.built_in:
+                self._apply_own_key(earlier)  # the app's own shortcut wins
+        self._apply_own_key(command)
         return action
 
     def reserve(self, command_id: str, text: str, handler: Callable[..., object] | None = None,
@@ -186,6 +209,36 @@ class ActionRegistry:
         """The commands still waiting for their view's action (:meth:`adopt`)."""
         return list(self._reserved)
 
+    # -- the user's own shortcuts --------------------------------------------------------------------
+    def set_own_keys(self, own: dict[str, str]) -> None:
+        """Give each command of ``own`` (its id -> the keys) that shortcut
+        besides the app's, and take the earlier own ones away. A command
+        added later gets its own when it is added."""
+        self._own = {}
+        for command in self:
+            self._apply_own_key(command)  # every earlier one goes first: a key can move to another command
+        self._own = dict(own)
+        for command in self:
+            self._apply_own_key(command)
+
+    def _apply_own_key(self, command: Command) -> None:
+        """``command`` with the app's shortcuts and the user's, unless
+        another command has those keys: the app's shortcut wins (a later
+        version can bind a key that a user took before)."""
+        keys = self._own.get(command.id, "")
+        if keys and self.holder_of(QKeySequence(keys, QKeySequence.SequenceFormat.PortableText), command.id):
+            keys = ""
+        if keys != command.own:
+            command.own = keys
+            own = [QKeySequence(keys, QKeySequence.SequenceFormat.PortableText)] if keys else []
+            command.action.setShortcuts([*command.built_in, *own])
+        self.refresh_tooltip(command.id)
+
+    def holder_of(self, sequence: QKeySequence, except_id: str = "") -> Command | None:
+        """The command that ``sequence`` runs, other than ``except_id``."""
+        return next((command for command in self if command.id != except_id
+                     and (sequence in command.built_in or sequence in command.action.shortcuts())), None)
+
     def refresh_tooltip(self, command_id: str, tip: str | None = None) -> None:
         """Write the tooltip again from the label, shortcut and ``tip`` (the
         stored one when None), e.g. after the text changed."""
@@ -225,5 +278,5 @@ class ActionRegistry:
         """(category, command, shortcut) of every command with a shortcut,
         by category, each category's commands in the order they were added:
         the Keyboard list in Settings."""
-        rows = [(command.category, command.label, command.keys) for command in self if command.keys]
+        rows = [(command.category, command.label, command.all_keys) for command in self if command.keys]
         return sorted(rows, key=lambda row: row[0])

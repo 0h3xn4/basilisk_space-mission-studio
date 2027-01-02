@@ -59,7 +59,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QDialogBut
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
-from . import units
+from . import file_places, units
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, EmptyStack, EmptyState, ScrollBody, set_table_look
@@ -289,7 +289,7 @@ class IdmImportDialog(QDialog):
     # -- choosing ------------------------------------------------------------------------------------------------
 
     def _on_browse(self) -> None:
-        start = str(self._path.parent if self._path else self._start_dir or Path.home())
+        start = str(self._path.parent if self._path else self._start_dir or file_places.home())
         name, _ = QFileDialog.getOpenFileName(self, "Import an IDM-CIC model", start, "IDM-CIC model (*.idm *.IDM)")
         if name:
             self.open_file(name)

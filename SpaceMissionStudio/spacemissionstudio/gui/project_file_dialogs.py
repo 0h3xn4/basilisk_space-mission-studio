@@ -42,6 +42,7 @@ from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
+from . import file_places
 from .feedback import clear_dialog_error, show_dialog_error
 from .theme import FIELD_WIDTH, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
@@ -195,12 +196,12 @@ class ProjectExportDialog(QDialog):
 
     def _browse_folder(self) -> None:
         name = QFileDialog.getExistingDirectory(self, "Export the scenarios of this folder",
-                                                self.folder_edit.text() or str(Path.home()))
+                                                self.folder_edit.text() or str(file_places.home()))
         if name:
             self.set_folder(Path(name))
 
     def _browse_out(self) -> None:
-        name, _ = QFileDialog.getSaveFileName(self, "Project file", self.out_edit.text() or str(Path.home()),
+        name, _ = QFileDialog.getSaveFileName(self, "Project file", self.out_edit.text() or str(file_places.home()),
                                               f"Project file (*{self._suffix})")
         if name:
             if not name.endswith(self._suffix):

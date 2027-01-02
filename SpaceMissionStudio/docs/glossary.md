@@ -552,7 +552,7 @@ of or behind another spacecraft (the chief) on the same orbit. Phasing
 keeping holds that distance, as station keeping holds an altitude.
 
 **Pin (a run):** **Run › History › Pin** keeps a saved run. The app keeps
-the newest 20 runs and deletes the oldest to make room, but never a
+the newest 20 runs (**Settings › Runs** sets the number) and deletes the oldest to make room, but never a
 pinned run.
 
 **Pipeline:** the Basilisk modules that the app builds from a scenario,

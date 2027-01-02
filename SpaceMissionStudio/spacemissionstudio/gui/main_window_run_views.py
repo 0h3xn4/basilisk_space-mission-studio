@@ -37,6 +37,7 @@ from .override_dialog import OverrideMessageDialog
 from .override_dialog import OverrideModuleDialog
 from .override_dialog import OverrideValueDialog
 from .override_dialog import value_text as override_value_text
+from .run_history import store_limits
 from .run_history_view import HistoryEntry
 from .run_history_view import run_entry
 from .run_history_view import utc_text
@@ -260,13 +261,15 @@ class RunViewsMixin:
     def _on_runs_pruned(self, names: list) -> None:
         """The run store's limits deleted saved runs: say which, in a toast
         and the Log, never silently (audit HF-07)."""
-        limits = (f"{run_store.MAX_SAVED_RUNS} runs and {run_store.MAX_STORE_BYTES / 1024 ** 3:.0f} GB")
+        keep, max_bytes = store_limits()
+        limits = f"{keep} runs and {max_bytes / 1024 ** 3:.0f} GB"
         _run_logger.warning("Deleted %d saved run(s) to stay within %s (a pinned run is never deleted): %s",
                             len(names), limits, "; ".join(names))
         first = (names[0].split("): ", 1)[0] + ")" if "): " in names[0] else names[0]) if names else ""
         more = f" and {len(names) - 1} more" if len(names) > 1 else ""
         show_toast(self, f"Deleted the oldest saved run, {first}{more}, to stay within {limits}. "
-                   "Pin a run in Run › History to keep it; the Log names each one.", kind="info")
+                   "Pin a run in Run › History to keep it, or keep more in Settings › Runs; the Log names each one.",
+                   kind="info")
 
     def _on_run_saved(self, record) -> None:
         """A run's save ended: a run that could not be saved stays for this

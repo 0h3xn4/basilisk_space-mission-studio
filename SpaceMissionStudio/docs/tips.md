@@ -44,7 +44,8 @@ On the JSON page (**Scenario**, **JSON**), when the text has the focus:
 | `Shift+Alt+F` | Format the text |
 
 **Help › Keyboard shortcuts** (`Ctrl+/`) shows each shortcut in
-**Settings › Keyboard**. The right-click menu of the JSON page shows its
+**Settings › Keyboard**. There you can also give a command a shortcut of
+your own. The right-click menu of the JSON page shows its
 keys. **Exports › All exports** lists each export and where you make it.
 
 ## Working habits
@@ -153,6 +154,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Logs | Text | `~/.spacemissionstudio/logs/` |
 | Network log | Text, one line for each network use that the app allowed or refused | `~/.spacemissionstudio/logs/network.log` |
 | Offline choice | JSON | `~/.spacemissionstudio/network.json` (**Settings › Network**) |
+| Settings of the app and your own shortcuts | JSON | **Settings › Back up and reset › Save to a file...** |
 
 ## Other tools
 

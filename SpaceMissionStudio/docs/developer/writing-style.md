@@ -108,7 +108,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | **Software** | List **Projects**, **Firmware**, **SIL runs**, **SIL criteria**, **Modules and modes** |
 | **Timeline** | The events of the run: passes, eclipses, burns, modes; button **Export CSV...** |
 | **Exports** | Tab **All exports**; button **Reproduce a bundle...** |
-| **Settings** | Sections **Appearance**, **Reference data**, **Network**, **Change history**, **Firmware**, **Layout**, **Keyboard**, **About** |
+| **Settings** | Sections **Appearance**, **Start and files**, **Runs**, **Plots**, **Layout**, **Keyboard**, **Reference data**, **Network**, **Change history**, **Firmware**, **Back up and reset**, **About** |
 | **Help** | Opens the User Manual (`F1`) |
 
 ### Windows and dialogs

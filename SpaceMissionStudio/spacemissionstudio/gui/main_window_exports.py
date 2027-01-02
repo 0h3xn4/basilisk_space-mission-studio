@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QDialog
 from PySide6.QtWidgets import QFileDialog
 from pathlib import Path
 
-from . import export_log
+from . import export_log, file_places
 from ..schema.scenario import ScenarioValidationError
 from .background_threads import start_detached
 from .feedback import bring_into_view
@@ -284,8 +284,8 @@ class ExportsMixin:
         report(self, message, kind="info")
 
     def _project_folder(self) -> Path:
-        """Where the project dialogs start: the open scenario's folder, else the home folder."""
-        return Path(self._current_path).parent if self._current_path is not None else Path.home()
+        """Where the project dialogs start: the open scenario's folder, else the one for the user's files."""
+        return Path(self._current_path).parent if self._current_path is not None else file_places.home()
 
     def on_export_project(self) -> None:
         """File › Export project... (``project export``): the folder, the

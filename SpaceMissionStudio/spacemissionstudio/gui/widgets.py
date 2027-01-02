@@ -1094,6 +1094,7 @@ class FormGrid(QObject):
             return
         for form in forms:
             width = max(column - _form_left(form, self.root) - max(form.horizontalSpacing(), 0), 0)
+            changed = False
             for label in grid_labels(form):
                 # A label longer than the column wraps onto a second line.
                 if (isinstance(label, QLabel) and not label.wordWrap()
@@ -1101,6 +1102,12 @@ class FormGrid(QObject):
                     label.setWordWrap(True)
                 if label.minimumWidth() != width or label.maximumWidth() != width:
                     label.setFixedWidth(width)
+                    changed = True
+            layout = form.parentWidget().layout()
+            if changed and layout is not None:
+                # A layout that changed while it was hidden can wait for a request that Qt has dropped: the
+                # fields then stayed where the narrower labels ended (Settings in sections, 2027-01).
+                layout.activate()
 
 
 def _form_left(form: QFormLayout, root: QWidget) -> int:

@@ -5,8 +5,9 @@
 The comparison with other programs (#690, 2027-01-02) is merged and waits
 for the next release. It has six corrections that change results
 (`docs/changes.md`), and it closes K-79 and K-80 of 2.40.0. The flight
-software in C with template 58 (#693, decisions CFT-1 to CFT-5) waits with
-it.
+software in C with template 58 (#693, decisions CFT-1 to CFT-5) and the
+settings that change how the app works (#695, decisions PREF-1 to PREF-8)
+wait with it.
 
 Nothing else waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of

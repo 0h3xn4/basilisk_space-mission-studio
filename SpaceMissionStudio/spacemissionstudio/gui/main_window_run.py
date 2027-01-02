@@ -22,6 +22,7 @@ the methods moved here unchanged and use the window's attributes as before."""
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QMessageBox
 from datetime import UTC
@@ -34,7 +35,7 @@ import time
 
 from .. import network
 from .. import output_provenance
-from . import main_window_cfs, main_window_ground_link
+from . import main_window_cfs, main_window_ground_link, preferences
 from ..engine import monte_carlo_results
 from ..engine.findings import not_flyable
 from ..engine.findings import results_affected
@@ -49,7 +50,7 @@ from .feedback import show_toast
 from .monte_carlo_process import ADDING_FOLDER
 from .run_worker import MonteCarloWorker
 from .run_worker import RunWorker
-from .main_window_support import (_DEBUG_PAUSED, _DEBUG_RUNNING, _NO_DEBUG_RUN, _NO_RUN_GOING, _NO_SCENARIO_OPEN, _RUN_CANCELLING, _RUN_END_STEP_MS,
+from .main_window_support import (_DEBUG_PAUSED, _DEBUG_RUNNING, _NO_DEBUG_RUN, _NO_RUN_GOING, _NO_SCENARIO_OPEN, _RUN_CANCELLING, _RUN_END_STEP_MS, _is_template,
                                  _RUN_GOING, _duration_text, _logger, _retire_worker, _run_logger,
                                  _with_log_file_hint, events_summary)
 
@@ -200,6 +201,7 @@ class RunMixin:
         self.run_page.ground_live.stop()
         self.run_page.cfs_live.stop()
         self.statusBar().showMessage(message)
+        self._tell_run_ended(chip_state)
 
     def _report_run_problem(self, text: str, view=None, level: int = logging.ERROR) -> None:
         """A run could not start, or went wrong (U-23, U-39): written to the
@@ -405,9 +407,41 @@ class RunMixin:
             return True
         return False
 
+    def _saved_before_run(self) -> bool:
+        """Settings › Runs › Before a run: save the changes to the
+        scenario's own file first. False when the save did not go through
+        (it said why), so nothing runs that the file does not hold."""
+        path = self._current_path
+        if not preferences.value(preferences.SAVE_FIRST) or not self._dirty or path is None or _is_template(path):
+            return True
+        self.on_save()
+        return not self._dirty
+
+    def _show_run_view(self, view) -> None:
+        """Open ``view`` as a run or a batch ends, or what the user chose
+        instead (Settings › Runs › When it ends, open): a run's 3D view, or
+        nothing. Its results are there either way; a failure still opens the
+        Log."""
+        wanted = preferences.value(preferences.WHEN_DONE)
+        if wanted == "stay":
+            return
+        plain_run = view in (self.results_widget, self.mission_output_widget)
+        self.show_view(self.mission_view_widget if wanted == "3d" and plain_run else view)
+
+    def _tell_run_ended(self, chip_state: str) -> None:
+        """Settings › Runs › Notify at the end: mark the app in the taskbar, with a
+        sound if asked, while another program's window is in front."""
+        how = preferences.value(preferences.TELL_ME)
+        if how == "no" or chip_state not in ("done", "problems", "failed", "cancelled") or \
+                QApplication.activeWindow() is not None:
+            return
+        QApplication.alert(self)
+        if how == "sound":
+            QApplication.beep()
+
     def on_run(self) -> None:
         """Run: start the selected mode (U-18)."""
-        if self._refuse_while_running():
+        if self._refuse_while_running() or not self._saved_before_run():
             return
         mode = self.run_mode
         if mode == "monte_carlo":
@@ -456,6 +490,8 @@ class RunMixin:
             return
         from ..sil.trace import for_gui_run
 
+        if not self._saved_before_run():
+            return
         self.set_run_mode("sil")
         # Every GUI SIL run is recorded, the newest few kept, for Replay Offline (review FSW-UX-11, slice SW-08).
         self._launch_run(sil=(spacecraft_name, for_gui_run(options, spacecraft_name)))
@@ -588,8 +624,8 @@ class RunMixin:
         # actually does -- part of the "running another simulation seems
         # to break a lot of things" feedback).
         self._clear_run_views()
-        if self._live_feed is None and live:
-            self.show_view(self.results_widget)
+        if self._live_feed is None and live and preferences.value(preferences.WHEN_DONE) != "stay":
+            self.show_view(self.results_widget)  # else the plots grow there unseen
         # Reset once per run -- see _on_run_progress's own comment for why
         # this exists: suppresses a dialog-per-chunk storm if something
         # about THIS run's own data keeps failing on every single update.
@@ -918,13 +954,13 @@ class RunMixin:
 
         def shown() -> None:
             if stay_in_3d:
-                self.show_view(self.mission_view_widget)
+                self._show_run_view(self.mission_view_widget)
             elif command_summary is not None:
-                self.show_view(self.mission_output_widget)
+                self._show_run_view(self.mission_output_widget)
             elif getattr(self, "_last_run_sil", False):
-                self.show_view(self.software_workspace.sil_runs_page)  # Software › SIL runs (SW-10)
+                self._show_run_view(self.software_workspace.sil_runs_page)  # Software › SIL runs (SW-10)
             else:
-                self.show_view(self.results_widget)
+                self._show_run_view(self.results_widget)
 
         # set_live_result(), not set_result(): a live run's final chunk
         # and its "finished" result always share the same series names,
@@ -1005,9 +1041,9 @@ class RunMixin:
             lambda: self.results_widget.set_live_result(partial_result, self._last_run_epoch_utc, final=True), views,
             lambda: (command_summary is not None
                      and self.mission_output_widget.set_command_summary(command_summary, partial_result)),
-            lambda: self.show_view(self.mission_view_widget if stay_in_3d
-                                   else self.mission_output_widget if command_summary is not None
-                                   else self.results_widget)], failed)
+            lambda: self._show_run_view(self.mission_view_widget if stay_in_3d
+                                        else self.mission_output_widget if command_summary is not None
+                                        else self.results_widget)], failed)
 
     # -- the end of a run, in steps (M6b) ------------------------------------------------------
     def _show_run_end(self, steps: list, failed) -> None:
@@ -1185,7 +1221,7 @@ class RunMixin:
             _run_logger.info("%s; saved in %s", message, self._mc_archive_dir)
             self._add_history_extra("partial" if new_failed else "done", "Monte Carlo", message)
             if self.monte_carlo_results_widget.load_folder(self._mc_archive_dir):
-                self._show_monte_carlo_tab()
+                self._show_monte_carlo_tab(self._show_run_view)
         except Exception:  # noqa: BLE001 -- the cases WERE added; never hide that behind a GUI bug
             _logger.exception("Monte Carlo cases added, but reporting it failed")
 
@@ -1235,7 +1271,7 @@ class RunMixin:
             self._add_history_extra("partial" if failures else "done", "Monte Carlo",
                                     f"{total or '?'} runs, {len(failures)} failed; saved in {self._mc_archive_dir}")
             if self.monte_carlo_results_widget.load_folder(self._mc_archive_dir):
-                self._show_monte_carlo_tab()
+                self._show_monte_carlo_tab(self._show_run_view)
         except Exception:  # noqa: BLE001 -- the batch itself DID finish; never hide that behind a GUI bug
             _logger.exception("Monte Carlo batch finished, but reporting its outcome failed")
 
@@ -1250,7 +1286,7 @@ class RunMixin:
         self._add_history_extra("cancelled", "Monte Carlo", message)
         try:
             if finished and self.monte_carlo_results_widget.load_folder(self._mc_archive_dir):
-                self._show_monte_carlo_tab()
+                self._show_monte_carlo_tab(self._show_run_view)
         except Exception:  # noqa: BLE001 -- the cancel itself worked; never hide that behind a GUI bug
             _logger.exception("Monte Carlo batch cancelled, but showing its finished runs failed")
 

@@ -39,6 +39,7 @@ from ..ground_link.files import files_text
 from ..ground_link.model import GroundLinkError
 from ..ground_link.session import DEFAULT_PORT, NOT_INSTALLED, LinkSettings
 from ..ground_link.writers import writers
+from . import file_places
 from .background_threads import start_detached
 from .ground_link_process import LinkWorker, write_child
 from .theme import SPACE, set_role
@@ -292,7 +293,7 @@ class GroundLinkSection(QWidget):
 
     def _on_write(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Folder for the files of the ground tool",
-                                                  str(self.folder or self._run_of().base_dir or Path.home()))
+                                                  str(self.folder or self._run_of().base_dir or file_places.home()))
         if chosen:
             self.write_files(chosen)
 

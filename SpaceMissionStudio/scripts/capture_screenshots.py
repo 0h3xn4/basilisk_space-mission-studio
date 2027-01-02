@@ -25,7 +25,7 @@ so that the first run is Run 1::
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
-misspelt, and on Orbit › Orbit design), opens the Help menu at Template files, runs template 22 for
+misspelt, and on Orbit › Orbit design), opens the Help menu at Template files and the Settings page, runs template 22 for
 one day and then two (Plots, Compare), shows the radiation dose of the
 first run, fills Software › Modules and modes for template 07, runs the
 firmware tests of a wheel project on template 07, runs template 25's
@@ -149,6 +149,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(1.0)  # [s]
     save("load_scenario_tab.png")
     capture_help_menu(window, out, spin)
+    capture_settings(window, out, spin)
 
     open_template("22_starter_first_leo_satellite.json")
     window.show_view(window.scenario_editor.scenario_page)  # its Scenario page (Explain is the tree's Overview, M4b)
@@ -503,6 +504,15 @@ def capture_help_menu(window, out: Path, spin) -> None:
     menu.close()
     bar.setActiveAction(None)
     spin(0.5)  # [s]
+
+
+def capture_settings(window, out: Path, spin) -> None:
+    """``settings.png``: the top of the Settings page, with the list of its
+    sections."""
+    window.commands.action("edit.settings").trigger()
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "settings.png"))
+    print(f"wrote {out / 'settings.png'}")
 
 
 def capture_orbit_design(window, out: Path, spin, wait) -> None:

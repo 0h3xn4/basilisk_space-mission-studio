@@ -40,6 +40,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, 
 from ..cfs.files import files_text
 from ..cfs.session import ADDRESS, COMMAND_PORT, NOT_INSTALLED, TELEMETRY_PORT, CfsLink
 from ..ground_link import extension
+from . import file_places
 from .background_threads import FIRST_IMPORTS, start_detached
 from .ground_link_process import LinkWorker
 from .theme import SPACE, set_role
@@ -398,7 +399,7 @@ class CfsSection(QWidget):
 
     def _on_write(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Folder for the files for cFS",
-                                                  str(self.folder or self._run_of().base_dir or Path.home()))
+                                                  str(self.folder or self._run_of().base_dir or file_places.home()))
         if chosen:
             self.write_files(chosen)
 

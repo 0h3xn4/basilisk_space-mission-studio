@@ -39,6 +39,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QLabel, QVBoxLayout, QWidget
 
+from . import file_places
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList
@@ -165,7 +166,7 @@ class ScriptExportMixin:
 
     def _script_folder(self) -> Path:
         path = getattr(self, "_current_path", None)
-        return Path(path).parent if path is not None else Path.home()
+        return Path(path).parent if path is not None else file_places.home()
 
     def _script_scenario(self, what: str):
         """The scenario in the editor, valid, or None (the problem shown)."""

@@ -32,7 +32,8 @@ from ctypes import POINTER, c_char_p, c_double, c_int, c_int64, c_void_p
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QBuffer, QObject, Signal
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QWidget
 
 from . import native_widgets
@@ -150,6 +151,24 @@ def text_figure(text: str) -> dict:
     colour = {"font": {"color": TOKENS["text.primary"]}, "xaxis": {"visible": False, "tickfont": {
         "color": TOKENS["text.secondary"], "size": SIZE["body"]}}, "yaxis": {"visible": False}}
     return {"data": [], "layout": {**colour, "annotations": [{"text": text}]}}
+
+
+def on_page(picture: bytes, fmt: str, colour: str) -> bytes:
+    """``picture`` (:meth:`NativePlots.picture`, without a background) on a
+    page of ``colour``."""
+    if fmt == "svg":
+        head, mark, rest = picture.partition(b">")
+        return head + mark + f'<rect width="100%" height="100%" fill="{colour}"/>'.encode() + rest
+    image = QImage.fromData(picture)
+    page = QImage(image.size(), QImage.Format.Format_RGB32)
+    page.fill(QColor(colour))
+    painter = QPainter(page)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    buffer = QBuffer()
+    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+    page.save(buffer, "PNG")
+    return buffer.data().data()
 
 
 class NativePlots(QObject):
