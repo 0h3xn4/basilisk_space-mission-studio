@@ -74,6 +74,11 @@ from .transport import Listener, PipeLink
 __all__ = ["LiveState", "OtherProgram", "SilCancelled", "SilLoop", "SilOptions", "SilRunError", "WheelLoop", "attach_command",
            "attach_hint", "check_binary", "check_runnable", "describe_exit_status", "file_sha256", "run_sil"]
 
+#: The note of a run whose program reads sensors (decision CFT-1).
+OWN_ESTIMATE = ("the program reads the spacecraft's sensors: its estimates and commands are its own, so the residuals "
+                "show how it differs from the app's flight software, not an error. Judge it by the pointing error and "
+                "the pass or fail criteria")
+
 
 @dataclass(frozen=True)
 class OtherProgram:
@@ -224,7 +229,7 @@ class _Flight:
         self.bridge, self.graph, self.reset_tap, self.flown, self.hold = bridge, graph, reset_tap, flown, hold
         rate_ns = graph.rate_ns * hold  # [ns] the program's period
         self.expected = Expected(port_specs(graph, graph.inputs), port_specs(graph, graph.outputs),
-                                 port_specs(graph, graph.telemetry), rate_ns)
+                                 port_specs(graph, graph.telemetry), rate_ns, port_specs(graph, graph.sensors))
         self.report = SilReport(spacecraft=self.spacecraft, binary=str(self.binary), binary_sha256=self.sha256,
                                 fsw_name="", fsw_config_digest="",
                                 scenario_config_digest=fsw_config_digest(flown, self.spacecraft),
@@ -256,10 +261,24 @@ class _Flight:
             raise SilError(f"{self.binary} changed after you confirmed it (while the simulation was being built); "
                            "start the run again")
         self.program = _start(self.binary, self.listener, self.token, self.options, on_started)
+
+    def _open_record(self) -> None:
+        """What keeps the run's messages, whose inputs are known only once the program has said what it reads."""
         self.record = GuidanceTap(recorder(self.options, self.expected, self.report), self.expected.inputs,
                                   list(self.expected.outputs) + list(self.expected.telemetry), self.layouts)
         if self.options.telemetry is not None:
             self.record = PacketTap(self.record, self.options.telemetry, self.graph)
+
+    def _take_sensors(self) -> None:
+        """The sensors that the program reads, as inputs of the simulation too."""
+        read = {port.name for port in self.expected.inputs}
+        sensors = [port for port in self.graph.sensors if port.name in read]
+        by_name = {port.name: port for port in self.graph.inputs + sensors}
+        self.graph.inputs[:] = [by_name[port.name] for port in self.expected.inputs]
+        for signal in self.faults.keep_inputs(self.expected.inputs):
+            self.report.warnings.append(f"the fault on {signal} does nothing: the program does not read this sensor")
+        if sensors:
+            self.report.warnings.append(OWN_ESTIMATE)
 
     def connect(self, cancel: Callable[[], bool]) -> None:
         """The program's ``HELLO`` checked and the bridge made ready."""
@@ -276,6 +295,8 @@ class _Flight:
         self.session = SimulationSide(transport, self.token, self.expected, self.timeouts,
                                       lambda: program.exit_reason(wait_s=2.0), should_stop=cancel)
         hello = self.session.handshake()
+        self._take_sensors()
+        self._open_record()
         report.fsw_name = hello.name
         report.contract_version = hello.version
         report.fsw_config_digest = hello.config_digest
@@ -347,6 +368,8 @@ class _Flight:
             self.listener.close()
         if self.program is not None and not self.failed:
             self.program.close(keep_log=False)
+        if self.record is None and self.program is not None:
+            self._open_record()  # a program that never connected: its report is kept too
         if self.record is not None:
             self.record.close(self.report)
         if self.program is not None:
@@ -652,7 +675,7 @@ def _failure(bridge, program: Program, graph, layouts: dict) -> SilFailure:
 def _faults(scenario, spacecraft: str, expected: Expected, layouts: dict, report: SilReport):
     """The scenario's boundary faults for the run (slice SW-14); a run with
     faults says so in its first warning."""
-    faults = schedule_for(scenario, spacecraft, expected.inputs, expected.outputs, layouts)
+    faults = schedule_for(scenario, spacecraft, expected.inputs + expected.offered, expected.outputs, layouts)
     if faults:
         report.warnings.append(f"run with {len(faults.active)} fault(s) at the boundary from the scenario: the "
                                "residuals show what they changed")

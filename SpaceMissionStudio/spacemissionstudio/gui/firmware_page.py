@@ -350,6 +350,11 @@ class FirmwarePage(QWidget):
         column = QVBoxLayout(tab)
         self.source_sheet = ValueSheet("Project")
         column.addWidget(self.source_sheet)
+        from .firmware_starter import StarterRow
+
+        self.starter = StarterRow()  # for a project whose files are not there yet (decision CFT-3)
+        self.starter.written.connect(self.refresh)
+        column.addWidget(self.starter)
         self.files = DataTable("No C file in the folder matches the project's patterns.")
         column.addWidget(self.files, 1)
         return tab
@@ -452,6 +457,10 @@ class FirmwarePage(QWidget):
         """``provider()`` gives the scenario file (or None) when the page
         looks: a file opened or saved after the scenario was set counts."""
         self._path_provider = provider
+
+    def refresh_if_shown(self) -> None:
+        if self.isVisible():
+            self.refresh()
 
     def refresh(self) -> None:
         """The project list and the project shown, from the scenario now."""
@@ -556,6 +565,7 @@ class FirmwarePage(QWidget):
             ("C standard", source.c_standard, ""), ("Warnings", source.warnings, ""),
             ("Patterns", ", ".join(source.include) + (f"; not {', '.join(source.exclude)}" if source.exclude else ""),
              "")])
+        self.starter.set_project(self._scenario, project, folder)
         known = self._files.get(project.id)
         self._fill_files(known if known is not None else [])
         if folder is not None and folder.is_dir():
@@ -564,7 +574,10 @@ class FirmwarePage(QWidget):
             self._scans = [s for s in self._scans if s.isRunning()] + [scan]
             start_detached(scan)
         else:
-            self.files.empty_label.setText("The source folder is not there: check the project's folder.")
+            self.files.empty_label.setText("The source folder is not there yet: save the scenario, then press Create Starter "
+                                           "Files." if folder is None else
+                                           "The source folder is not there yet. Create Starter Files makes it, or choose "
+                                           "another folder in Setup.")
             self._fill_files([])
 
     def _fill_files(self, files) -> None:
@@ -779,8 +792,9 @@ class FirmwarePage(QWidget):
         self._set_status(project_id, "Built" if result.succeeded else "Build failed")
         if self._project is not None and self._project.id == project_id:
             self._show_build(result, None)
-        if not result.succeeded:
-            self.job_line.setText(f"The build failed: {result.error}")
+        warnings = sum(finding.severity == "warning" for finding in result.findings)
+        self.job_line.setText(f"The build failed: {result.error}" if not result.succeeded else
+                              f"Built, {warnings or 'no'} warning{'' if warnings == 1 else 's'}.")
 
     def _on_case(self, result) -> None:
         self._live.append(result)

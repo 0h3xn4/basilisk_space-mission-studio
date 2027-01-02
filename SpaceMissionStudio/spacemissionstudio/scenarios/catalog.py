@@ -55,7 +55,8 @@ and 54 (separation and solar arrays that open), decision MB-40, in
 "Robotic arms, booms and docking". 55 (what payloads give, decision PAY-6) in
 "Power, communications and data", after 26. 56 (flight software modes for cFS,
 decision CFS-34) in "Attitude and control", after 41, and 57 (a controller
-chosen for a rate limit, decision CTL-5) there, after 07.
+chosen for a rate limit, decision CTL-5) there, after 07. 58 (the user's own
+flight software in C, decision CFT-2) there, after 56.
 """
 
 from __future__ import annotations
@@ -110,6 +111,7 @@ CATEGORIES: tuple[Category, ...] = (
               "57_rate_limited_turn_with_a_steering_law.json",
               "41_velocity_pointing_with_navigation_errors.json",
               "56_flight_software_modes_with_cfs.json",
+              "58_flight_software_in_c.json",
               "15_celestial_body_pointing.json",
               "10_gravity_gradient_torque.json",
               "11_thruster_attitude_control.json",

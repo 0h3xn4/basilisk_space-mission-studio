@@ -42,7 +42,7 @@ import json
 import math
 import re
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, UTC
 from pathlib import Path
 
@@ -501,6 +501,17 @@ def port_types(cap: FswCapture) -> list[str]:
                   | {c.message_type for c in cap.constants})
 
 
+def _port_facts(cap: FswCapture) -> list[tuple[str, list[float]]]:
+    """The fixed values of the sensors among the inputs, by their name in C."""
+    return [(f"fsw_adapter_{port.name}_{name}", values) for port in cap.inputs for name, values in port.facts.items()]
+
+
+def with_sensors(capture: FswCapture) -> FswCapture:
+    """``capture`` with the sensors as further inputs, after the modules'
+    own: the ports of a program that the app builds (decision CFT-1)."""
+    return replace(capture, inputs=capture.inputs + capture.sensors, sensors=[])
+
+
 def _generate_adapter(ctx: _Context, template: bool = True) -> None:
     """``adapter/``: the same ports as the export, backed by plain payload
     structs, for flight software of your own (ADAPTER_GUIDE.md). Without
@@ -524,6 +535,8 @@ def _generate_adapter(ctx: _Context, template: bool = True) -> None:
           "extern FswAdapterOutputs fsw_adapter_outputs;", "extern FswAdapterOutputFlags fsw_adapter_outputs_written;",
           "extern FswAdapterTelemetry fsw_adapter_telemetry;",
           "extern FswAdapterTelemetryFlags fsw_adapter_telemetry_written;", ""]
+    for name, values in _port_facts(cap):
+        h += [f"extern const double {name}[{len(values)}];"]
     for const in cap.constants:
         h += [f"/*! @brief {const.name}: the configuration the exported modules use (read by "
               f"{_comment(', '.join(const.consumers))}). */",
@@ -537,6 +550,8 @@ def _generate_adapter(ctx: _Context, template: bool = True) -> None:
          "FswAdapterInputs fsw_adapter_inputs;", "FswAdapterInputFlags fsw_adapter_inputs_written;",
          "FswAdapterOutputs fsw_adapter_outputs;", "FswAdapterOutputFlags fsw_adapter_outputs_written;",
          "FswAdapterTelemetry fsw_adapter_telemetry;", "FswAdapterTelemetryFlags fsw_adapter_telemetry_written;", ""]
+    for name, values in _port_facts(cap):
+        c.append(f"const double {name}[{len(values)}] = {{{', '.join(repr(v) for v in values)}}};")
     for const in cap.constants:
         value = _payload_literal(cap, const.message_type, const.value_hex)
         c.append(_wrap(f"const {const.message_type}MsgPayload fsw_adapter_constant_{const.name} = {value};"))
@@ -821,8 +836,9 @@ def _remove_previous(out: Path, overwrite: bool, check_only: bool = False) -> No
 
 def adapter_template(capture: FswCapture) -> str:
     """The export's ``adapter/fsw_adapter.c`` for ``capture``: the file the
-    user edits (the New Firmware Test wizard's starter, slice FIL-10)."""
-    ctx = _Context(capture, Path())
+    user edits (the New Firmware Test wizard's starter, slice FIL-10),
+    with the spacecraft's sensors among its inputs."""
+    ctx = _Context(with_sensors(capture), Path())
     _generate_adapter_template(ctx)
     return ctx.files["adapter/fsw_adapter.c"].decode()
 
@@ -861,7 +877,9 @@ def adapter_part(capture: FswCapture) -> dict[str, str]:
     The payload headers and their Basilisk headers (``basilisk/``), the
     harness and the support code (``generated/``), the host and the
     adapter's port glue. The C files among them are
-    :data:`ADAPTER_PART_SOURCES`."""
+    :data:`ADAPTER_PART_SOURCES`. The inputs have the spacecraft's sensors
+    too, which the export's adapter does not."""
+    capture = with_sensors(capture)
     ctx = _Context(capture, Path())
     types = port_types(capture)
     missing = [t for t in types if t not in capture.message_types]
@@ -875,7 +893,8 @@ def adapter_part(capture: FswCapture) -> dict[str, str]:
             ctx.write(f"generated/{name}", (_TEMPLATES / name).read_text())
     ctx.write("host/fsw_host.c", (_TEMPLATES / "fsw_host.c").read_text())
     # The leaves of every type the modules use, as in the export, so that each file is the export's own.
-    _generate_leaves(ctx, source_closure(sorted({m.python_name for m in capture.modules}))[1])
+    used = source_closure(sorted({m.python_name for m in capture.modules}))[1]
+    _generate_leaves(ctx, [*used, *sorted({p.message_type for p in capture.inputs} - set(used))])
     _generate_adapter(ctx, template=False)
     return {path: data.decode() for path, data in sorted(ctx.files.items())}
 

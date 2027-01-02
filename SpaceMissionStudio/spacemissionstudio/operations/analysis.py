@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, UTC
 
+from ..schema import firmware as firmware_schema
 from . import attitude, geometry as geometry_model, opportunities as opportunity_model
 from .plan import Plan
 from .scheduler import Scheduler
@@ -122,6 +123,7 @@ def flight_scenario(scenario, plan: Plan):
 
     flown = copy.deepcopy(scenario)
     flown.sim_settings.duration_days = plan.end_s / 86400.0  # [day] TDB seconds, a few microseconds past UTC
+    firmware_schema.cut_to_duration(flown)
     maneuvers = sorted((a for a in plan.activities if a.kind == "maneuver"), key=lambda a: a.start_s)
     if maneuvers:
         if runs_sequence(flown.mission_sequence):

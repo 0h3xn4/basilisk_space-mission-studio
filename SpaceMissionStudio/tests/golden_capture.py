@@ -242,7 +242,9 @@ CROSS_LIBRARY_DEFAULT_TOLERANCE = 1e-5  # [-]
 NAVIGATION_STEERED = {"07_attitude_pointing_with_adcs_hardware", "23_starter_complete_small_satellite",
                       "26_earth_observation_data_downlink",
                       # 26's spacecraft and errors, flown by a plan (template detail wave 2)
-                      "35_eo_operations_week", "36_constellation_operations"}
+                      "35_eo_operations_week", "36_constellation_operations",
+                      # 07's satellite and errors, tumbling at the start
+                      "58_flight_software_in_c"}
 # [K, W, Wh, -] absolute floor of a NAVIGATION_STEERED template's thermal
 # numbers on another library (module docstring): a temperature near 0 C
 # held to 1 % of itself would be held to millikelvin.

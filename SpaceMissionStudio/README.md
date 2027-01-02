@@ -62,7 +62,7 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 
 | Area | What | How-to |
 |---|---|---|
-| Scenarios | A scenario is a JSON file. Edit it in forms, or as text with completion and quick fixes. Start from 57 templates. | [Build your own scenario](docs/user-manual/build-your-own-scenario.md) |
+| Scenarios | A scenario is a JSON file. Edit it in forms, or as text with completion and quick fixes. Start from 58 templates. | [Build your own scenario](docs/user-manual/build-your-own-scenario.md) |
 | Orbits | Detailed gravity of the Earth, the Moon, Mars, Venus, Mercury and Jupiter. The Sun and the Moon, drag from real space weather, solar pressure, the Earth's albedo and infrared. Runs of up to about 10 years. | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Orbit keeping | LEO and GEO station keeping, formations, Walker constellations | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Maneuvers | Burns, Lambert transfers, reports and conditions in a Mission Sequence | [Mission Sequence](docs/user-manual/mission-sequence.md) |
@@ -81,7 +81,7 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 | Results | Plots, the Timeline, the 3D View, run comparison, CSV, PNG and SVG; provenance on every output | [Read the results](docs/user-manual/read-the-results.md) |
 | Transparency | **Show calculation** beside a number, parameters in a project file, a change history, plugins | [Change a parameter](docs/user-manual/project-configuration.md) |
 | Exchange | CCSDS OPM, OMM and OEM files, TLEs, IDM-CIC models (read only) | [Orbit files](docs/user-manual/orbit-files.md) |
-| Flight software | Export as a C project, with starters for your own software in C, C++ and Python. Software-in-the-loop tests with one or more spacecraft and in Monte Carlo batches | [Flight software and SIL](docs/user-manual/flight-software-and-sil.md) |
+| Flight software | Export as a C project, with starters for your own software in C, C++ and Python, or let the app write a complete one in C to change. Software-in-the-loop tests with one or more spacecraft and in Monte Carlo batches | [Flight software and SIL](docs/user-manual/flight-software-and-sil.md) |
 | Ground link | The telemetry of a run in a ground tool on the same computer, for example Yamcs, and commands from it to the run (from the installers only) | [Ground link](docs/user-manual/ground-link.md) |
 | NASA cFS | The flight software of a run on the Software Bus of a cFS that you built and started on the same Linux computer (from the installers only) | [Connect a run to NASA cFS](docs/user-manual/cfs.md) |
 | Firmware | Tests of your own device firmware against the simulation, built by the app or by your own Makefile or CMake project | [Firmware in the loop](docs/user-manual/firmware-in-the-loop.md) |

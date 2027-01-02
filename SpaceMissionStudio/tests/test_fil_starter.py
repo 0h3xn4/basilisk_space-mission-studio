@@ -45,8 +45,8 @@ def home(tmp_path, monkeypatch):
 
 
 def test_the_choices_are_the_attitude_flight_software_and_each_wheel():
-    """Template 07: sat-1's attitude flight software, its wheels together
-    and each wheel; a spacecraft without wheels or exportable flight
+    """Template 07: sat-1's attitude flight software, empty and complete in
+    C, its control law, its wheels together and each wheel; a spacecraft without wheels or exportable flight
     software offers nothing."""
     from spacemissionstudio.fil.starter import choices
 
@@ -54,9 +54,10 @@ def test_the_choices_are_the_attitude_flight_software_and_each_wheel():
     wheels = [a.name for a in scenario.spacecraft[0].actuators if a.kind == "reaction_wheel"]
     found = choices(scenario)
     assert found[0].is_attitude and found[0].spacecraft == "sat-1" and found[0].devices == ()
-    assert found[1].is_control_law and found[1].label == "sat-1: control law in C"
-    assert found[2].label == f"sat-1: Reaction wheel, version 1, all {len(wheels)} wheels"
-    assert [c.devices for c in found[3:] if c.kind == "reaction_wheel"] == [(name,) for name in wheels]
+    assert found[1].kind == found[0].kind and found[1].starter == "complete"
+    assert found[2].is_control_law and found[2].label == "sat-1: control law in C"
+    assert found[3].label == f"sat-1: Reaction wheel, version 1, all {len(wheels)} wheels"
+    assert [c.devices for c in found[4:] if c.kind == "reaction_wheel"] == [(name,) for name in wheels]
     assert choices(_template("01")) == []
 
 
@@ -65,7 +66,7 @@ def test_the_starter_files_never_overwrite_and_name_what_they_kept(tmp_path):
     and changes none."""
     from spacemissionstudio.fil.starter import choices, starter_files, write_starter
 
-    choice = choices(_template("07"))[2]
+    choice = choices(_template("07"))[3]
     files = starter_files(choice)
     assert sorted(files) == ["README.md", "fil_reaction_wheel_stub.c", "fil_reaction_wheel_v1.h"]
     assert "Build only code that you trust" in files["README.md"]
@@ -86,7 +87,7 @@ def test_the_new_project_gets_its_own_id_a_relative_folder_and_is_checked(tmp_pa
 
     scenario = _template("07")
     path = tmp_path / "s.json"
-    choice = choices(scenario)[2]
+    choice = choices(scenario)[3]
     section, first = new_project(scenario, path, choice, tmp_path / "fw")
     assert first.source.folder == "fw" and first.devices == list(choice.devices)
     scenario.firmware = section
@@ -110,7 +111,7 @@ def test_the_wheel_starter_builds_with_the_system_compiler(home, tmp_path):
     scenario = _template("07")
     path = tmp_path / "s.json"
     path.write_text(json.dumps(scenario.to_dict()), encoding="utf-8")
-    choice = choices(scenario)[2]
+    choice = choices(scenario)[3]
     write_starter(tmp_path / "fw", starter_files(choice))
     section, project = new_project(scenario, path, choice, tmp_path / "fw")
     scenario.firmware = section

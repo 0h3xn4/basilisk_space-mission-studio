@@ -410,7 +410,7 @@ category, or choose the template that you need:
 | Getting started | 22, 23, 01, 02 | A realistic satellite with drag and a ground station; a complete small satellite with hardware, a radio link and a Mission Sequence; an ideal orbit; what Earth's shape, the Sun and the Moon do to it |
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
-| Attitude and control | 06, 07, 57, 41, 56, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; a controller that limits the turn rate; velocity pointing with a magnetometer and navigation errors; pointing modes that change with the battery, for a run with NASA cFS; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Attitude and control | 06, 07, 57, 41, 56, 58, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; a controller that limits the turn rate; velocity pointing with a magnetometer and navigation errors; pointing modes that change with the battery, for a run with NASA cFS; your own flight software in C; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
 | Power, communications and data | 19, 26, 55, 49 | Power and a radio link working together; data from instrument to ground; what a camera payload gives; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
@@ -5888,6 +5888,25 @@ a new export replaces it. A Python starter needs `sms_sil.py` and
 `fsw_ports.py` of the export beside it. The SHA-256 on the **Run** page
 is of the file you choose, not of the Python files it imports.
 
+**A complete flight software in C.** The app can write one for your
+spacecraft, for you to read and change. It has an attitude filter, a
+detumble, a safe mode and Earth pointing. It needs a star tracker, an IMU
+and three wheels. A program that you build in the app, this one
+too, can also read the sensors of the spacecraft. An exported starter
+cannot.
+
+1. Open template **58** and save it, or use a scenario of your own with
+   **New Firmware Test...** (below).
+2. In **Software › Firmware**, on the tab **Source**, click **Create
+   Starter Files**, then **Complete Flight Software in C**.
+3. Click **Build**, then **Fly in SIL Mode...** and **Run**.
+
+The code is an example for simulation, not qualified flight software.
+[Write your flight software in C](docs/user-manual/flight-software-in-c.md)
+has each step, for the template and for a new scenario.
+
+![Software › SIL runs for template 58: the three criteria passed, and on the tab Residuals the mode of the C code over the run](docs/images/flight_software_in_c_run.png)
+
 **Remembered choices.** When a SIL run starts, the app keeps its
 program, link, step deadline, step timeout, **Stop above** and
 **Start through**. It
@@ -6477,6 +6496,8 @@ simulation, and judges it with test cases.
    software, or only its control law.
 4. Choose your folder, or click **Create Starter Files**.
    The starter files build as they are. A file that is there is kept.
+   For the attitude flight software they can be empty, or
+   [complete](#running-the-flight-software-in-the-loop).
 5. Name your entry functions, then click **Next**.
 6. Read the review and the trust text, then click **Create**.
    The project shows in the list, and the scenario is unsaved.
@@ -6567,7 +6588,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 57 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 58 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

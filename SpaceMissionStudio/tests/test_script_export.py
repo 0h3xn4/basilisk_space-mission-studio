@@ -32,6 +32,7 @@ import pytest
 from spacemissionstudio import api
 from spacemissionstudio.engine import script_export as se
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.firmware import cut_to_duration
 from spacemissionstudio.schema.flight_software import ModeTransitionConfig
 
 TEMPLATES = sorted((Path(api.__file__).resolve().parent / "scenarios" / "templates").glob("*.json"))
@@ -983,11 +984,13 @@ import time
 from pathlib import Path
 from spacemissionstudio import api
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.firmware import cut_to_duration
 days = float(sys.argv[2])
 for name in sys.argv[3:]:
     scenario = load_scenario(api.template(name))
     if days > 0.0:
         scenario.sim_settings.duration_days = min(scenario.sim_settings.duration_days, days)
+        cut_to_duration(scenario)
     api.run(scenario, Path(sys.argv[1]) / name, allow_scripts=True)
 """
 
@@ -1050,6 +1053,7 @@ def _same_series_as_the_app(tmp_path, names: list[str], days: float = 0.0) -> No
         scenario = load_scenario(path)
         if days > 0.0:
             scenario.sim_settings.duration_days = min(scenario.sim_settings.duration_days, days)
+            cut_to_duration(scenario)
         script = tmp_path / f"{name}.py"
         script.write_text(se.export(scenario, path.parent, path.name), encoding="utf-8")
         scripts.append(str(script))
