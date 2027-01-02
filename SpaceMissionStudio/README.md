@@ -91,6 +91,11 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 [Capabilities and verification](docs/reference/capabilities.md) gives
 the Basilisk module of each feature.
 
+**Can I trust the results?** [Validation against other programs](docs/validation.md)
+compares the app with GMAT, Orekit, Tudat and other established programs.
+It shows each difference, the faults that the comparison found, and what
+could not be compared. The [disclaimer](docs/disclaimer.md) applies.
+
 ## Requirements
 
 | | |

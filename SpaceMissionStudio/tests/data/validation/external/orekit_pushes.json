@@ -1,0 +1,23 @@
+{
+ "reference": "orekit_pushes",
+ "program": "Orekit 13.1.9.1",
+ "made_with": "compliance/validation/external/orekit_refs.py",
+ "made_on": "2027-01-01",
+ "note": "position [m] in EME2000 at the end, with the air and with the sunlight alone",
+ "inputs": {
+  "epoch_utc": "2026-03-01T00:00:00",
+  "r_km": [6778.137, 0.0, 0.0],
+  "v_km_s": [0.0, 4.668322, 6.083876],
+  "mass_kg": 100.0,
+  "density_kg_m3": 2e-12,
+  "drag_coeff": 1.7,
+  "drag_area_m2": 2.0,
+  "srp_coeff": 1.6,
+  "srp_area_m2": 3.0,
+  "hours": 24.0
+ },
+ "results": {
+  "drag": [-6334322.01362, -1468069.22626, -1913222.95276],
+  "sunlight": [-6341922.96621, -1456362.79276, -1897968.27645]
+ }
+}

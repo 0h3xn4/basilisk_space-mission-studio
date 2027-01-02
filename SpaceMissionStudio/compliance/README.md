@@ -32,7 +32,9 @@ ones supplied, and every requirement ID and text here comes from them.
   `validation/` -- the GMAT scripts and the generator of the validation
   references (`validation/make_gmat_references.py`), and the
   verification record of the analyses built on the 3D model
-  (`validation/model-analyses-vv.md`).
+  (`validation/model-analyses-vv.md`). `validation/external/` makes the
+  results of the outside programs, such as GMAT and Orekit
+  ([its guide](validation/external/README.md)).
 
 * `gap_analysis.md`, `compliance_matrix.csv` (Phase 1; rebuilt by CI from
   `audit/`), `traceability_matrix.csv`, `ics_ccsds_502.csv`.

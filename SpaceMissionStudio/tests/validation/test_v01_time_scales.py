@@ -22,6 +22,7 @@ the epochs of ``validation_cases.TIME_EPOCHS`` (Phase 3, R13)."""
 import numpy as np
 import pytest
 import validation_cases as cases
+from external_check import agrees
 
 pytestmark = pytest.mark.requirement("E-ST-10-09C 5.4.4b", "E-ST-40C 5.6.3.1", "Q-ST-80C 7.1.7a")
 
@@ -47,6 +48,8 @@ def test_time_scale_offsets_agree_with_gmat(record_property):
             assert abs(value) < cases.TIME_TOLERANCE_S[key], (epoch, key, value)
     for key, value in worst.items():
         record_property(f"max_{key}_difference_s", value)
+        agrees("V-01 time scales", key.replace("_minus_", " minus ").upper().replace("MINUS", "minus"), value,
+               cases.TIME_TOLERANCE_S[key], "s", "GMAT R2026a")
     print("largest differences [s]:", {k: f"{v:.2e}" for k, v in worst.items()})
 
 

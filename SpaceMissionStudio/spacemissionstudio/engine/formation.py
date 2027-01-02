@@ -100,6 +100,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .. import constants
 from ..schema.scenario import (
     PHASING_CONTROL_LAWS,
     PhasingKeepingConfig,
@@ -254,7 +255,7 @@ def generate_phasing_follower(request: PhasingFormationRequest, chief: Spacecraf
             f"phasing_formation: central body {central_body!r} is not one Basilisk's "
             f"simIncludeGravBody.gravBodyFactory().createBodies() recognizes: {exc}"
         ) from exc
-    mu = central.mu  # [m^3/s^2]
+    mu = constants.central_gm(central_body, central.mu)  # [m^3/s^2]
     r_equator_km = central.radEquator / 1000.0  # [km]
 
     chief_oe = orbitalMotion.ClassicElements()

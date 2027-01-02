@@ -31,6 +31,7 @@ import erfa
 import numpy as np
 import pytest
 import validation_cases as cases
+from external_check import agrees
 
 pytestmark = pytest.mark.requirement("E-ST-10-09C 5.4.9f", "E-ST-10-04C 4.2.1c", "E-ST-40C 5.6.3.1")
 
@@ -111,7 +112,8 @@ def test_tool_earth_frame_agrees_with_iers_c04(record_property):
     record_property("max_difference_at_surface_m", float(worst_m))
     record_property("median_difference_at_surface_m", float(np.median(angles) * _R_EARTH_M))
     print(f"{len(angles)} epochs: max {worst_m:.3f} m, median {np.median(angles) * _R_EARTH_M:.3f} m at the surface")
-    assert worst_m < _TOLERANCE_M
+    agrees("V-02 turning Earth", f"place on the ground at {len(angles)} times from 1990 to 2026", worst_m, _TOLERANCE_M, "m",
+           "ERFA with the Earth orientation data of the IERS (20 C04)")
 
 
 @pytest.mark.requires_basilisk
@@ -123,4 +125,5 @@ def test_tool_earth_frame_reproduces_the_vallado_example():
     dcm_PN = _tool_frame([_et(tt)])[0]
     difference_m = np.linalg.norm(dcm_PN.T @ _VALLADO_ITRF_KM - _VALLADO_GCRF_KM) * 1e3
     print(f"Vallado example: {difference_m:.3f} m")
-    assert difference_m < _TOLERANCE_M
+    agrees("V-02 turning Earth", "a worked example of a textbook", difference_m, _TOLERANCE_M, "m",
+           "Vallado, Fundamentals of Astrodynamics and Applications")

@@ -1,0 +1,17 @@
+{
+ "reference": "tudat_falls",
+ "program": "Tudat (tudatpy) 1.1.0",
+ "made_with": "compliance/validation/external/tudat_refs.py",
+ "made_on": "2027-01-01",
+ "note": "time to the ground [s], speed there, height at which half of the speed is left, heat that the part absorbs [J]",
+ "inputs": {
+  "light_panel": [0.5, 0.5],
+  "box": [20.0, 1.5],
+  "dense_wheel": [8.0, 0.12]
+ },
+ "results": {
+  "light_panel": {"seconds": 2006.9, "impact_m_s": 8.00053208505, "half_speed_m": 75972.3786069, "heat_j": 2146632.54989},
+  "box": {"seconds": 715.0, "impact_m_s": 29.2694548435, "half_speed_m": 57290.366005, "heat_j": 38442346.7039},
+  "dense_wheel": {"seconds": 555.0, "impact_m_s": 66.0143985432, "half_speed_m": 43169.3116685, "heat_j": 16657797.8561}
+ }
+}

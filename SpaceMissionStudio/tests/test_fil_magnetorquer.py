@@ -81,6 +81,22 @@ def test_the_current_mode_follows_its_set_point_within_the_bus():
         CoilDrive(CoilParameters(coil_resistance_ohm=0.0), 0.2)
 
 
+def test_each_setting_of_the_coil_reaches_the_firmware_or_the_coil():
+    """With values of their own: what the firmware is told, and the resistance of a coil at 70 degC."""
+    from spacemissionstudio.fil.mtb_bench import MtbBenchSetup, _config
+
+    told = {"coil_resistance_ohm": 30.0, "coil_inductance_H": 0.02, "resistance_tempco_per_K": 0.005, "current_max_A": 0.3,
+            "pwm_frequency_hz": 25000.0}
+    coil = CoilParameters(dipole_per_amp_Am2_per_A=1.5, duty_max=0.8, **told)
+    config = _config(MtbBenchSetup(Path("none"), MTB, _rods(), "mtb1", _RATE_NS, 1.0, coil=coil), _RATE_NS)
+    assert {name: config[name] for name in told} == told
+    assert config["dipole_per_amp_Am2_per_A"][:3] == [1.5] * 3
+    drive = CoilDrive(coil, 1.0)
+    for _ in range(5):
+        hot = drive.step(DRIVE_PWM, 1.0, 1, 0.0, 0.02, 5.0, 70.0)
+    assert hot.current_A == pytest.approx(0.8 * 5.0 / (30.0 * (1.0 + 0.005 * 50.0)))
+
+
 def test_the_rods_come_from_the_scenario_and_their_number_is_checked():
     """One to three ``magnetic_torque_rod`` actuators, each with a unit
     axis and its largest dipole; none or a fourth is refused."""
@@ -216,6 +232,22 @@ def test_a_driver_that_ignores_the_bus_and_the_temperature_fails_their_cases(pro
         100.0 * (1.0 - 1.0 / (1.0 + 0.00393 * 50.0)), rel=1e-3)
     timeout = _run(programs["naive"], cases["MTB-08"], tmp_path)
     assert [c.verdict for c in timeout.criteria] == ["failed", "no value"]
+
+
+def test_the_current_loop_of_a_rod_has_its_lag_and_its_sensor_its_noise_and_step(programs, tmp_path):
+    """With a lag the current is 1 - 1/e of its set point after that time; the sensor adds its noise and rounds to its
+    step; a case without a temperature has the coil's."""
+    from spacemissionstudio.fil.mtb_bench import MtbBenchSetup, run_mtb_bench
+
+    coil = CoilParameters(current_lag_s=0.1, current_noise_A=0.002, current_step_A=0.0005, temperature_degC=70.0)
+    drive = CoilDrive(coil, 1.0)
+    for _ in range(5):
+        done = drive.step(DRIVE_CURRENT, 0.0, 0, 0.05, 0.02, 5.0, 20.0)
+    assert done.current_A == pytest.approx(0.05 * (1.0 - np.exp(-1.0)))
+    assert drive.measured_current(1.0) == pytest.approx(round((done.current_A + 0.002) / 0.0005) * 0.0005)
+    result = run_mtb_bench(MtbBenchSetup(programs["reference"], MTB, _rods(), "mtb1", _RATE_NS, 0.5, coil=coil,
+                                         run_dir=tmp_path / "run"))
+    assert result.ok and np.all(result.series["temperature_degC"] == 70.0)
 
 
 def test_the_torque_is_mtbeffectors_dipole_cross_field(programs, tmp_path):

@@ -184,6 +184,22 @@ def test_the_counts_follow_basilisks_magnetometer(tmp_path, programs):
     assert np.max(s["ref_error_nT"]) < 10.0 and np.max(np.abs(s["excess_error_nT"])) < 0.01
 
 
+def test_each_setting_of_the_magnetometer_reaches_the_sensor_and_the_firmware(programs, tmp_path):
+    """With another step, other offsets and a turned unit the calibrated field still is the truth, within a step of the
+    converter without noise. A converter never counts past its range, and the limits of a likely field are told."""
+    from spacemissionstudio.fil.sensors.magnetometer import MagnetometerKit
+
+    given = {"lsb_T": 2.0e-8, "offset_x_T": -1.0e-6, "offset_y_T": 3.0e-6, "offset_z_T": 2.0e-6, "mount_yaw_deg": 10.0,
+             "mount_pitch_deg": 25.0, "mount_roll_deg": -50.0, "noise_scale": 0.0, "field_min_T": 1.0e-5, "field_max_T": 9.0e-5}
+    s = _run(programs["reference"], _cases()["TAM-02"], tmp_path, MagnetometerParameters(**given)).bench.series
+    assert np.max(s["ref_error_nT"]) < 20.0 and np.max(np.abs(s["excess_error_nT"])) < 0.01
+    config = MagnetometerKit(_magnetometer(), MagnetometerParameters(**given), 1).config(_RATE_NS)
+    assert (config["lsb_T"], config["field_min_T"], config["field_max_T"]) == ([2.0e-8] * 3, 1.0e-5, 9.0e-5)
+    low = MagnetometerParameters(**given, range_T=1.0e-5)
+    s = _run(programs["reference"], _cases()["TAM-02"], tmp_path / "low", low).bench.series
+    assert max(np.abs(s[f"field_counts[{i}]"]).max() for i in range(3)) == low.range_counts() == 500
+
+
 def test_the_reference_firmware_passes_every_standard_case(programs, tmp_path):
     """TAM-01 to TAM-07 pass with their default limits on template 23's
     magnetometer (the reference firmware's promise)."""

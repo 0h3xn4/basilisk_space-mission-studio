@@ -1,0 +1,22 @@
+{
+ "reference": "control_loops",
+ "program": "python-control 0.10.2",
+ "made_with": "compliance/validation/external/control_refs.py",
+ "made_on": "2027-01-01",
+ "note": "filters: numerator, then the denominator after its first 1; loops: margins about each axis; gain_db -1 or low_gain_db 1: none",
+ "inputs": {
+  "filters": {"low_pass": {"kind": "low_pass", "frequency_hz": 1.0}, "low_pass_2": {"kind": "low_pass_2", "frequency_hz": 1.5, "damping": 0.6}, "notch": {"kind": "notch", "frequency_hz": 2.0, "damping": 0.2, "depth": 0.05}, "lead": {"kind": "lead_lag", "frequency_hz": 0.3, "pole_hz": 2.0}, "lag": {"kind": "lead_lag", "frequency_hz": 1.0, "pole_hz": 0.2}},
+  "loops": {"pd": {"kp": [1.0, 2.0, 0.5], "kd": [8.0, 12.0, 5.0], "ki": [0.0, 0.0, 0.0], "filters": [], "step_s": 0.1}, "pid_filtered": {"kp": [1.0, 2.0, 0.5], "kd": [8.0, 12.0, 5.0], "ki": [0.02, 0.05, 0.01], "filters": ["low_pass_2", "notch"], "step_s": 0.1}, "slow_step": {"kp": [1.0, 2.0, 0.5], "kd": [8.0, 12.0, 5.0], "ki": [0.0, 0.0, 0.0], "filters": ["low_pass"], "step_s": 0.3}},
+  "inertia": [10.0, 15.0, 6.0],
+  "run": {"K": 4.0, "P": 10.0, "inertia_kg_m2": 10.0, "step_s": 0.5}
+ },
+ "results": {
+  "filters": {"low_pass": [0.245237275253, 0.245237275253, -0.509525449494], "low_pass_2": [0.138754516646, 0.277509033292, 0.138754516646, -0.791411360482, 0.346429427066], "notch": [0.848177598716, -0.519264089542, 0.832196293318, -0.519264089542, 0.680373892034], "lead": [4.45313258796, -3.67188526606, -0.218752678102], "lag": [0.247588917917, -0.128616623124, -0.881027705207]},
+  "pd": [{"phase_deg": 78.9090706475, "crossover_hz": 0.128865857007, "delay_s": 1.70093047142, "gain_db": 27.958800137, "low_gain_db": 1.0, "slowest_s": 6.4649765203, "settling_s": 27.0, "overshoot": 0.0}, {"phase_deg": 76.1323757381, "crossover_hz": 0.129981422471, "delay_s": 1.62699266922, "gain_db": 27.958800137, "low_gain_db": 1.0, "slowest_s": 4.25957087969, "settling_s": 18.9, "overshoot": 0.0}, {"phase_deg": 80.8058003583, "crossover_hz": 0.13360496445, "delay_s": 1.68003155777, "gain_db": 27.6042248011, "low_gain_db": 1.0, "slowest_s": 8.61504406418, "settling_s": 35.2, "overshoot": 0.0}],
+  "pid_filtered": [{"phase_deg": 72.1667341009, "crossover_hz": 0.128586072307, "delay_s": 1.55898027433, "gain_db": 18.3213879466, "low_gain_db": -31.837028265, "slowest_s": 40.4699281886, "settling_s": 110.5, "overshoot": 0.109091068413}, {"phase_deg": 69.2779480995, "crossover_hz": 0.129421086301, "delay_s": 1.48691956018, "gain_db": 18.2883813381, "low_gain_db": -29.8289576173, "slowest_s": 33.0641793607, "settling_s": 85.5, "overshoot": 0.108166039716}, {"phase_deg": 73.8332560534, "crossover_hz": 0.13344940102, "delay_s": 1.53685499042, "gain_db": 17.9864227176, "low_gain_db": -32.2345950007, "slowest_s": 36.9581366125, "settling_s": 121.6, "overshoot": 0.125800898917}],
+  "slow_step": [{"phase_deg": 69.2460964784, "crossover_hz": 0.128636082663, "delay_s": 1.49530570283, "gain_db": 18.2949441671, "low_gain_db": 1.0, "slowest_s": 6.52626978581, "settling_s": 27.0, "overshoot": 0.0}, {"phase_deg": 66.3929413986, "crossover_hz": 0.12974015171, "delay_s": 1.42149392295, "gain_db": 18.2530368567, "low_gain_db": 1.0, "slowest_s": 4.38680502759, "settling_s": 18.9, "overshoot": 0.0}, {"phase_deg": 70.7836365638, "crossover_hz": 0.133352109376, "delay_s": 1.47445146235, "gain_db": 17.9651625752, "low_gain_db": 1.0, "slowest_s": 8.65330748383, "settling_s": 35.4, "overshoot": 0.0}],
+  "run_continuous": {"phase_deg": 84.3172874823, "crossover_hz": 0.159940974327, "delay_s": 1.46438202241},
+  "run_sampled": {"gain_db": 12.0411998034},
+  "run_delay_steps": 2
+ }
+}

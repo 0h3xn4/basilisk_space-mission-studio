@@ -1,0 +1,19 @@
+{
+ "reference": "pyviewfactor_plates",
+ "program": "pyViewFactor 1.1.1",
+ "made_with": "compliance/validation/external/thermal_refs.py",
+ "made_on": "2027-01-01",
+ "note": "the two view factors between the plates of each pair, and the plates' areas",
+ "inputs": {
+  "parallel": [[1.0, 1.0], [1.0, 1.0], [0.0, 0.0, 1.0], 0.0],
+  "shifted": [[1.0, 0.6], [0.5, 0.5], [0.4, 0.3, 0.7], 0.0],
+  "upright": [[1.0, 1.0], [1.0, 0.8], [0.0, 0.6, 0.5], -90.0],
+  "tilted": [[0.8, 1.0], [0.6, 0.6], [0.1, 0.3, 0.8], 35.0]
+ },
+ "results": {
+  "parallel": {"values": [0.20247535943, 0.20247535943], "areas_m2": [1.0, 1.0]},
+  "shifted": {"values": [0.0680603673389, 0.163344881613], "areas_m2": [0.6, 0.25]},
+  "upright": {"values": [0.141730282568, 0.17716285321], "areas_m2": [1.0, 0.8]},
+  "tilted": {"values": [0.0742698665482, 0.165044147399], "areas_m2": [0.8, 0.36]}
+ }
+}

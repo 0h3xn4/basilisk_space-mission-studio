@@ -51,6 +51,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .. import constants
 from . import build_journal
 
 # The integrator class names of ``svIntegrators`` the calls can create.
@@ -555,8 +556,8 @@ class _Writer:
         names = [tag.removeprefix(_GRAVITY_PREFIX) for tag in bodies]
         self.body += ["", _line("# The gravity bodies (Basilisk's gravBodyFactory).")]
         self.emit("grav_factory = simIncludeGravBody.gravBodyFactory()")
-        small = [name for name in names if self.by_module[_GRAVITY_PREFIX + name]["mu"].source
-                 == build_journal.ENGINE_DEFAULT]
+        small = [name for name in names if name not in constants.PLANET_GM_M3_S2
+                 and self.by_module[_GRAVITY_PREFIX + name]["mu"].source == build_journal.ENGINE_DEFAULT]
         if small:
             name = small[0]
             self.imports.add("from spacemissionstudio.engine import small_bodies")
@@ -585,6 +586,9 @@ class _Writer:
             central = entries.get("isCentralBody")
             if central is not None and central.source == build_journal.FIELD:
                 self.emit(f"{variable}.isCentralBody = True", central.detail)
+                if name in constants.PLANET_GM_M3_S2:
+                    self.emit(f"{variable}.mu = {constants.PLANET_GM_M3_S2[name]!r}",
+                              "[m^3/s^2] the planet without its moons (constants.PLANET_GM_M3_S2)")
             polyhedron = entries.get("usePolyhedralGravityModel")
             if polyhedron is not None:
                 self.emit(f"{variable}.usePolyhedralGravityModel(str(small_bodies.shape_path(small_body)))",

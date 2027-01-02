@@ -34,7 +34,7 @@ The full text of the licence, the EUPL-1.2, is in
 | Subject | The fact |
 |---|---|
 | Certification | The app has no certification. The ECSS and CCSDS records in [`compliance/`](../compliance/README.md) are the project's own records. |
-| Accuracy | [Capabilities and verification](reference/capabilities.md) tells what was checked, and how. [Known limitations](reference/limitations.md) tells what the app leaves out. |
+| Accuracy | [Validation against other programs](validation.md) and [Capabilities and verification](reference/capabilities.md) tell what was checked, and how. [Known limitations](reference/limitations.md) tells what the app leaves out. |
 | Device data | The values of the device list come from public datasheets. Some are approximations, and the notes of the device say so. Ask the manufacturer for the values of your device. |
 | Authorship | Claude, the AI model of Anthropic, wrote the code, the tests and the documentation. A person chose what to build and reviewed the work. |
 | Copyright | No copyright is claimed in the app's own code. The parts of others keep their copyright and their licences: [Sources and credits](sources.md). |

@@ -156,6 +156,13 @@ def test_the_frames_follow_basilisks_star_tracker(tmp_path, programs):
     assert np.max(s["ref_error_arcsec"]) < 60.0 and np.max(np.abs(s["excess_error_arcsec"])) < 1.0
 
 
+def test_each_setting_of_the_star_tracker_reaches_the_sensor(programs, tmp_path):
+    """A turned unit without noise still gives the true attitude."""
+    given = StarTrackerParameters(mount_yaw_deg=-20.0, mount_pitch_deg=50.0, mount_roll_deg=70.0, noise_scale=0.0)
+    s = _run(programs["reference"], _cases()["ST-03"], tmp_path, given).bench.series
+    assert np.max(s["ref_error_arcsec"]) < 0.1 and np.max(np.abs(s["excess_error_arcsec"])) < 1.0
+
+
 def test_the_reference_firmware_needs_the_maths_library(programs):
     """The reference firmware calls acosf, which GCC does not inline: it
     links with the maths library, as a project's build does (decision

@@ -31,6 +31,7 @@ import erfa
 import numpy as np
 import pytest
 import validation_cases as cases
+from external_check import agrees
 
 pytestmark = [pytest.mark.requires_basilisk,
               pytest.mark.requirement("E-ST-40C 5.6.3.1", "E-ST-40C 5.6.4.1", "Q-ST-80C 7.1.7a")]
@@ -65,6 +66,13 @@ def _gmat_elapsed_tdb_s(case, utc_mjd):
 
 
 _REAL_EOP_DIR = Path.home() / ".cache" / "SpaceMissionStudio" / "earth_orientation"
+
+
+#: What each case is, for the page of results.
+NAMES = {"twobody_leo": "400 km orbit, the Earth as a point", "ggm03s_20_leo": "400 km orbit, the Earth's field to degree 20",
+         "third_body_geo": "geostationary height, pull of the Sun and the Moon, 7 days",
+         "srp_geo": "geostationary height, also the push of the sunlight, 7 days",
+         "drag_leo": "400 km orbit, drag in the air of NRLMSISE-00, 1 day"}
 
 
 @pytest.mark.parametrize("case", [c for c in cases.PROPAGATION_CASES if cases.gmat_reference(c.name)],
@@ -103,5 +111,5 @@ def test_propagation_agrees_with_gmat(case, monkeypatch, record_property):
     record_property("time_argument_allowance_m", float(allowance_m))
     print(f"{case.name}: implementation {implementation_m:.3f} m, same UTC {same_utc_m:.3f} m "
           f"(time-argument allowance {allowance_m:.3f} m, tolerance {case.tolerance_m} m)")
-    assert implementation_m < case.tolerance_m
+    agrees("V-04 propagation", f"position, {NAMES[case.name]}", implementation_m, case.tolerance_m, "m", "GMAT R2026a")
     assert same_utc_m < case.tolerance_m + allowance_m

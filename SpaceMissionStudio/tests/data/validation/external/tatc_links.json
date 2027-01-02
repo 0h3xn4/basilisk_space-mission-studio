@@ -1,0 +1,13 @@
+{
+ "reference": "tatc_links",
+ "program": "TAT-C 3.13.0",
+ "made_with": "compliance/validation/external/tatc_refs.py",
+ "made_on": "2027-01-01",
+ "note": "free-space loss [dB], C/N0 [dB-Hz], Eb/N0 [dB]",
+ "inputs": {
+  "budgets": [{"power_w": 2.0, "frequency_hz": 2200000000.0, "tx_gain_dbi": 3.0, "rx_gain_dbi": 35.0, "range_m": 1500000.0, "noise_k": 150.0, "rate_bps": 2000000.0}, {"power_w": 5.0, "frequency_hz": 8200000000.0, "tx_gain_dbi": 15.0, "rx_gain_dbi": 45.0, "range_m": 600000.0, "noise_k": 120.0, "rate_bps": 150000000.0}, {"power_w": 20.0, "frequency_hz": 12000000000.0, "tx_gain_dbi": 32.0, "rx_gain_dbi": 40.0, "range_m": 39000000.0, "noise_k": 200.0, "rate_bps": 30000000.0}, {"power_w": 1.0, "frequency_hz": 435000000.0, "tx_gain_dbi": 0.0, "rx_gain_dbi": 14.0, "range_m": 2400000.0, "noise_k": 400.0, "rate_bps": 9600.0}]
+ },
+ "results": {
+  "rows": [[162.818062019, 85.0304925199, 22.0201925632], [166.287085277, 108.509969479, 26.7490568883], [205.852700283, 84.7464668899, 9.97525434266], [152.821793195, 63.7567740647, 23.9340617343]]
+ }
+}

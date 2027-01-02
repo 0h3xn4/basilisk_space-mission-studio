@@ -42,6 +42,7 @@ for people who change the app or examine its records.
 | [Use the command line](user-manual/command-line.md) | See each `spacemissionstudio` command |
 | [The Python API](api.md) | Use `spacemissionstudio.api` from a script: load, check, run, lifetime, budgets, Monte Carlo and more |
 | [Capabilities and verification](reference/capabilities.md) | See what the app can do, which Basilisk module does it, and what is verified |
+| [Validation against other programs](validation.md) | See how the app compares with GMAT, Orekit, Tudat and other programs, feature by feature, and what has no outside comparison |
 | [Known limitations](reference/limitations.md) | See what the app does not do, and why |
 | [Feature access](reference/feature-access.md) | See where each feature is in the app (menu, palette, keys), its manual section, its test, and what is still hidden |
 | [Template coverage](reference/template-coverage.md) | See which templates show each feature |

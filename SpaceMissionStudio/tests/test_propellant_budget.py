@@ -227,6 +227,23 @@ def test_a_spacecraft_without_a_thruster_needs_an_isp():
         pb.compute_budget(scenario, "sat-1", reentry_solver=_no_reentry)
 
 
+def test_the_mass_margin_and_the_disposal_lifetime_are_the_ones_that_are_set():
+    """A margin of 20 % on 120 kg, none where the dry mass already has it, and the burn for the lifetime that is set."""
+    asked = []
+
+    def solver(_scenario, _spacecraft, _end, _mass_kg, years):
+        asked.append(years)
+        return 30.0, 300.0, years, []
+
+    def dry_kg(**given):
+        return pb.compute_budget(_scenario(PropellantBudgetConfig(in_plane_control_delta_v_m_s=10.0, **given)), "sat-1",
+                                 reentry_solver=solver).dry_mass_kg
+
+    assert dry_kg(system_margin_fraction=0.2, disposal_lifetime_years=10.0) == pytest.approx(144.0)  # [kg]
+    assert dry_kg(system_margin_fraction=0.2, dry_mass_includes_margin=True) == pytest.approx(120.0)  # [kg]
+    assert asked == [10.0, 5.0]
+
+
 @pytest.mark.slow
 @pytest.mark.requires_basilisk
 def test_the_disposal_burn_brings_the_lifetime_to_five_years():

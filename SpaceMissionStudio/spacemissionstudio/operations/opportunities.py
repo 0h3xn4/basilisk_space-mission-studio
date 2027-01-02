@@ -122,23 +122,27 @@ class Opportunities:
                 and (station is None or p.station == station)]
 
 
-def runs(margin: np.ndarray, time_s: np.ndarray) -> list[tuple[float, float, int, int]]:
-    """Each run of ``margin >= 0``: ``(start, end, first, last)``, the
-    start and end interpolated linearly where the margin crosses zero
-    (the grid's ends when the run touches them)."""
-    good = np.concatenate([[False], margin >= 0.0, [False]])
+def runs(margins: np.ndarray, time_s: np.ndarray) -> list[tuple[float, float, int, int]]:
+    """Each run in which every one of ``margins`` ((n,) or (limits, n)) is
+    >= 0: ``(start, end, first, last)``. The start is the last, and the end
+    the first, of the times at which a margin crosses zero, each
+    interpolated linearly by itself: the smallest margin has a corner where
+    one limit takes over from another (validation EV-8). They are the
+    grid's ends when the run touches them."""
+    margins = np.atleast_2d(margins)
+    good = np.concatenate([[False], (margins >= 0.0).all(axis=0), [False]])
     edges = np.flatnonzero(np.diff(good.astype(np.int8)))
     out = []
     for first, stop in zip(edges[0::2], edges[1::2]):
         last = stop - 1
         start = float(time_s[first])
         if first > 0:
-            m0, m1 = margin[first - 1], margin[first]
-            start = float(time_s[first - 1] + (time_s[first] - time_s[first - 1]) * (-m0) / (m1 - m0))
+            m0, m1 = (margins[margins[:, first - 1] < 0.0][:, k] for k in (first - 1, first))
+            start = float(time_s[first - 1] + (time_s[first] - time_s[first - 1]) * np.max(-m0 / (m1 - m0)))
         end = float(time_s[last])
         if last < len(time_s) - 1:
-            m0, m1 = margin[last], margin[last + 1]
-            end = float(time_s[last] + (time_s[last + 1] - time_s[last]) * m0 / (m0 - m1))
+            m0, m1 = (margins[margins[:, last + 1] < 0.0][:, k] for k in (last, last + 1))
+            end = float(time_s[last] + (time_s[last + 1] - time_s[last]) * np.min(m0 / (m0 - m1)))
         out.append((start, end, int(first), int(last)))
     return out
 
@@ -192,8 +196,7 @@ def target_windows(geometry: PlanningGeometry, target: TargetConfig, spacecraft:
         off_nadir = np.degrees(np.arccos(np.clip(np.einsum("ni,ni->n", unit, nadir), -1.0, 1.0)))
         elevation = np.degrees(np.arcsin(np.clip(-np.einsum("ni,ni->n", unit, up), -1.0, 1.0)))
         margins = _limit_margins(off_nadir, elevation, sun_elevation, target, validity)
-        margin = np.min(np.vstack(margins), axis=0)
-        for start, end, first, last in runs(margin, t):
+        for start, end, first, last in runs(np.vstack(margins), t):
             lo, hi = max(first - 1, 0), min(last + 2, len(t))
             span = slice(lo, hi)
             coverage = None

@@ -299,7 +299,7 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     slowest = -step_s / math.log(poles.max()) if stable and poles.max() > 0.0 else None
     nyquist = 0.5 / step_s  # [Hz]
     frequency = np.geomspace(1.0e-5 * nyquist, 0.999 * nyquist, FREQUENCY_POINTS)
-    z = np.exp(2j * math.pi * frequency * step_s)
+    z = np.append(np.exp(2j * math.pi * frequency * step_s), -1.0)  # the last: half the sampling frequency itself
     lead = _law_response(made, z) @ np.linalg.solve(z[:, None, None] * np.eye(6) - ap, np.broadcast_to(bp, (len(z), 6, 3)))
     lead = lead * z[:, None, None] ** -extra_delay_steps  # the torque that a torque about each axis brings back
     axes = []
@@ -308,7 +308,7 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
         inner = np.eye(2) - lead[:, rest][:, :, rest]
         through = np.linalg.solve(inner, lead[:, rest, index][:, :, None])[:, :, 0]
         answer = -(lead[:, index, index] + np.sum(lead[:, index][:, rest] * through, axis=1))
-        axes.append(_margins(axis, frequency, answer, step_s))
+        axes.append(_margins(axis, frequency, answer[:-1], float(answer[-1].real)))
     if stable:
         _step_responses(closed, step_s, slowest or step_s, axes)
     return Loop(stable, slowest, frequency, axes)
@@ -377,7 +377,9 @@ def _crossings(values: np.ndarray, x: np.ndarray) -> list[float]:
     return [float(x[i] - values[i] * (x[i + 1] - x[i]) / (values[i + 1] - values[i])) for i in at]
 
 
-def _margins(axis: str, frequency: np.ndarray, answer: np.ndarray, step_s: float) -> AxisMargins:
+def _margins(axis: str, frequency: np.ndarray, answer: np.ndarray, last: float) -> AxisMargins:
+    """The margins from the open loop at ``frequency``, and at half the sampling frequency (``last``), where it has no
+    imaginary part: a loop without filters meets its gain limit there and not before."""
     gain_db = 20.0 * np.log10(np.maximum(np.abs(answer), 1e-300))
     phase = np.degrees(np.unwrap(np.angle(answer)))
     phase += 360.0 * round((-180.0 - phase[0]) / 360.0)  # a rigid body starts near -180 deg
@@ -391,6 +393,8 @@ def _margins(axis: str, frequency: np.ndarray, answer: np.ndarray, step_s: float
         found.delay_margin_s = min(pm / 360.0 / hz for hz, pm in margins)
     at_180 = [float(np.interp(at, logs, gain_db)) for level in (-540.0, -180.0, 180.0)
               for at in _crossings(phase - level, logs)]
+    if last < 0.0:
+        at_180.append(20.0 * math.log10(-last))
     above, below = [-g for g in at_180 if g < 0.0], [-g for g in at_180 if g > 0.0]
     found.gain_margin_db = min(above) if above else None
     found.low_gain_margin_db = max(below) if below else None
