@@ -170,7 +170,8 @@ The development environment (SDP 5.4) is the maintenance environment. It
 needs:
 - the CI;
 - a PC with Basilisk 2.13.0;
-- GMAT R2026a, to regenerate references.
+- GMAT R2026a and the other outside programs, to regenerate references
+  (`compliance/validation/external/README.md`).
 
 ### 9.2 Methods and standards (T.2.1<9.2>)
 
@@ -185,8 +186,9 @@ As in development:
 
 **Decided (decision 11):**
 - SPRs and SMRs as GitHub issues on `0h3xn4/basilisk_space-mission-studio`, labelled `bug`,
-  `accuracy`, `security` or `feature`. The labels are created when the user
-  agrees.
+  `accuracy`, `security` or `feature`. In use since 2026-12-27: five issue
+  forms and the labels `bug`, `wrong result` (for accuracy), `enhancement`
+  and `mission help`. Security reports are private (`SECURITY.md`).
 - **Priority:**
   - accuracy and security first;
   - then crashes and data loss;

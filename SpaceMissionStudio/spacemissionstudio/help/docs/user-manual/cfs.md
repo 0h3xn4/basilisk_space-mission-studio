@@ -251,7 +251,7 @@ The app SC (Stored Command) of cFS holds commands with a time, and sends each
 one when its time comes. It can fly the commands of an
 [operations plan](operations.md).
 
-1. Make the plan on **Analyses › Plan**.
+1. Make the plan on **Run › Plan**.
 2. On **Run › Run**, below **NASA cFS**, tick **With the commands of the
    plan**. Click **Write files for cFS...** and choose a folder.
    `SOURCES.md` lists each command, and what cFS cannot do with the reason.

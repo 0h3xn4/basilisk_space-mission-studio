@@ -214,7 +214,7 @@ which also lists every data file with its SHA-256.
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| CPython | 3.14.8 | PSF-2.0 (text: `lib/python3.14/LICENSE.txt`, `Lib\LICENSE.txt` on Windows) | python-build-standalone 20261013, `install_only_stripped`, SHA-256 pinned in `bundle_python.py` |
+| CPython (Linux) | 3.14.8 | PSF-2.0 (text: `lib/python3.14/LICENSE.txt`) | python-build-standalone 20261013, `install_only_stripped`, SHA-256 pinned in `bundle_python.py` |
 | Libraries CPython is built with (OpenSSL, SQLite, libffi, XZ, zlib, ...) | as in that build | as documented by python-build-standalone ("Licensing" in its `docs/running.rst`): it builds against libedit, not readline, and leaves out `_gdbm`, so no GPL library is linked | same archive |
 | Basilisk (`bsk`, `bsk-opnav`) | 2.13.0 | ISC | PyPI wheel |
 | Libraries inside `bsk`: MuJoCo, CSPICE, Eigen, Protocol Buffers, libzmq, cppzmq, CFITSIO, Abseil, Rust standard library and crates | 3.17.0, N0067, 5.0.1, 6.33.5, 4.3.5, 4.11.0, 4.6.3, 20260107, 1.100.1 | Apache-2.0, NAIF rules, MPL-2.0, BSD-3-Clause and MIT, MPL-2.0, MIT, CFITSIO, Apache-2.0, Apache-2.0 | in the same wheels, unmodified; texts in `packaging/legal/texts/basilisk-2.13.0/` |
@@ -225,6 +225,12 @@ which also lists every data file with its SHA-256.
 | plotly, sgp4, pyerfa, platformdirs, PyYAML | from `constraints.txt` or as resolved | MIT, MIT, BSD-3-Clause, MIT, MIT | PyPI (SpaceMissionStudio's own dependencies; PyYAML also a dependency of `bsk[all]`) |
 | pooch, requests, urllib3, idna, charset-normalizer, certifi, tqdm, protobuf, packaging, colorama | from `constraints.txt` or as resolved | BSD-3-Clause, Apache-2.0, MIT, BSD-3-Clause, MIT, MPL-2.0, MPL-2.0 and MIT, BSD-3-Clause, Apache-2.0 or BSD-2-Clause, BSD | PyPI |
 | pip, setuptools | as in the build | MIT | PyPI |
+
+The table gives the Linux package. In the Windows setup
+program, Python, Qt, PySide6, Basilisk and the compiled packages are
+built with GCC and the libraries of MSYS2
+(`packaging/windows/gcc/README.md`, decision WIN-3). It holds no file of
+Microsoft. `packaging/legal/msys2.json` has the licence of each library.
 
 The licences above are each package's own metadata in the bundle
 (`License-Expression`, else its licence classifiers), read on

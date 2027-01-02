@@ -94,9 +94,10 @@ A run after the end of the record shows
 ## How accurate is it?
 
 As accurate as Basilisk and its inputs. The checks of the app are in
-[`compliance/`](../compliance/README.md): validation runs against GMAT,
-IERS and SOFA reference values. These checks found two accuracy defects
-in Basilisk, and the app works around them.
+[`compliance/`](../compliance/README.md). The page
+[Validation against other programs](validation.md) compares the results
+with GMAT and other established programs and published values. It also
+tells which settings have no such comparison.
 
 The [template catalog](../spacemissionstudio/scenarios/templates/README.md)
 says what a real run of each template measured. The known gaps are in
@@ -131,9 +132,10 @@ Yes, through standard files:
 
 | Data | Format | How-to |
 |---|---|---|
-| Orbits, in and out | CCSDS OPM, OMM and OEM; TLE (in only) | [Orbit files](user-manual/orbit-files.md) |
+| Orbits, in and out | CCSDS OPM, OMM and OEM; TLE | [Orbit files](user-manual/orbit-files.md) |
 | A spacecraft from a concurrent design | An IDM-CIC model (`.idm`, read only; IDM-CIC is © CNES) | [Import from IDM-CIC](user-manual/idm-cic.md) |
-| 3D shapes, in and out | Wavefront `.obj` | [3D model](user-manual/3d-model.md) |
+| 3D shapes, in | Wavefront `.obj`, STL, glTF, STEP, Nastran | [3D model](user-manual/3d-model.md) |
+| 3D shapes, out | Wavefront `.obj`, glTF | [3D model](user-manual/3d-model.md) |
 | Results | CSV in SI units | [Read the results](user-manual/read-the-results.md) |
 | Scenarios | JSON | [Build your own scenario](user-manual/build-your-own-scenario.md) |
 | Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python | [Flight software and SIL](user-manual/flight-software-and-sil.md) |

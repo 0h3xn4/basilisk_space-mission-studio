@@ -405,7 +405,7 @@ A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 | Monte Carlo Runs table CSV | `monte-carlo --csv FILE`; **Export table CSV...** | 5.3.3.9 |
 | SIL report (JSON) | `sil --report` | 5.3.3.10 |
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
-| Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
+| Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Exports › All exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
 | Script (`.py`) | `export-script SCENARIO --out FILE`; read back by `import-script SCRIPT SCENARIO` | 5.3.3.13 |
 | Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.14 |

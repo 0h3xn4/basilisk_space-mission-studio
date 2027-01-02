@@ -153,7 +153,7 @@ The integration is bottom-up, following the layers of SDD 4.1:
 
 ### 7.2 Tasks and items under test (K.2.1<7.2>)
 
-- **Items:** the 329 components of RD2.
+- **Items:** the components of RD2.
 - **Tasks:** one test design per component or feature, as listed in
   RD1.
 - **Criteria:** 7.5.
@@ -168,9 +168,9 @@ the test designs for each requirement.
 
 | Feature or combination | Reason |
 |---|---|
-| The installers (Debian package, Windows installer) | Not part of the test suite. The Debian package was installed and launched by hand during development. |
+| The installers (Debian package, Windows installer) | Not part of the test suite. The release workflow installs both, runs them and checks them ([packaging/README.md](../../packaging/README.md)). |
 | Network downloads against the real servers | Network access is not available in tests; the downloads are tested with local stand-ins |
-| Every combination of scenario options | Not feasible. The 56 templates cover the supported features together, and each option is tested on its own. |
+| Every combination of scenario options | Not feasible. The 57 templates cover the supported features together, and each option is tested on its own. |
 
 ### 7.5 Test pass and fail criteria (K.2.1<7.5>)
 
@@ -187,7 +187,7 @@ All code under test is written by hand (SVerP 6.1).
 
 ### 8.1 General (K.2.1<8.1>)
 
-A test design is a test file. RD1 lists the 349 test designs, with their
+A test design is a test file. RD1 lists the test designs, with their
 description, their number of cases, their level and what they need.
 
 ### 8.2 Organization of each software unit test and integration test design

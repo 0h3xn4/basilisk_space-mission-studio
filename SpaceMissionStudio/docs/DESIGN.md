@@ -123,7 +123,7 @@ one token (`theme/state.py`, `ROLES`); new code uses the token names
 (`theme.TOKENS["text.secondary"]`).
 
 **Contrast.** Every pair the GUI draws is listed in
-`tokens.CONTRAST_PAIRS` and tested in both themes
+`tokens.CONTRAST_PAIRS` and tested in the light and dark themes
 (`tests/gui/test_dark_theme.py::test_every_pair_the_app_draws_meets_wcag_aa`):
 
 - text (primary, secondary, muted, links, status words) on every
@@ -941,7 +941,7 @@ small window of the app (`gui.about_dialog.AboutDialog`,
 `theme.DIALOG_WIDTH["small"]`), not a modal message box. It shows the
 name, the version, the Basilisk version and the licence (a row each,
 the value in the monospace font). Then the licence lines, and the
-Disclaimer and Sources, Third-Party Licences and User Manual commands as
+Disclaimer and sources, Third-party licences and User Manual commands as
 buttons, two in a row. The text scrolls on a small screen, and the
 buttons stay in view. Close is its
 default button. One window, kept when

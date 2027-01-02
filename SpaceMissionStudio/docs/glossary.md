@@ -91,12 +91,6 @@ gain or its field of view has its center on this direction.
 
 ## C
 
-**Calculation panel:** the panel beside the **Inspector** that explains
-a number. It shows the equation and the standard, and each input with
-its unit and its source. An **Open** button goes to each input that is
-calculated too. **Show calculation** beside a calculated number opens
-it. `--explain` shows the same on the command line.
-
 **Casualty area:** the area in which falling debris can hurt a person.
 For each fragment that gets to the ground with more than 15 J, it is
 `(0.6 + sqrt(A))^2` m². `A` is the mean cross-section of the fragment,
@@ -698,7 +692,7 @@ for each packet of an [APID](#a), so a ground tool sees when one is lost.
 one for the scenario and for each data file of a run. Thus a changed
 file shows.
 
-**Show calculation:** see [Calculation panel](#c).
+**Show calculation:** see [Trace panel](#t).
 
 **SIL (software in the loop):** the flight software runs as its own
 program against the simulated spacecraft, step by step. The simulation
@@ -797,8 +791,14 @@ unloads the reaction wheels.
 **Trace (calculation trace):** how the app calculated one number: its
 equation, the clause of the standard, and each input with its unit and
 source. The sources are `scenario:`, `parameter:`, `constant:`,
-`last run:` and `computed:`. The [Calculation panel](#c) shows it, and
+`last run:` and `computed:`. The Trace panel shows it, and
 `--explain` and `--out` write it.
+
+**Trace panel:** the panel beside the **Inspector** that explains
+a number. It shows the equation and the standard, and each input with
+its unit and its source. An **Open** button goes to each input that is
+calculated too. **Show calculation** beside a calculated number opens
+it, and so does **View › Trace**.
 
 ## U
 

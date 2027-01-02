@@ -2,7 +2,11 @@
 
 ## Next release
 
-Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
+The comparison with other programs (#690, 2027-01-02) is merged and waits
+for the next release. It has six corrections that change results
+(`docs/changes.md`), and it closes K-79 and K-80 of 2.40.0.
+
+Nothing else waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
 release 2.40.0, which was prepared on 2027-01-01.
 

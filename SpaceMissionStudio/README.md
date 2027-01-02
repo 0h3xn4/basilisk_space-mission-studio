@@ -161,6 +161,7 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 |---|---|
 | [Basilisk](https://github.com/AVSLab/basilisk) | The simulation engine. This repository is a fork of it. |
 | [GMAT](https://sourceforge.net/projects/gmat/) | NASA's mission analysis tool. The tests use it as a reference: time scales, propagation, CCSDS files. |
+| Other established programs | [Validation against other programs](docs/validation.md#the-outside-programs) names each one, and what it checks. |
 
 A run can send its telemetry to a ground tool and take its commands
 ([See a run in a ground tool](docs/user-manual/ground-link.md)). Its flight

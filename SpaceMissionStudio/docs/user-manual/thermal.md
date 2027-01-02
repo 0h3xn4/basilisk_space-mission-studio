@@ -26,8 +26,8 @@ each part its material.
    (**Scenario › Spacecraft ›** the name **› Thermal model**). Or click
    **Thermal** on the navigation rail, then **Model** in its list, and
    pick the spacecraft. Both show the same editor: an edit in one is in
-   the other. In the command palette (`Ctrl+K`), type `thermal` and
-   choose **Thermal › Edit thermal model of** the name.
+   the other. In the command palette (`Ctrl+K`), type
+   `edit thermal model` and choose the spacecraft.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.

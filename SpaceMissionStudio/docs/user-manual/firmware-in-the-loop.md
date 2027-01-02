@@ -55,10 +55,10 @@ them. The copied cases are the same as before until you change one.
 ## Build and run the tests
 
 1. Pick the project in the list.
-2. Click **Build Firmware** (`Ctrl+B`).
+2. Click **Build** (`Ctrl+B`).
    You should see the compiler, the flags and each warning on the
    **Build** tab.
-3. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
+3. Click **Run Tests** (`Ctrl+Shift+B`).
    It builds again first when a source file changed. The **Tests** tab
    fills as each case ends.
 4. Read the **Report** tab: the verdicts, the plots and the program's

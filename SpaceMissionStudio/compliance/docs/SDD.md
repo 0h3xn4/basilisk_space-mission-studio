@@ -115,6 +115,24 @@ Each layer uses only the layers below it:
   - The analyses: design checks, a run's model analyses and the
     preliminary re-entry estimate (SRS-F-25 to F-27).
 
+- **thermal**, **operations**, **payloads**, **idm**: the thermal analysis,
+  the operations planner, the payloads and the reader of IDM-CIC models.
+- **fsw_export**, **sil**, **fil**: the flight software as a C project, a
+  program in the loop, and the firmware of a device on a bench.
+- **ground_link** and **cfs**: the packets of a run for a ground tool
+  (SRS-F-33), and a run on the Software Bus of NASA cFS (SRS-F-34).
+- **The C++ part** (`cpp/`, outside the package; `cpp/README.md`):
+  - libraries with a C interface: the calculations, the plots, the 3D
+    views, the look and the pages. `native.py` and `gui/native_*.py` load
+    them;
+  - three extensions of Basilisk, made with its `bsk-sdk`: the links to
+    other programs, the modules that work in each step, and a user's own
+    controller.
+
+  The installers contain these parts. An installation from source uses the
+  Python code in their place, with the same results. The ground link and
+  the link to cFS have no Python version (decision NP-1).
+
 **States and modes:**
 - The GUI is either idle (editing) or running one long operation in a
   worker. A long operation is a run, a Monte Carlo batch, a lifetime or
@@ -139,8 +157,10 @@ Each layer uses only the layers below it:
 
 ### 4.2 Software dynamic architecture (F.2.1<4.2>)
 
-The tool has no real-time constraints. A run computes as fast as the host
-allows; nothing is synchronised with a clock.
+A run computes as fast as the host allows. It follows a clock only when the
+user asks for a pace, and in a run with NASA cFS. C++ code then keeps the
+time and does the exchange in each step. No Python is in that path
+(decision NP-1). A late step is reported and changes no result.
 
 - **Computational model inside a run:** Basilisk's.
   - One process, `dynProcess`, holds one task, `dynTask`, at the scenario's
@@ -167,7 +187,10 @@ allows; nothing is synchronised with a clock.
     it reports progress and checks for cancellation, so a cancel takes
     effect at the next chunk boundary and never kills a thread.
 - **Processes:**
-  - Monte Carlo with `thread_count` > 1 uses a `multiprocessing.Pool`.
+  - Monte Carlo with `thread_count` > 1 uses a `multiprocessing.Pool`. In
+    the app, the batch itself runs in a child process.
+  - A flight software program (SIL), the firmware of a device (FIL) and a
+    cFS each run in a process of their own.
 - **Long runs:** runs past 100 days are split into segments
   (`engine/long_run.py`). Each segment is a fresh Basilisk simulation that
   starts from the previous segment's final state. The reason: Basilisk's
@@ -235,8 +258,9 @@ The external interfaces are defined in the ICD (AD2). In context:
 
 ### 4.5 Long lifetime software (F.2.1<4.5>)
 
-- **Portability:** the tool is written in Python and runs where Basilisk
-  and PySide6 install (SRS-PO-01). It has no operating-system-specific
+- **Portability:** the package is written in Python and runs where Basilisk
+  and PySide6 install (SRS-PO-01). Its C++ parts are built for Linux and
+  Windows (x86-64). It has no operating-system-specific
   code except the paths of the data directories, which follow each
   platform's convention.
 - **Version pinning:** the reused software is pinned (Basilisk 2.13.0,
@@ -273,7 +297,7 @@ What is known from use:
 | Code documentation standard | Docstrings on every public module, class and function (coding standard AD3); units in names or trailing comments |
 | Naming conventions | PEP 8; units and frames as suffixes (AD3 rule C-3; RD3) |
 | Programming standard | AD3, rules C-1 to C-15; enforced by `ruff` in CI |
-| Reused components | Basilisk 2.13.0, numpy, sgp4, pyerfa, PySide6, plotly (RD4) |
+| Reused components | Basilisk 2.13.0, numpy, sgp4, pyerfa, PyYAML, PySide6, plotly (RD4) |
 | Main design trade-offs | The three below the table |
 
 **The main design trade-offs:**
@@ -306,7 +330,7 @@ own task and message model inside a run.
 
 ### 5.3 Software components design – general (F.2.1<5.3>)
 
-The components are the 329 modules of the package. RD1 lists each with:
+The components are the modules of the package. RD1 lists each with:
 - its identifier;
 - its purpose;
 - the SRS requirements it implements;
@@ -338,7 +362,8 @@ then module) and follows Python's naming rules.
 
 - **Logical type:** the sub-package (`schema`, `engine`, `gui`) and the
   module.
-- **Physical type:** a Python source module.
+- **Physical type:** a Python source module. RD1 does not list the C++
+  sources; `cpp/README.md` gives their folders.
 - The public classes and functions it contains are listed in RD1.
 
 #### 5.4.4 Purpose (F.2.1<5.4.4>)

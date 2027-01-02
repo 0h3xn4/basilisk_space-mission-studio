@@ -20,6 +20,7 @@
 (gui.theme.combo), dialogs that fit their text (gui.theme.dialogs), and the optional reference files that are not
 downloaded (engine.reference_data)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -108,6 +109,65 @@ def test_the_user_manual_names_each_menu_item(window):
         if title not in in_words:
             look(action.menu(), title, rows[title])
     assert missing == []
+
+
+#: First names of a path in a document that are not an area, by the name that the area has too: the Tools button of
+#: the 3D model editor's view.
+_OTHER_TOOLS = {"Grid", "Larger view", "Move and turn handles", "Part labels", "Section"}
+
+
+def _area_pages() -> dict[str, set[str]]:
+    """Each area of the term list in the writing standard with the names in its row."""
+    standard = (Path(__file__).parents[2] / "docs" / "developer" / "writing-style.md").read_text(encoding="utf-8")
+    section = standard.split("\n### The areas and their pages\n")[1].split("\n### ")[0]
+    rows = [re.findall(r"\*\*([^*]+)\*\*", line) for line in section.split("\n") if line.startswith("| **")]
+    return {row[0]: set(row[1:]) for row in rows}
+
+
+def test_the_term_list_has_each_area_and_its_pages(window):
+    """The writing standard's term list names each button of the navigation
+    rail and each page that the command palette goes to, so a new or
+    renamed page needs its name there."""
+    from spacemissionstudio.scenarios import catalog
+
+    window.open_path(next(catalog.TEMPLATES_DIR.glob("23_*.json")))
+    pages = _area_pages()
+    titles = {area.title: pages.get(area.label, set()) for area in window.shell.areas.values()} | pages
+    assert {area.label for area in window.shell.areas.values()} <= set(pages)
+    places = [re.split(" [>›] ", entry.label) for entry in window.palette_entries()]
+    places = [(where[1], where[2]) for where in places if where[0] == "Go to" and len(where) == 3]
+    assert ("Orbit", "Lifetime and disposal") in places, "the palette's entries changed their form"
+    missing = []
+    for area, page in places:
+        if page not in titles[area]:
+            missing.append(f"{area} › {page}")
+    assert missing == [], "\n".join(missing)
+
+
+def test_the_paths_in_the_documents_are_places_of_the_app(window):
+    """A path such as **Orbit › Lifetime and disposal** in a document names
+    an area and its page, or a menu and its item, as the app writes them."""
+    places = _area_pages()
+    for title, action in _items(window.menuBar()):
+        items = {text for text, _action in _items(action.menu())}
+        places[title] = places.get(title, set()) | items | {"Live plot"} if title == "Run" else items
+    places["Tools"] |= _OTHER_TOOLS
+    places["Communications"] = places["Comms"]
+    places["Spacecraft model"] = places["Model"]
+    tool = Path(__file__).parents[2]
+    documents = [tool / "USER_MANUAL.md", tool / "README.md", *(tool / "examples").glob("*.md"),
+                 *(tool / "docs" / name for name in ("faq.md", "getting-started.md", "glossary.md", "sources.md",
+                                                     "start-here.md", "tips.md", "troubleshooting.md"))]
+    for folder in ("models", "reference", "user-manual"):
+        documents += sorted((tool / "docs" / folder).glob("*.md"))
+    wrong = []
+    for page in documents:
+        text = page.read_text(encoding="utf-8")
+        for match in re.finditer(r"\*\*([^*›]+) › ([^*›]+)", text):
+            first, second = (re.sub(r"\s+", " ", part).strip() for part in match.groups())
+            if first in ("Analyses", "Budgets", "Reports") or first in places and second not in places[first]:
+                wrong.append(f"{page.name}:{text.count(chr(10), 0, match.start()) + 1}: {first} › {second}")
+    assert wrong == [], "\n".join(wrong)
 
 
 def test_the_menus_put_the_commands_where_people_look_for_them(window):

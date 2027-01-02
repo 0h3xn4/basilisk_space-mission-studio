@@ -9,8 +9,10 @@ measurements are in the
 production code, no schema change and no dependency.
 
 **Status: approved by the owner in writing on 2026-12-29, with the
-recommendation of each question in section 14.** Phase 2 follows the
-milestones of section 12.
+recommendation of each question in section 14, and built.** Phase 2
+followed the milestones of section 12. The text below is the plan as it
+was approved. [The ground link](../models/ground-link.md) describes what
+the app does.
 
 **Contents**
 

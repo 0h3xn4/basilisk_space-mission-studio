@@ -215,7 +215,7 @@ stopped after 60 s (offscreen, so the startup dialog was not answered).
 
 The root `README.md` holds upstream Basilisk's README from commit
 `c1bf0d7d6` (2026-10-02, the fork point; unchanged on `upstream/develop`
-as of 2026-10-11) between `<!-- BEGIN UPSTREAM README -->` and
+as of 2026-12-26, the last sync) between `<!-- BEGIN UPSTREAM README -->` and
 `<!-- END UPSTREAM README -->`. Every change made to it:
 
 | Change | Where | Why |

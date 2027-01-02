@@ -3,6 +3,9 @@
 Branch: `compliance/ecss-ccsds-audit`, created from
 `claude/awesome-knuth-2vlhqu` at a3e6b8a89.
 
+This page is the record of the audit of October 2026. The documents in
+[`docs/`](docs/) have the state of today.
+
 ## Configuration under audit
 
 | Item | Value |

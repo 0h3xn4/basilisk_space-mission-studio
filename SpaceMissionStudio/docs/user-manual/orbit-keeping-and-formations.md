@@ -21,8 +21,8 @@ orbit work in one list:
 | **Constellations and formations** | The three generators |
 | **Coverage** | How often the last run's spacecraft see each place on the Earth ([See what a constellation covers](#see-what-a-constellation-covers)) |
 | **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
-| **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
-| **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
+| **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates |
+| **Delta-V and propellant** | The delta-V and propellant budget |
 | **Radiation belts** | The trapped protons and electrons along the last run, and their dose behind a shield ([Radiation belts](lifetime-and-budget.md#radiation-belts)) |
 | **Orbit knowledge** | How well ground stations or a GNSS receiver give the orbit, and how fast it is lost ([See how well the orbit can be known](#see-how-well-the-orbit-can-be-known)) |
 | **TLE from a run** | The TLE closest to the last run, for tools that read nothing else ([Get a TLE from a run](orbit-files.md#get-a-tle-from-a-run)) |

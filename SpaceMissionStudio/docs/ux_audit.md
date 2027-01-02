@@ -2,7 +2,8 @@
 
 Scope: `SpaceMissionStudio/` (the PySide6 GUI + CLI + Basilisk-backed
 simulation engine), audited against the instrument design philosophy in
-the brief. No code changed. File:line citations are to this repo's
+the brief. This page is a record of October 2026 and is not updated.
+No code changed. File:line citations are to this repo's
 current `claude/awesome-knuth-2vlhqu` branch.
 
 Note on scope per your follow-up: this project is explicitly

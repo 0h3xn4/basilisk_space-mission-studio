@@ -109,7 +109,7 @@ scenario without marks has no `value_marks`.
 
 ## In Explain and the results
 
-- **Scenario › Overview (Explain):** a section "Computed and overridden
+- **Scenario › Overview**: a section "Computed and overridden
   values".
   - It counts the marks by status ("12 computed", "1 overridden").
   - It gives a note for each value used in place of the computed one. The

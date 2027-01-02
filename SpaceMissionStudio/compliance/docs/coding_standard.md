@@ -40,7 +40,7 @@ Each rule names how it is checked:
 
 | # | Rule | Checked by |
 |---|---|---|
-| C-1 | **Language.** Python >= 3.14 (`requires-python`). No low-level language is used (Q-ST-80C 6.3.4.5a). C/C++ exists only inside Basilisk, which is reused, not developed here. | review |
+| C-1 | **Language.** Python >= 3.14 (`requires-python`) for the package. Since 2.35.0, the parts that must be fast or keep real time are in C++20, and some in C99 (`cpp/`; decisions CPP-1 to CPP-12, NP-1 and STEP-1). This is the justified use of a low-level language (Q-ST-80C 6.3.4.5a). `cpp/README.md` has the rules of this code. A test compares each part with the Python code that it replaces. C/C++ of Basilisk is reused, not developed here. | review; the C++ workflow |
 | C-2 | **Layout.** PEP 8. Lines are at most 120 characters in new or changed code (E501 is not enforced on existing lines). Imports are grouped stdlib / third party / local. Exception: binary operators have spaces as PEP 8 recommends; Basilisk's "no spaces around math operators" exception is not adopted. | ruff E4, E7, E9, W; review |
 | C-3 | **Naming.** `snake_case` for functions, variables and modules; `CapWords` for classes. Names of Basilisk objects and message fields keep Basilisk's spelling. A physical quantity's name ends in its unit (`_m`, `_km`, `_s`, `_deg`, `_rad`, `_kg`, `_n`, `_w_m2`, `_km3_s2`). A vector carries its frame as in `engine/frames.py` (`r_BN_N`, `sigma_BN`, `dcm_PN`). No single-letter names except loop indices and established symbols (`r`, `v`, `t`, `mu`). | review |
 | C-4 | **Units on literals.** Every numeric literal with physical meaning has a unit comment, e.g. `1361.0  # [W/m^2]` (`AGENTS.md` rule 1). SI is used internally. Conversion happens only at the boundaries (GUI, CCSDS km, files). | review |
@@ -59,16 +59,17 @@ Each rule names how it is checked:
 ### C-11 security rules
 
 1. No `eval`, `exec` or `pickle` of data that comes from outside the code.
-   The two existing uses are recorded for the R15 security analysis:
-   - the `if`/`while` conditions use `eval` with empty builtins;
-   - `script_block` uses `exec`.
-2. Files are parsed as JSON, CSV or CCSDS KVN, and validated before use.
-3. Network access happens only through the consented fetch functions:
-   - `spaceweather.fetch`
-   - `earth_orientation.fetch`
+   The security analysis records the exceptions:
+   - `script_block` uses `exec`, with the consent of the user (S-01);
+   - a Monte Carlo batch reads only the pickle files that it wrote itself
+     (S-04).
 
-   Each uses HTTPS with a timeout. Nothing is downloaded at import or run
-   time.
+   The `if`/`while` conditions no longer use `eval` (S-02).
+2. Files are parsed as JSON, CSV or CCSDS KVN, and validated before use.
+3. Network access happens only through `network.open_url`, when the user
+   asks for a download (S-18). Each purpose has its only hosts, uses HTTPS
+   and has a timeout. Nothing is downloaded at import or run time. The
+   ground link and the link to cFS use only 127.0.0.1 (S-20, S-21).
 4. `subprocess` is called only with argument lists, never with
    `shell=True`.
 5. Paths from the user are opened, never executed.

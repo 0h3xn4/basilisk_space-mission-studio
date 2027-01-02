@@ -71,7 +71,7 @@ Basilisk integrates it with the gravity and all other forces.
 
 The run records `finite_burn.burn_on`, `thrust`, `delta_v`,
 `propellant_used` and `gravity_loss` of each spacecraft with a finite burn.
-**Results › Events** lists each burn.
+The **Timeline** lists each burn.
 
 ## The events
 

@@ -100,7 +100,7 @@ does the same sweep from Python, with the same numbers.
    the 104 days that one Basilisk run can hold. Its "Try changing"
    compares the 5th percentile.
 7. Click **Orbit** on the navigation rail, then **Delta-V and propellant**
-   in its list (or **Analyses › Budget**).
+   in its list (or **Run › Budget**).
    After a run, the page lists the orbit control and formation keeping
    that the run flew, scaled to the mission. It warns when the scenario
    changed after the run.
