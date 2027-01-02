@@ -212,8 +212,8 @@ spacemissionstudio generate-phasing-formation in.json --out formation.json \
 
 1. Run the scenario.
 2. Click **Orbit › Coverage**, and choose the **Spacecraft**.
-3. Choose the **Field of view**: everything above the elevation, a cone
-   straight down, or a camera or antenna.
+3. Choose the **Field of view**. It can be everything above the
+   elevation, a cone straight down, a payload, or a part of the 3D model.
    You should see the map, with the longest gap of each place.
 4. In **Show**, choose another number, for example **Accesses**.
 5. Click **Save CSV...** to keep the numbers of each place.
@@ -222,10 +222,15 @@ spacemissionstudio generate-phasing-formation in.json --out formation.json \
 
 Navigation needs four spacecraft at the same time: set
 **Spacecraft at once** to 4. For a camera that needs daylight, tick
-**Sun at least**. The command does the same:
+**Sun at least**.
+
+To see what your own instrument covers, add it on **Scenario › Payloads**
+and run the scenario. Then choose it as the **Field of view**, for example
+**camera (payload)**. The command does the same:
 
 ```bash
 spacemissionstudio coverage walker.json --cone-deg 40 --sun-elevation-deg 10 --csv places.csv
+spacemissionstudio coverage imager.json --payload camera --cell-deg 1
 ```
 
 The method and its checks are in

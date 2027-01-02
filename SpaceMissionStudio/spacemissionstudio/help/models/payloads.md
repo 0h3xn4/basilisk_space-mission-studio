@@ -74,6 +74,9 @@ After a run, the app follows the payload at each recorded time:
    `min_sun_elevation_deg`, a camera for sunlight cannot work. A radar
    cannot work when it looks down, because it needs an angle to the side.
 
+**Orbit › Coverage** uses the same payload to tell how often it sees each
+place on the Earth ([Coverage and revisit](coverage.md#a-payload-of-the-scenario)).
+
 The payload works for its duty cycle, or less when it cannot work so long.
 The area in a day counts a place twice when the payload sees it twice.
 

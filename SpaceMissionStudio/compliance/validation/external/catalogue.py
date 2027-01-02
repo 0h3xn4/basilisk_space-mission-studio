@@ -77,6 +77,7 @@ AREAS: dict[str, dict[str, str]] = {
         "LNK-05": "Sun outages",
         "LNK-06": "The data that a pass brings to the ground",
         "COV-01": "Coverage and revisit times of 46 places",
+        "COV-02": "Coverage by two cameras, a radar and a receiver, with the Sun for one of them",
     },
     "Attitude and moving parts": {
         "ATT-01": "A rigid body that tumbles",
@@ -218,7 +219,7 @@ FEATURES: tuple[tuple[str, str, str, str], ...] = (
     ("Formations", "F-21", "ORB-23", "The controller that holds a formation. The motion that it acts on is compared"),
     ("Mission Sequence, burns and solve", "F-11", "ORB-07 ORB-08 ORB-09 ORB-10 ORB-24 SOL-01", ""),
     ("Results and their export", "F-12", "V-06 FIL-01", "Tables in CSV, and the record of a run"),
-    ("Lifetime, propellant and design of orbits", "F-13", "ORB-21 ORB-22 ORB-30 ORB-31 ORB-32 ORB-33 COV-01 LNK-05",
+    ("Lifetime, propellant and design of orbits", "F-13", "ORB-21 ORB-22 ORB-30 ORB-31 ORB-32 ORB-33 COV-01 COV-02 LNK-05",
      "The propellant budget and the sweep of launch delays. Hand calculations check them"),
     ("CCSDS files", "F-14", "V-06 FIL-01 FIL-02 FIL-03", ""),
     ("Docking, contact and arms", "", "DOC-01 CON-01 ATT-05 ATT-07 ATT-21", "The latch of a docking port, and the approach path. Hand "

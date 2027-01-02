@@ -6,10 +6,10 @@ SpaceMissionStudio was compared with established programs that other people wrot
 
 **In short:**
 
-- 110 comparisons with 24 outside programs and sources, for example GMAT of NASA, Orekit, Tudat, CalculiX and ngspice. They measure 351 differences. All are within their limits.
+- 111 comparisons with 24 outside programs and sources, for example GMAT of NASA, Orekit, Tudat, CalculiX and ngspice. They measure 356 differences. All are within their limits.
 - 14 groups of tests compare with published values, such as the data sheets of real cameras and radars.
 - The comparisons found 11 faults and limits of the app. 7 are fixed. [The list](#faults-that-were-found) has all of them.
-- A scenario has 1,370 settings. 373 of them change no result. Of the other 997, 518 took part in a comparison, and 479 have only the project's own tests.
+- A scenario has 1,370 settings. 373 of them change no result. Of the other 997, 520 took part in a comparison, and 477 have only the project's own tests.
 
 **What this does not mean:** a comparison shows that two programs agree in the cases that were run. It is no proof for every case, and no certificate. The makers of the other programs did not check or approve SpaceMissionStudio. The [disclaimer](disclaimer.md) applies. Check your own results before you use them for a real mission.
 
@@ -37,7 +37,7 @@ A comparison with Basilisk, or with the project's own code, does not count here.
 | Formations | [ORB-23](#orbit-tools) | The controller that holds a formation. The motion that it acts on is compared |
 | Mission Sequence, burns and solve | [ORB-07 to ORB-10, ORB-24, SOL-01](#burns-and-the-mission-sequence) | - |
 | Results and their export | [V-06, FIL-01](#files-and-firmware) | Tables in CSV, and the record of a run |
-| Lifetime, propellant and design of orbits | [ORB-21, ORB-22, ORB-30 to ORB-33](#orbit-tools), [COV-01, LNK-05](#ground-stations-links-and-coverage) | The propellant budget and the sweep of launch delays. Hand calculations check them |
+| Lifetime, propellant and design of orbits | [ORB-21, ORB-22, ORB-30 to ORB-33](#orbit-tools), [COV-01, COV-02, LNK-05](#ground-stations-links-and-coverage) | The propellant budget and the sweep of launch delays. Hand calculations check them |
 | CCSDS files | [V-06, FIL-01 to FIL-03](#files-and-firmware) | - |
 | Docking, contact and arms | [DOC-01, CON-01, ATT-05, ATT-07, ATT-21](#attitude-and-moving-parts) | The latch of a docking port, and the approach path. Hand calculations check them |
 | Links, data and power | [LNK-02 to LNK-04, LNK-06](#ground-stations-links-and-coverage), [PWR-01](#power-and-heat) | - |
@@ -125,6 +125,7 @@ Each line gives the quantity that came nearest to its limit. [All measured diffe
 | LNK-05 | Sun outages | Orekit | start and end of Sun outages | 0.106 s | 1 s |
 | LNK-06 | The data that a pass brings to the ground | Orekit | data sent to the ground (relative to the rate times the passes) | 0.294 % | 1 % |
 | COV-01 | Coverage and revisit times of 46 places | TAT-C | time in view of each place in 5 days | 0.613 s | 5 s |
+| COV-02 | Coverage by two cameras, a radar and a receiver, with the Sun for one of them | Orekit | time in view of each place in 10 days | 0.735 s | 2 s |
 
 ### Attitude and moving parts
 
@@ -256,12 +257,12 @@ These tests compare with numbers that others published. The documents of the pay
 
 | Answer | Settings |
 |---|---|
-| Used in a comparison with an outside program, with a value of its own | 300 |
-| Used in a comparison with published values, with a value of its own | 144 |
-| Took part in such a comparison with its first value | 74 |
+| Used in a comparison with an outside program, with a value of its own | 321 |
+| Used in a comparison with published values, with a value of its own | 129 |
+| Took part in such a comparison with its first value | 70 |
 | Changes no result: a name, a note, a colour, a section | 321 |
 | Says how a run is carried out, not what it computes | 52 |
-| Only the project's own tests check it. No outside comparison | 479 |
+| Only the project's own tests check it. No outside comparison | 477 |
 
 ## Faults that were found
 
@@ -324,4 +325,4 @@ Programs that could not be used here:
 - To run the comparisons: `python -m pytest tests/validation` in the folder `SpaceMissionStudio`. The stored results of the other programs are enough for that.
 - To make the results of the other programs again, see [the guide of the reference programs](../compliance/validation/external/README.md).
 
-The differences on this page were measured on 2027-01-01 with Basilisk 2.13.0.
+The differences on this page were measured on 2027-01-02 with Basilisk 2.13.0.

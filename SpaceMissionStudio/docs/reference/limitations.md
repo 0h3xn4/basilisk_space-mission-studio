@@ -476,7 +476,8 @@ item was checked against Basilisk's own source.
 
 * **The numbers on Orbit › Coverage are those of the run.** A short run
   gives gaps that are too short. Clouds, terrain and the limits of the
-  spacecraft do not count. See [Coverage and revisit](../models/coverage.md).
+  spacecraft do not count, and neither does the duty cycle of a payload.
+  See [Coverage and revisit](../models/coverage.md).
 
 ## Orbit knowledge
 

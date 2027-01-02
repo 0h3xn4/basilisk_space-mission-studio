@@ -24,7 +24,6 @@ what still feels slow (2026-12-27).
   The navigation satellites are in their nominal slots. To predict single
   profiles, read a YUMA or SEM almanac file into the scenario.
 - **More of the payloads** (decisions PAY-1 to PAY-30):
-  - **Orbit › Coverage** with the field of view of a payload.
   - Beams that hop, or that follow a place on the ground.
   - An altimeter in delay-Doppler (SAR) mode, and one around another body.
   - The page **Payloads** in C++, with the other forms.

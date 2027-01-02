@@ -700,6 +700,7 @@ how often the spacecraft of a run see each place on the Earth, and how long the 
 | `--spacecraft` | the spacecraft that look (default: all) |
 | `--elevation-deg` | the spacecraft is at least this high above the place's horizon (default: 10) |
 | `--cone-deg` | and the place is inside a cone straight down of this full angle |
+| `--payload` | and the place is in reach of this payload of the scenario, as it points in the run, with the sunlight, the elevation and the range that it needs |
 | `--item` | and the place is in the field of view of this camera or antenna, as it points in the run |
 | `--at-least` | spacecraft that see the place at once (default: 1) |
 | `--sun-elevation-deg` | count a place only while the Sun is this high there (default: day and night) |

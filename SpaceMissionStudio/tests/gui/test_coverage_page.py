@@ -112,6 +112,24 @@ def test_the_fields_say_what_sees_a_place(qtbot, page):
     assert "no attitude" in page.empty.text()
 
 
+def test_a_payload_of_the_scenario_is_a_field_of_view(qtbot, page):
+    """Each payload that covers the ground is in the list and keeps its place
+    when the run shown changes; its own limits are in the notes."""
+    page.show()
+    scenario = api.load(api.template("55_earth_observation_payloads"))
+    page.set_run(scenario, _run(scenario))
+    names = [page.by_combo.itemText(k) for k in range(page.by_combo.count())]
+    assert "camera (payload)" in names and "ships (payload)" in names and "altimeter (payload)" not in names
+    page.by_combo.setCurrentIndex(names.index("camera (payload)"))
+    assert page.look().payload == "camera" and not page.look().item and page.look().cone_deg is None
+    assert not page.cone_field.isVisibleTo(page)
+    page.cell_combo.setCurrentIndex(page.cell_combo.count() - 1)
+    _looked(qtbot, page)
+    assert page.found.look.payload == "camera" and "camera needs the Sun" in page.notes.text()
+    page.set_run(scenario, _run(scenario), "Run 2")
+    assert page.look().payload == "camera"
+
+
 @pytest.mark.parametrize("values, edges", [
     ([1.2, 7.9], [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]), ([0.0, 0.0], [0.0, 1e-6]),
     ([3.0, np.nan, 41.0], [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]), ([np.nan], [])])

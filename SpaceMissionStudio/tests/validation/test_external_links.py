@@ -15,14 +15,14 @@
 #
 #
 #
-"""The links, the power and the coverage (cases LNK-02 to LNK-05, PWR-01
-and COV-01): the app against TAT-C, CS Group's Orekit and ITU-Rpy."""
+"""The links, the power and the coverage (cases LNK-02 to LNK-05, PWR-01,
+COV-01 and COV-02): the app against TAT-C, CS Group's Orekit and ITU-Rpy."""
 
 from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
-from external_cases import BUDGETS, COVERAGE, CROSSLINK, ENERGY, GASES, OUTAGE, STATION
+from external_cases import BUDGETS, COVERAGE, CROSSLINK, ENERGY, GASES, OUTAGE, PAYLOAD_COVERAGE, STATION
 from external_check import agrees, at, cartesian, fly, reference, scenario, series, worst
 
 pytestmark = [pytest.mark.requires_basilisk, pytest.mark.requirement("E-ST-40C 5.6.3.1", "E-ST-40C 5.6.4.1")]
@@ -131,19 +131,24 @@ def test_sun_outages_agree_with_orekit(real_earth_orientation):
         agrees("LNK-05", "smallest angle to the Sun", worst(ours[:, 2], wanted[:, 2]), 0.01, "deg")
 
 
-def test_coverage_agrees_with_tat_c(real_earth_orientation):
-    """COV-01: each access of 46 places, on the same path of the spacecraft (SGP4, ORB-20)."""
-    from spacemissionstudio.analyses.coverage import Look, Region, of_run
+def _sgp4_run(case):
+    """The path of a case's TLE each minute, as a run has it."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
     from spacemissionstudio.engine.tle import state_at
 
-    made = scenario(epoch_utc=COVERAGE["epoch_utc"])
-    times = np.arange(0.0, COVERAGE["days"] * 86400.0 + 1.0, 60.0)
-    start = datetime.fromisoformat(COVERAGE["epoch_utc"])
-    states = [state_at(*COVERAGE["tle"], (start + timedelta(seconds=float(t))).isoformat()) for t in times]
-    result = ResultSet("coverage", {name: TimeSeries(name, times, ("x", "y", "z"), np.array(data), units=unit)
-                                    for name, data, unit in (("sat-1.position_N", [s.r_m for s in states], "m"),
-                                                             ("sat-1.velocity_N", [s.v_m_s for s in states], "m/s"))})
+    times = np.arange(0.0, case["days"] * 86400.0 + 1.0, 60.0)
+    start = datetime.fromisoformat(case["epoch_utc"])
+    states = [state_at(*case["tle"], (start + timedelta(seconds=float(t))).isoformat()) for t in times]
+    return ResultSet("coverage", {name: TimeSeries(name, times, ("x", "y", "z"), np.array(data), units=unit)
+                                  for name, data, unit in (("sat-1.position_N", [s.r_m for s in states], "m"),
+                                                           ("sat-1.velocity_N", [s.v_m_s for s in states], "m/s"))})
+
+
+def test_coverage_agrees_with_tat_c(real_earth_orientation):
+    """COV-01: each access of 46 places, on the same path of the spacecraft (SGP4, ORB-20)."""
+    from spacemissionstudio.analyses.coverage import Look, Region, of_run
+
+    made, result = scenario(epoch_utc=COVERAGE["epoch_utc"]), _sgp4_run(COVERAGE)
     found = of_run(result, made, Look(elevation_deg=COVERAGE["elevation_deg"]), Region(cell_deg=COVERAGE["cell_deg"]))
     rows = reference("tatc_coverage")["results"]["rows"]
     spans = [np.reshape(row[2], (-1, 2)) for row in rows]
@@ -155,6 +160,68 @@ def test_coverage_agrees_with_tat_c(real_earth_orientation):
     agrees("COV-01", "mean gap of each place", worst(found.mean_gap_s, [g.mean() for g in gaps]), 2.0, "s")
     longest = [max(g.max(), s[0, 0], ends - s[-1, 1]) for g, s in zip(gaps, spans, strict=True)]
     agrees("COV-01", "longest gap of each place", worst(found.longest_gap_s, longest), 2.0, "s")
+
+
+def _payload(name: str, case: dict):
+    """A payload of COV-02 as Scenario › Payloads has it."""
+    from spacemissionstudio.schema import payloads as schema
+
+    made = schema.PayloadConfig(name, boresight_b=list(case["look"]), along_b=list(case["along"]))
+    if "beam_deg" in case:
+        made.kind, made.receiver = "receiver", schema.ReceiverConfig(beam_deg=case["beam_deg"], min_elevation_deg=case["elevation_deg"])
+    elif "length_m" in case:
+        made.kind, made.radar = "radar", schema.RadarConfig(frequency_ghz=case["frequency_ghz"], antenna_length_m=case["length_m"],
+                                                            antenna_height_m=case["height_m"])
+    else:
+        across, along = case["pixels"]
+        camera = {"scan": "line" if along == 1 else "frame", "integration_ms": 1.0, "pixels_across": across, "pixels_along": along,
+                  "pixel_pitch_um": case["pitch_um"], "focal_length_mm": case["focal_mm"]}
+        if "sun_deg" in case:
+            made.optical = schema.OpticalConfig(min_sun_elevation_deg=case["sun_deg"], **camera)
+        else:
+            made.kind, made.infrared = "infrared", schema.InfraredConfig(**camera)
+    return made
+
+
+def test_payload_coverage_agrees_with_orekit(real_earth_orientation):
+    """COV-02: each access of 17 places in ten days by two cameras, a radar and a receiver that look in several
+    directions. The body's z axis points to the centre of the Earth, as Orekit's attitude has it."""
+    from spacemissionstudio.analyses.coverage import Look, Region, of_run
+    from spacemissionstudio.engine.attitude import dcm_to_mrp
+    from spacemissionstudio.engine.results import TimeSeries
+    from spacemissionstudio.schema.payloads import PayloadsConfig
+
+    case = PAYLOAD_COVERAGE
+    made, result = scenario(epoch_utc=case["epoch_utc"]), _sgp4_run(case)
+    r, v = (result.series[f"sat-1.{part}_N"].data for part in ("position", "velocity"))
+    down = -r / np.linalg.norm(r, axis=1)[:, None]
+    right = np.cross(down, v)
+    right /= np.linalg.norm(right, axis=1)[:, None]
+    turns = np.stack([np.cross(right, down), right, down], axis=1)
+    result.add(TimeSeries("sat-1.attitude_sigma_BN", result.series["sat-1.position_N"].time_s, ("1", "2", "3"),
+                          np.array([dcm_to_mrp(turn) for turn in turns]), "-"))
+    made.payloads = PayloadsConfig(items=[_payload(name, one) for name, one in case["payloads"].items()])
+    made.validate()
+    worst_of = {"first": [], "view": [], "mean": [], "longest": []}
+    missed = 0
+    for name, rows in reference("orekit_payloads")["results"].items():
+        found = of_run(result, made, Look(case["elevation_deg"], payload=name), Region(*case["region"], case["cell_deg"]))
+        assert np.allclose(found.cells.latitude_deg, [row[0] for row in rows]) and np.allclose(found.cells.longitude_deg, [row[1] for row in rows])
+        spans = [np.reshape(row[2], (-1, 2)) for row in rows]
+        missed += int(np.abs(found.accesses - [len(s) for s in spans]).sum())
+        for k, s in enumerate(spans):
+            if len(s) != found.accesses[k] or not len(s):
+                continue
+            gaps = s[1:, 0] - s[:-1, 1]
+            worst_of["first"].append(found.first_s[k] - s[0, 0])
+            worst_of["view"].append(found.in_view_s[k] - np.diff(s).sum())
+            worst_of["longest"].append(found.longest_gap_s[k] - max(gaps.max(initial=0.0), s[0, 0], case["days"] * 86400.0 - s[-1, 1]))
+            if len(gaps):
+                worst_of["mean"].append(found.mean_gap_s[k] - gaps.mean())
+    agrees("COV-02", "accesses missed or too many, of all places and payloads", missed, 0.0, "-")
+    for key, quantity in (("first", "first access of each place"), ("view", "time in view of each place in 10 days"),
+                          ("mean", "mean gap of each place"), ("longest", "longest gap of each place")):
+        agrees("COV-02", quantity, np.abs(worst_of[key]).max(), 2.0, "s")
 
 
 def test_the_battery_agrees_with_tat_c():

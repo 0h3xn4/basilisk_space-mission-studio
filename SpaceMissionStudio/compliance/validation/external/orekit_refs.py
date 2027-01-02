@@ -253,6 +253,74 @@ def station() -> None:
           "time [s], elevation and azimuth [deg], range [m], range rate [m/s]; start and end of each pass [s]")
 
 
+def field_of_view(case):
+    """Orekit's field of view of one payload of COV-02, and the same one with at least 3 deg to each side along the flight."""
+    from org.orekit.geometry.fov import CircularFieldOfView, DoubleDihedraFieldOfView
+
+    look = vector(case["look"]).normalize()
+    right = look.crossProduct(vector(case["along"])).normalize()
+    along = right.crossProduct(look)
+    if "beam_deg" in case:
+        found = CircularFieldOfView(look, math.radians(case["beam_deg"] / 2.0), 0.0)
+        return found, found
+    if "pixels" in case:
+        across_rad, along_rad = (math.atan(n * case["pitch_um"] * 1e-3 / 2.0 / case["focal_mm"]) for n in case["pixels"])
+    else:  # the 3 dB beam of a rectangular antenna, 0.886 wavelengths over its side
+        across_rad, along_rad = (0.443 * C_LIGHT / (case["frequency_ghz"] * 1e9) / case[side]
+                                 for side in ("height_m", "length_m"))
+    return tuple(DoubleDihedraFieldOfView(look, along, across_rad, right, half, 0.0)
+                 for half in (along_rad, max(along_rad, math.radians(3.0))))
+
+
+def payloads() -> None:
+    """COV-02: when each place is in the field of view of a payload, above an elevation and, for a camera that needs it,
+    by day. Each look is finer than the one before and only goes into the times that it found: the passes, the times
+    near the field of view, and those in it."""
+    from java.util import Arrays
+    from org.orekit.attitudes import LofOffset
+    from org.orekit.propagation.analytical.tle import TLE, TLEPropagator
+    from org.orekit.propagation.events import BooleanDetector, FieldOfViewDetector, GroundAtNightDetector
+
+    case, results = cases.PAYLOAD_COVERAGE, {}
+    start, seconds = date(case["epoch_utc"]), case["days"] * 86400.0
+    earth = OneAxisEllipsoid(6378137.0, EARTH_FLATTENING, itrf())
+
+    def times_in_view(payload, site, fov, first, last, check_s) -> list[list[float]]:
+        def told(detector):
+            return detector.withMaxCheck(check_s).withThreshold(1e-7).withHandler(ContinueOnEvent())
+
+        elevation = max(case["elevation_deg"], payload.get("elevation_deg", 0.0))
+        parts = [told(ElevationDetector(site)).withConstantElevation(math.radians(elevation)),
+                 *([BooleanDetector.notCombine(told(FieldOfViewDetector(site, fov)))] if fov is not None else [])]
+        if "sun_deg" in payload:
+            night = GroundAtNightDetector(site, CelestialBodyFactory.getSun(), math.radians(payload["sun_deg"]), None)
+            parts.append(BooleanDetector.notCombine(told(night)))
+        seen = told(BooleanDetector.andCombine(Arrays.asList(parts)))
+        path = TLEPropagator.selectExtrapolator(TLE(*case["tle"]))
+        path.setAttitudeProvider(LofOffset(eme2000(), LOFType.LVLH_CCSDS))
+        begin = start.shiftedBy(first)
+        inside = seen.g(path.propagate(begin)) > 0.0
+        log = EventsLogger()
+        path.addEventDetector(log.monitorDetector(seen))
+        path.propagate(begin, start.shiftedBy(last))
+        events = [(e.getState().getDate().durationFrom(start), not e.isIncreasing()) for e in log.getLoggedEvents()]
+        return spans([(0.0, False)] * inside + events, last, False)
+
+    for name, payload in case["payloads"].items():
+        fov, wide = field_of_view(payload)
+        fine_s = 1e-3 if "pixels" in payload and payload["pixels"][1] == 1 else 0.2
+        results[name] = []
+        for latitude, longitude in case["places"]:
+            site = TopocentricFrame(earth, GeodeticPoint(math.radians(latitude), math.radians(longitude), 0.0), "place")
+            found = [(0.0, seconds)]
+            for view, check_s in ((None, 30.0), (wide, 1.0), (fov, fine_s)):  # from a second before to a second after
+                found = [span for first, last in found for span in
+                         times_in_view(payload, site, view, max(first - 1.0, 0.0), min(last + 1.0, seconds), check_s)]
+            results[name].append([latitude, longitude, [x for span in found for x in span]])
+        print(name, [len(row[2]) // 2 for row in results[name]])
+    write("orekit_payloads", case, results, "for each payload: latitude, longitude [deg], then the start and end [s] of each access")
+
+
 def times() -> None:
     """TIM-01: time scales, the direction to the Sun and the Moon, and the rotation of other bodies."""
     utc, tai, tt, tdb = (getattr(TimeScalesFactory, f"get{x}")() for x in ("UTC", "TAI", "TT", "TDB"))
@@ -1074,7 +1142,7 @@ def refound() -> None:
     write("orekit_refound", case, rows, "states in EME2000 [m, m/s] from the epoch of the lines on, a step apart")
 
 
-JOBS = {"sweep": sweep, "timeline": timeline, "pushes": pushes, "keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station,
+JOBS = {"sweep": sweep, "timeline": timeline, "pushes": pushes, "keeping": keeping, "kepler": kepler, "lyapunovs": lyapunovs, "design": design, "decay": decay, "knowledge": knowledge, "refound": refound, "files": files, "windows": windows, "beta": beta, "crosslink": crosslink, "outages": outages, "density": density, "faces": faces, "guidance": guidance, "magnetometer": magnetometer, "fields": fields, "lambert": lambert, "earthshine": earthshine, "eclipses": eclipses, "tle": tle, "walker": walker, "halos": halos, "relative": relative, "station": station, "payloads": payloads,
         "times": times}
 
 
