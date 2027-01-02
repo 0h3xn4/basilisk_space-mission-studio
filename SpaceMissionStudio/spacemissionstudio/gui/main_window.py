@@ -100,7 +100,8 @@ from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .main_window_power import add_power_area, build_power_area
-from . import main_window_cfs, main_window_ground_link, main_window_solve, main_window_sweep
+from . import (home_settings, main_window_cfs, main_window_ground_link, main_window_solve, main_window_sweep,
+               preferences)
 from .operations_editor import default_section
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
@@ -981,6 +982,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         (gui.menu_bar). The window owns the actions, so their shortcuts work
         in every area, with the menu bar shown or hidden."""
         self.commands = registry = ActionRegistry(self)
+        registry.set_own_keys(preferences.shortcuts())  # Settings › Keyboard
         add = registry.add
 
         self.new_action = add(
@@ -1048,7 +1050,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._update_undo_actions()
         add("edit.settings", "Se&ttings...", self._go_settings, category="Edit", area="settings",
             shortcut="Ctrl+,", keywords=("preferences", "options"),
-            tip="Appearance, reference data, network, layout and keyboard: the Settings area.")
+            tip="The settings of the app: appearance, files, runs, plots, layout, shortcuts, reference data and "
+                "network.")
 
         # One Run (docs/ux-audit.md U-18, decision 3): Run starts the run
         # mode picked beside it -- a single run, a Monte Carlo batch, or a
@@ -1411,6 +1414,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.load_scenario_widget.set_learn_actions(
             [self.commands.action(command_id) for command_id in ("help.manual", "help.how_computes",
                                                                   "help.shortcuts", "help.palette")])
+        self.load_scenario_widget.set_settings_action(self.commands.action("edit.settings"))
         self.shell.show_area("home")  # a new user's first move is picking a template or a file
         self._refresh_breadcrumbs()
 
@@ -1517,6 +1521,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
+        self.settings_page.preference_changed.connect(self._on_preference_changed)
         yield
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
         self.add_workspace_area("model", self.model_workspace)
@@ -2637,9 +2642,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         for dock in self._docks():
             entries.append(PaletteEntry(f"Go to panel > {dock.windowTitle().split(' (')[0]}",
                                         lambda dock=dock: self.show_panel(dock)))
-        for section, label in self.settings_page.sections():
-            entries.append(PaletteEntry(f"Settings > {label}",
-                                        lambda section=section: self.show_settings(section)))
+        entries += self._settings_palette_entries()
         from ..scenarios import catalog
         from .load_scenario_widget import TEMPLATES_DIR
 
@@ -2725,6 +2728,32 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.shell.show_area("settings")
         if section:
             self.settings_page.show_section(section)
+
+    def _settings_palette_entries(self) -> list:
+        """Every section of Settings, and every setting by its label and by
+        what its control says."""
+        from .command_palette import PaletteEntry
+
+        sections = dict(self.settings_page.sections())
+        entries = [PaletteEntry(f"Settings > {label}", lambda section=section: self.show_settings(section))
+                   for section, label in sections.items()]
+        return entries + [PaletteEntry(f"Settings > {sections[setting.section]} > {setting.label}",
+                                       lambda setting=setting: self._show_setting(setting), keywords=setting.words)
+                          for setting in self.settings_page.settings()]
+
+    def _show_setting(self, setting) -> None:
+        """One setting, from the palette."""
+        self.shell.show_area("settings")
+        self.settings_page.show_setting(setting)
+
+    def _on_preference_changed(self, key: str) -> None:
+        """A preference that an open view shows; ``key`` "": all of them
+        changed (loaded from a file, or back to their defaults)."""
+        if key in ("", preferences.TIME_AXIS):
+            self.results_widget.use_time_axis(preferences.value(preferences.TIME_AXIS))
+        if not key:
+            self.theme_actions[theme_setting()].trigger()
+            self.load_scenario_widget.show_learn(not home_settings.learn_hidden())
 
     def _show_series(self, name: str) -> None:
         self.results_widget.show_series(name)
@@ -2972,13 +3001,14 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         if self.monte_carlo_results_widget.load_folder(folder):
             self._show_monte_carlo_tab()
 
-    def _show_monte_carlo_tab(self) -> None:
+    def _show_monte_carlo_tab(self, show=None) -> None:
         """A batch was just loaded into the Monte Carlo view: shown, and
         compared with the open scenario (plan B6: a batch of another
-        scenario says so)."""
+        scenario says so). ``show``: what brings it into view, when not
+        :meth:`show_view` (a batch that ended: :meth:`_show_run_view`)."""
         self._set_monte_carlo_tab(True)
         self.monte_carlo_results_widget.compare_with_scenario(self._scenario_to_compare())
-        self.show_view(self.monte_carlo_results_widget)
+        (show or self.show_view)(self.monte_carlo_results_widget)
 
     def _scenario_to_compare(self):
         """The scenario open in the editor, or None: none is open, or it does

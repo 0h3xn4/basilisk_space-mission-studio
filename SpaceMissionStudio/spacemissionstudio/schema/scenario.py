@@ -3265,10 +3265,22 @@ MAX_MONTE_CARLO_THREADS = 256
 MAX_MONTE_CARLO_SEED = 2 ** 31 - 1
 
 
+# How many CPU cores the batches leave free: the app sets it from the user's preference (gui.preferences,
+# decision PREF-5), and the processes it starts inherit it.
+CORES_FREE_ENV = "SPACEMISSIONSTUDIO_CORES_FREE"
+
+
+def usable_cpu_count() -> int:
+    """The CPUs a batch can use: all but those that the user keeps free, at least one."""
+    free = os.environ.get(CORES_FREE_ENV, "")
+    return max(1, (os.cpu_count() or 1) - (int(free) if free.isdecimal() else 0))
+
+
 def usable_thread_count(requested: int) -> int:
     """Processes a Monte Carlo batch runs in: ``requested``, but at most
-    one per CPU (audit R4: more only compete for the same cores)."""
-    return max(1, min(requested, os.cpu_count() or 1))
+    one per CPU (audit R4: more only compete for the same cores) that the
+    user does not keep free. The number never changes a result."""
+    return max(1, min(requested, usable_cpu_count()))
 
 
 @dataclass

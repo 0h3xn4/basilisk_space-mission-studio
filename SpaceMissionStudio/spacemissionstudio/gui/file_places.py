@@ -22,8 +22,9 @@ For the installed Windows app that is the program's own folder: a result
 saved there without a look at the folder is hard to find, and an
 uninstall may take it along. So every dialog that names no folder starts
 in the folder used last: that of the scenario opened or saved, or of the
-last file chosen. At first it is the folder the app was started in from a
-terminal, else the user's documents.
+last file chosen. At first it is the folder the user chose (Settings ›
+Start and files › Your files), else the folder the app was started in from
+a terminal, else the user's documents.
 
 :func:`install` does it in one place for all dialogs of the app.
 """
@@ -37,6 +38,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QFileDialog
+
+from . import preferences
 
 _last: Path | None = None
 
@@ -54,7 +57,16 @@ def folder() -> Path:
     return _first_folder()
 
 
+def home() -> Path:
+    """Where a dialog starts that has no scenario's folder to start in: the
+    folder the user chose for their files, else the home folder."""
+    return preferences.files_folder() or Path.home()
+
+
 def _first_folder() -> Path:
+    chosen = preferences.files_folder()
+    if chosen is not None:
+        return chosen
     current = Path.cwd()
     interpreter = Path(sys.prefix).resolve()
     own = (interpreter, interpreter.parent)  # the installed app has its Python in a folder of its own

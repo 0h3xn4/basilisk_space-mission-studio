@@ -80,8 +80,8 @@ cursor and the exported files.
 | **Trajectory** | How far apart each spacecraft is in the two runs: radial, along-track, cross-track and the distance |
 | **Plots** | One series of each ticked run, one over the other, or a trajectory difference over time |
 
-The app keeps the newest 20 runs in `~/.spacemissionstudio/runs`. So you
-can compare with a run of an earlier session. When you open a scenario,
+The app keeps the newest 20 runs in `~/.spacemissionstudio/runs`
+(**Settings › Runs › Saved runs** sets the number). So you can compare with a run of an earlier session. When you open a scenario,
 the app lists its earlier runs (the runs of a scenario with the same
 name). **Delete run...** removes one.
 
@@ -185,7 +185,7 @@ display units (**Display units (altitudes in km, °, h)**):
 | Velocity, delta-V | m/s |
 
 You can see the values as the run recorded them, in SI units (m, rad,
-rad/s, s) as in the CSV exports. Go to **Settings › Appearance › Plot units**.
+rad/s, s) as in the CSV exports. Go to **Settings › Plots › Plot units**.
 Choose **As recorded (SI, as the CSV exports)**. The time axis of the
 **Thermal** plots follows the same choice. The exports are in SI units
 in all cases.
@@ -238,7 +238,8 @@ footer names the scenario and its file, the run and its time in UTC. It
 also gives the app and Basilisk versions and the start of the SHA-256 of
 the scenario. A slide or an e-mail drops the record inside the file, but
 the footer stays with the image. To turn it off, go to **Settings ›
-Appearance › Exported plots**.
+Plots › Exported plots**. For light colours on a white page, or a larger
+image, use **Exported colours** and **Exported size** there.
 
 ## From the command line
 

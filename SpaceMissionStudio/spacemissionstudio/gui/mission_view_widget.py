@@ -99,7 +99,7 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QFrame, QHBo
 
 from ..engine import live_view, scene3d
 from ..schema.epochs import parse_epoch_utc
-from . import native_view3d
+from . import file_places, native_view3d
 from .ground_map_widget import GroundMapWidget
 from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
                                    live_frames, live_scene, scene_payload)
@@ -1328,7 +1328,7 @@ class MissionViewWidget(QWidget):
         if self.scene is None or self.exporter is not None:
             return
         times = self.scene.times_s
-        folder = str(_settings().value(f"{_SETTINGS_GROUP}/export_folder", str(Path.home())))
+        folder = str(_settings().value(f"{_SETTINGS_GROUP}/export_folder", str(file_places.home())))
         dialog = ExportFramesDialog(float(times[-1] - times[0]), len(times), folder, self)
         if dialog.exec() != ExportFramesDialog.DialogCode.Accepted:
             return

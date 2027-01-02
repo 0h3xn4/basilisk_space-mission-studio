@@ -59,10 +59,11 @@ def update_solve_tab(window, scenario=None) -> None:
         window.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
 
 
-def show_solve_tab(window) -> None:
+def show_solve_tab(window, show=None) -> None:
+    """Results › Solve in view, through ``show`` when given (MainWindow._show_run_view)."""
     if window.results_views.indexOf(window.solve_results_widget) < 0:
         window.results_views.addTab(window.solve_results_widget, "Solve")
-    window.show_view(window.solve_results_widget)
+    (show or window.show_view)(window.solve_results_widget)
 
 
 def run_solve(window) -> None:
@@ -129,7 +130,7 @@ def on_finished(window, result) -> None:
     window._add_history_extra(outcome, "Solve", result.reason)
     try:
         window.solve_results_widget.show_result(result, scenario)
-        show_solve_tab(window)
+        show_solve_tab(window, window._show_run_view)
     except Exception:  # noqa: BLE001 -- the solve itself DID finish; never hide that behind a GUI bug
         logging.getLogger(__name__).exception("Solve finished, but showing it failed")
 

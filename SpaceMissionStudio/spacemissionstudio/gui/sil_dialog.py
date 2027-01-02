@@ -63,6 +63,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
 
 from ..sil.program import is_python
 from ..sil.telemetry_link import DEFAULT_INTERVAL_S
+from . import file_places
 from .sil_others import OtherPrograms
 from .theme import SPACE, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox, SpinBox
@@ -441,13 +442,13 @@ class SilRunDialog(QDialog):
         return shlex.split(text, posix=sys.platform != "win32")
 
     def _on_browse(self) -> None:
-        start = self.path_edit.text().strip() or str(self._export_folder or Path.home())
+        start = self.path_edit.text().strip() or str(self._export_folder or file_places.home())
         chosen, _ = QFileDialog.getOpenFileName(self, "The flight-software program", start)
         if chosen:
             self.path_edit.setText(chosen)
 
     def _on_browse_checks(self) -> None:
-        start = self.checks_edit.text().strip() or str(self._export_folder or Path.home())
+        start = self.checks_edit.text().strip() or str(self._export_folder or file_places.home())
         chosen, _ = QFileDialog.getOpenFileName(self, "The test file", start, "Python files (*.py)")
         if chosen:
             self.checks_edit.setText(chosen)

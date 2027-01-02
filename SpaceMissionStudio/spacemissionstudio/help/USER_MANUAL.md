@@ -161,7 +161,7 @@ one of these:
 - a recent scenario (one click, or `Alt+1` to `Alt+9`);
 - a template.
 
-To skip Home, set **Settings › Layout › At start** to **Open the last
+To skip Home, set **Settings › Start and files › At start** to **Open the last
 scenario again**. The app then opens the scenario that you opened or
 saved last when it starts.
 
@@ -312,7 +312,7 @@ At the left of Home is the **Start** column:
 - your **Recent scenarios**;
 - **Learn**, folded: the user manual, how the app computes, the
   keyboard shortcuts and the command palette. **Hide** removes it from
-  Home; **Settings › Layout › Home** shows it again.
+  Home; **Settings › Start and files › Home** shows it again.
 
 In the middle is one card for each template. At the right is the
 description of the selected template.
@@ -483,7 +483,7 @@ top to bottom:
 | **Software** | The flight software: its modules and pointing modes, its export, tests of your own firmware and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
-| **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
+| **Settings** | The settings of the app: the look, start and files, runs, plots, layout, keys, reference data and network ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
 The last button of the rail shows the areas as icons only, or with
@@ -624,18 +624,62 @@ it.
 
 ### Settings
 
-**Settings**, at the bottom of the rail, has these sections:
+**Settings** holds the settings of the app. To open it, use one of
+these:
+
+- **Settings** at the foot of the Start column of **Home**;
+- the gear at the bottom of the rail;
+- **Edit › Settings...** or `Ctrl+,`;
+- the command palette (`Ctrl+K`), which also finds each setting by its
+  name or by a word of it.
+
+A setting here belongs to the app on this computer. It changes no scenario
+file and no number of a run. The list at the left goes to a section.
+**Find a setting** keeps only the sections that have the words you type.
+The sections are:
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. |
+| **Start and files** | **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. **Your files**: the folder where the first **Open**, **Save as** or export after a start looks. Empty: your documents. Later, each dialog starts in the folder used last |
+| **Runs** | What happens around a run: see [Settings for runs](#settings-for-runs) |
+| **Plots** | The units, the time axis and the exported images: see [Settings for plots](#settings-for-plots) |
+| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. Then **Reset layout** |
+| **Keyboard** | Each shortcut, by category, and [your own shortcuts](#your-own-shortcuts). `Ctrl+C` copies the rows that you select |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
 | **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. The app builds your firmware with it on **Software › Firmware** |
-| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset layout** |
-| **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
+| **Back up and reset** | Your settings as a file, and back to the defaults: see [Back up and reset](#back-up-and-reset) |
 | **About** | The version and the licence. **Disclaimer and sources...** shows what the results are not for, and where the engine, the data and the methods come from. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
+
+#### Settings for runs
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Before a run**: **Save the scenario's file first** | **Run** saves your changes to the scenario's own file, as `Ctrl+S` does. Thus the file always holds what ran. If the save fails, nothing runs. It does nothing for a template or for a scenario that has no file yet | Off |
+| **When it ends, open** | **Its results**, **Its 3D view**, or **Nothing: stay on the page shown**. With the last one you continue to work, and the results are in **Results** when you want them. A Monte Carlo batch, a sweep and a solve have no 3D view, so they open their own view. A run that fails always opens the **Log** | **Its results** |
+| **Notify at the end** | While another program is in front: **Mark the app in the taskbar**, or **Mark it and play the system's sound**. The app does this when a run or a batch ends, fails or is cancelled | **No** |
+| **Cores to keep free** | The processor cores that a Monte Carlo batch, a sweep, a robust propellant budget and the other batches leave to your other programs: none, 1, 2, 4 or 8. A batch then takes longer. Its numbers stay the same. At least one core always works | None |
+| **Saved runs** | How many runs the app keeps (20, 50, 100 or 200), and the most space for them (1 to 50 GB of 1024³ bytes). The line below shows how many there are and how much space they use. Over either limit, the app deletes the oldest runs when it saves the next one, but never a pinned run. **Open the folder** shows the files | 20 runs, 2 GB |
+| **Tips** | Shows the tip on how a number was computed once more, after the next run | On until the tip has shown |
+
+The cores that you keep free apply to the batches that you start in the
+app. For a batch of the command line, set the environment variable
+`SPACEMISSIONSTUDIO_CORES_FREE` to the number of cores.
+
+#### Settings for plots
+
+These settings are for **Results › Plots**:
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Plot units** | See the table below | **Display units** |
+| **Time axis** | The time axis that the plots start with: **Elapsed time**, **Epoch (UTC)** or **Orbit number**. It applies at once too. **X-axis** beside the plots changes it for the run on show | **Elapsed time** |
+| **Exported colours** | **As on the screen**: the colours of your theme, without a background. **Always light, for a document**: dark lines and texts on a white page, also when you work in a dark theme | **As on the screen** |
+| **Exported size** | **Standard** (1400 x 900 pixels for a PNG), **Wide** (2000 x 900) or **Large** (2400 x 1500). The footer adds to the height. An SVG has the same proportions | **Standard** |
+| **Exported plots** | A footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 | On |
+| **Plot drawing**: **Draw plots without GPU compositing** | For a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) | Off |
 
 **Plot units** sets the units of the plots, of the run comparison and
 of the time axis of the Thermal plots:
@@ -645,7 +689,38 @@ of the time axis of the Thermal plots:
 | **Display units (altitudes in km, °, h)** (the default) | Altitudes, semi-major axes and distances in km, angles in degrees, body rates in degrees per second, wheel speeds in RPM, the elapsed time in hours. Position stays in m, velocity and delta-V in m/s |
 | **As recorded** | The values and units that the run recorded and that the CSV exports hold: SI (m, rad, rad/s), with the elapsed time in seconds |
 
-The exports are in SI units with each choice.
+The CSV exports are in SI units with each choice.
+
+#### Your own shortcuts
+
+You can give each command one more shortcut. The shortcut of the app
+continues to work, so this manual stays correct.
+
+1. Go to **Settings › Keyboard**.
+2. In **Command**, type part of the name of the command and select it.
+   Or double-click its row in the list.
+3. Click **Your shortcut** and press the keys.
+4. Click **Set**.
+
+The list then shows both shortcuts, for example `Ctrl+S, F9`. **Remove**
+takes yours away. The keys must have `Ctrl` or be a function key. The app
+refuses keys that already have a use, and says which.
+
+#### Back up and reset
+
+- **Save to a file...** writes your settings and your own shortcuts to
+  a JSON file. The file leaves out what belongs to one computer: the
+  folder for your files, the plot drawing, the compiler, the offline
+  choice and your name.
+- **Load from a file...** takes the settings and the shortcuts of such
+  a file in place of yours. A setting that the file does not name goes
+  back to its default. The app checks each value, and names what it left
+  out.
+- **Reset to defaults...** puts **Appearance**, **Start and files**,
+  **Runs**, **Plots** and your own shortcuts back as a new installation
+  has them. It asks first. Your scenarios and saved runs stay.
+
+#### Version and licence
 
 **Settings › About** shows the version of SpaceMissionStudio, for
 example to report a problem. In a terminal, `spacemissionstudio
@@ -1541,8 +1616,9 @@ JSON** copies the record as `provenance.json` holds it.
   the time cursor.
 
   An exported image has a footer that names its run. A copy in a slide
-  still shows where it came from. **Settings › Appearance › Exported
-  plots** turns the footer off. When you changed the scenario after the
+  still shows where it came from. **Settings › Plots › Exported
+  plots** turns the footer off. There you also set the size of the
+  image and light colours for a document. When you changed the scenario after the
   run, the footer starts with "STALE", and the provenance of what you
   export says `"scenario_matches_editor": false`.
 
@@ -1670,10 +1746,11 @@ runs side by side.
 - When you open another scenario, the list shows the runs of that
   scenario. The other runs stay saved. The run numbers continue from the
   last run.
-- The app keeps the newest 20 runs, at most 2 GB together. The oldest
+- The app keeps the newest 20 runs, at most 2 GB together. **Settings ›
+  Runs › Saved runs** sets more or less. The oldest
   go first, and the app tells you which (a message and the **Log**). To
   keep a run, select it in **Run › History** and click **Pin**. A pinned
-  run is never deleted to make room and does not count toward the 20.
+  run is never deleted to make room and does not count toward the limit.
 
 Tick the runs to compare. `Space` ticks the selected run. After a run,
 the app ticks it and the run before it. The oldest ticked run is the
