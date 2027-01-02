@@ -182,7 +182,7 @@ jobs:
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py \
             cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py cpp/tests/test_cfs_run.py \
             cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py tests/test_sil_trace.py \
-            tests/test_fsw_starters.py -q -n auto -p no:cacheprovider
+            tests/test_fsw_starters.py tests/test_flight_software_in_c.py -q -n auto -p no:cacheprovider
           # The loops with a device's firmware: every library case in C++ and in Python, then the tests with the part in C++.
           python -m pytest cpp/tests/test_native_firmware.py tests/test_fil_bench.py tests/test_fil_closed_loop.py \
             tests/test_fil_monte_carlo.py tests/test_fil_frames.py tests/test_fil_magnetorquer.py tests/test_fil_thrusters.py \
@@ -413,7 +413,7 @@ jobs:
         env:
           SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
         run: |
-          python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py cpp/tests/test_cfs_run.py cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py -q -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py cpp/tests/test_cfs_run.py cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py tests/test_flight_software_in_c.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       - name: The loops with a device's firmware
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}

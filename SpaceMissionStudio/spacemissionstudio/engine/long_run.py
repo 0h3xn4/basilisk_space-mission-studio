@@ -61,6 +61,7 @@ from collections.abc import Callable
 import numpy as np
 
 from ..config import registry
+from ..schema import firmware as firmware_schema
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (LIBRATION_REFERENCE_ATTRIBUTE, SMALL_BODY_CENTRAL_BODIES, SPACE_WEATHER_ATMOSPHERE_MODELS,
@@ -315,6 +316,7 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet | None, f
         # segment starts at the UTC of ET(epoch) + offset, not epoch + offset.
         segment.epoch_utc = time_system.elapsed_to_utc(epoch, [offset_s])[0].isoformat()
         segment.sim_settings.duration_days = length_s / 86400.0  # [day]
+        firmware_schema.cut_to_duration(segment)
         _seed_segment(scenario, segment, index)
         service = service_class(segment, model_base_dir=model_base_dir)
         service.mission_elapsed_offset_s = offset_s  # the solar panels' time in orbit (power.degradation)

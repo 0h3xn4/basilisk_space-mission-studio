@@ -25,6 +25,7 @@ import pytest
 
 from spacemissionstudio.engine.series_names import expected_series_names
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.firmware import cut_to_duration
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
 _TEMPLATE_PATHS = sorted(_TEMPLATES_DIR.glob("*.json"))
@@ -81,6 +82,7 @@ def test_prediction_matches_a_real_run(path, request):
     scenario.mission_sequence = []
     scenario.monte_carlo.enabled = False
     scenario.sim_settings.duration_days = 120.0 / 86400.0  # [day] two minutes
+    cut_to_duration(scenario)
     result = SimulationService(scenario).run()
     assert sorted(result.series) == expected_series_names(scenario)
 

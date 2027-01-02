@@ -126,6 +126,12 @@
     "fly-the-flight-software-in-the-loop": "Fly the flight software in the loop"
    }
   },
+  "docs/user-manual/flight-software-in-c.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 35, Write your flight software in C",
+   "sections": {}
+  },
   "docs/user-manual/idm-cic.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
@@ -159,7 +165,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 38, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 39, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {
     "show-an-ephemeris-as-a-run": "Show an ephemeris as a run"
    }
@@ -207,7 +213,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 39, Manage the reference data, and work offline",
+   "part": "chapter 40, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }

@@ -46,6 +46,7 @@ import numpy as np
 
 from .. import constants
 from ..engine import geodesy, time_system
+from ..schema import firmware as firmware_schema
 from .timebase import TimeBase
 
 #: IAU_EARTH's pole (the IAU WGCCRE report, as NAIF's pck00010.tpc): right
@@ -365,6 +366,7 @@ def planning_scenario(scenario, end_s: float, step_s: float):
             setattr(sc, name, None)
         sc.enable_gravity_gradient = False
     planned.sim_settings.duration_days = (end_s + step_s) / 86400.0  # a step past the end: TDB runs ahead of UTC
+    firmware_schema.cut_to_duration(planned)
     planned.sim_settings.record_interval_s = step_s
     planned.sim_settings.dynamics_task_rate_s = step_s
     return planned

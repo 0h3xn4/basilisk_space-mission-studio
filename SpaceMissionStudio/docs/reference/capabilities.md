@@ -576,6 +576,10 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
   residuals and the criteria as outcomes (`monte-carlo --sil`).
 - Each export includes the host harness and starters for third-party
   flight software in C, C++ and Python. The Python one needs no build.
+- The app can write a complete attitude flight software in C, for the
+  user to change. It has an attitude filter, a detumble, a safe mode and
+  Earth pointing ([how to](../user-manual/flight-software-in-c.md)).
+- A program built in the app can read the sensors of the spacecraft.
 - The exported flight software in the loop reproduces the normal run bit
   for bit.
 
@@ -804,7 +808,7 @@ cursor. The view can show:
   microsatellite, 300 kg and 500 kg small satellites.
 - The satellite gallery: every satellite of the examples with its 3D
   model, to add to a scenario ([how to use it](../user-manual/satellite-gallery.md)).
-- 57 complete example scenarios. Most show one concept each,
+- 58 complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -947,8 +951,9 @@ with GMAT, Orekit, Tudat and other outside programs.
 - **The tests check the claims of the templates again.**
   `tests/test_template_claims.py` runs most of them in Basilisk (03, 04,
   06-08, 10-14, 16, 17, 19-24, 26-48 and 50-57). It checks the headline numbers that
-  their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 57 templates still give
+  their descriptions quote. Template 25 runs in `tests/test_examples.py`,
+  and template 58 flies in `tests/test_flight_software_in_c.py`.
+  `tests/test_golden_outputs.py` checks that all 58 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

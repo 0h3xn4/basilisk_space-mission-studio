@@ -18,7 +18,8 @@
 the four steps of design section 5.2, in one modal dialog (a multi-step
 wizard is the one place for a modal dialog).
 
-1. **What to test**: the attitude flight software of a spacecraft, the
+1. **What to test**: the attitude flight software of a spacecraft (an
+   empty one, or a complete one in C), its control law, the
    reaction wheel interface for its wheels, the magnetorquer interface for
    its torque rods, or the thruster valve interface for its thrusters
    (:func:`..fil.starter.choices`).
@@ -45,6 +46,7 @@ from PySide6.QtWidgets import (QDialog, QFileDialog, QFormLayout, QHBoxLayout, Q
 from . import file_places
 from .background_threads import start_detached
 from .data_table import DataTable, Row
+from .run_worker import failure_text
 from .theme import set_role
 from .value_sheet import ValueSheet
 from .widgets import ComboBox
@@ -54,7 +56,7 @@ TRUST_TEXT = ("The code runs on this computer with your rights. The app isolates
               "but it does not stop the code from reading or writing your files. Build only code that you trust.")
 
 
-class _PortsJob(QThread):
+class PortsJob(QThread):
     """The spacecraft's flight-software ports, for the attitude starter (a short Basilisk run)."""
 
     done = Signal(object)  # the capture, or the reason as text
@@ -71,6 +73,25 @@ class _PortsJob(QThread):
             self.done.emit(ports(self.scenario, self.spacecraft))
         except (ProjectError, ImportError) as exc:
             self.done.emit(str(exc))
+        except Exception as exc:  # noqa: BLE001 -- such as reference data that is not installed: said, never a crashed thread
+            self.done.emit(failure_text(exc))
+
+
+def starter_note(scenario, choice, folder: Path, capture) -> str:
+    """Writes the starter files of ``choice`` into ``folder`` and says what was done. ``capture``: the
+    spacecraft's ports, the reason why there are none, or None for a device."""
+    from ..fil.starter import starter_files, write_starter
+
+    if isinstance(capture, str):
+        return f"No starter files: {capture}"
+    try:
+        written, kept = write_starter(folder, starter_files(choice, capture, scenario))
+    except (OSError, ValueError) as exc:
+        return f"No starter files: {exc}"
+    parts = [f"Wrote {', '.join(written)}." if written else "Wrote nothing."]
+    if kept:
+        parts.append(f"Kept {', '.join(kept)} as it was." if len(kept) == 1 else f"Kept {', '.join(kept)} as they were.")
+    return " ".join(parts)
 
 
 class _CompilerJob(QThread):
@@ -161,6 +182,9 @@ class FirmwareWizard(QDialog):
         self.choice_empty.setWordWrap(True)
         self.choice_empty.setVisible(not self.choices)
         column.addWidget(self.choice_empty)
+        self.choice_note = set_role(QLabel(""), tone="secondary")
+        self.choice_note.setWordWrap(True)
+        column.addWidget(self.choice_note)
         return page
 
     def _step_code(self) -> QWidget:
@@ -270,6 +294,23 @@ class FirmwareWizard(QDialog):
         self.next_button.setVisible(index < len(STEPS) - 1)
         self.create_button.setVisible(index == len(STEPS) - 1)
         self.next_button.setEnabled(bool(self.choices))
+        self.choice_note.setText(self._about_choice())
+        self.choice_note.setVisible(bool(self.choice_note.text()))
+
+    def _about_choice(self) -> str:
+        """What the starter files of the attitude flight software do, and what a complete one needs."""
+        from ..fil.starter import missing_for_complete
+        from ..schema.firmware import ATTITUDE_FSW
+
+        choice = self.choice()
+        if choice is None or choice.kind != ATTITUDE_FSW:
+            return ""
+        if choice.starter:
+            return ("Its starter files are a flight software that flies the spacecraft: an attitude filter, a detumble, "
+                    "a safe mode and Earth pointing, for you to read and change.")
+        missing = missing_for_complete(self.scenario, choice.spacecraft)
+        return (f"Its starter files do nothing yet. For a complete flight software in C, {choice.spacecraft} also needs "
+                f"{' and '.join(missing)}." if missing else "Its starter files do nothing yet: you write the flight software.")
 
     def _on_browse(self) -> None:
         start = str(self.scenario_path.parent) if self.scenario_path is not None else str(file_places.home())
@@ -300,27 +341,14 @@ class FirmwareWizard(QDialog):
             return
         self.starter_button.setEnabled(False)
         self.starter_note.setText("Reading the spacecraft's ports...")
-        job = _PortsJob(self.scenario, choice.spacecraft)
+        job = PortsJob(self.scenario, choice.spacecraft)
         job.done.connect(self._write_starter)
         self._jobs.append(job)
         start_detached(job)
 
     def _write_starter(self, capture) -> None:
-        from ..fil.starter import starter_files, write_starter
-
         self.starter_button.setEnabled(True)
-        if isinstance(capture, str):
-            self.starter_note.setText(f"No starter files: {capture}")
-            return
-        try:
-            written, kept = write_starter(self.folder(), starter_files(self.choice(), capture, self.scenario))
-        except OSError as exc:
-            self.starter_note.setText(f"No starter files: {exc}")
-            return
-        parts = [f"Wrote {', '.join(written)}." if written else "Wrote nothing."]
-        if kept:
-            parts.append(f"Kept {', '.join(kept)} as it was.")
-        self.starter_note.setText(" ".join(parts))
+        self.starter_note.setText(starter_note(self.scenario, self.choice(), self.folder(), capture))
         self._show_files()
 
     def _show_entry_defaults(self) -> None:

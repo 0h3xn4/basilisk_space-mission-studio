@@ -1,0 +1,7418 @@
+{
+  "name": "58 - Your own flight software in C",
+  "epoch_utc": "2030-01-01T00:00:00",
+  "simulation_mode": "full_attitude",
+  "gravity": {
+    "central_body": "earth",
+    "central_body_degree": 10,
+    "third_body_perturbers": [
+      "sun",
+      "moon"
+    ],
+    "polyhedral_gravity": false,
+    "albedo": true
+  },
+  "spacecraft": [
+    {
+      "name": "sat-1",
+      "orbit": {
+        "type": "classical_elements",
+        "semi_major_axis_km": 6928.0,
+        "eccentricity": 0.0,
+        "inclination_deg": 97.59,
+        "raan_deg": 11.53,
+        "arg_periapsis_deg": 0.0,
+        "anomaly_type": "true",
+        "true_anomaly_deg": 0.0,
+        "mean_anomaly_deg": null,
+        "position_km": null,
+        "velocity_km_s": null,
+        "tle_line1": null,
+        "tle_line2": null
+      },
+      "dry_mass_kg": 150.0,
+      "inertia_kg_m2": [
+        27.95827064,
+        -0.07431228889,
+        -0.4529200122,
+        -0.07431228889,
+        27.88905374,
+        0.7433521345,
+        -0.4529200122,
+        0.7433521345,
+        15.10547612
+      ],
+      "center_of_mass_b_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sigma_bn_init": [
+        0.1,
+        0.2,
+        -0.15
+      ],
+      "omega_bn_b_init_rad_s": [
+        0.026179938779914945,
+        -0.03490658503988659,
+        0.017453292519943295
+      ],
+      "enable_drag": true,
+      "drag_coeff": 3.0,
+      "drag_area_m2": 1.0,
+      "enable_srp": true,
+      "srp_coeff": 1.3,
+      "srp_area_m2": 1.0,
+      "facets": [
+        {
+          "name": "bus: +x",
+          "area_m2": 0.8,
+          "normal_b": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "location_b": [
+            0.4,
+            0.0,
+            0.0
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -x",
+          "area_m2": 0.8,
+          "normal_b": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "location_b": [
+            -0.4,
+            0.0,
+            0.0
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: +y",
+          "area_m2": 0.8,
+          "normal_b": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "location_b": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -y",
+          "area_m2": 0.8,
+          "normal_b": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "location_b": [
+            0.0,
+            -0.4,
+            0.0
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: +z",
+          "area_m2": 0.6400000000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            0.5
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -z",
+          "area_m2": 0.6400000000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            -0.5
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        }
+      ],
+      "enable_gravity_gradient": false,
+      "sensors": [
+        {
+          "kind": "star_tracker",
+          "name": "st-1",
+          "params": {
+            "noise_arcsec": 8.0
+          }
+        },
+        {
+          "kind": "imu",
+          "name": "imu-1",
+          "params": {
+            "gyro_noise_rad_s": 1.5e-06,
+            "gyro_bias_rad_s": [
+              2e-05,
+              -1.5e-05,
+              1e-05
+            ]
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-1",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-2",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-3",
+          "params": {
+            "nHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-4",
+          "params": {
+            "nHat_B": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-5",
+          "params": {
+            "nHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-6",
+          "params": {
+            "nHat_B": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "fov_deg": 170.0,
+            "noise_std": 0.01
+          }
+        },
+        {
+          "kind": "magnetometer",
+          "name": "mag-1",
+          "params": {
+            "noise_std_tesla": [
+              1.18e-09,
+              1.18e-09,
+              1.18e-09
+            ]
+          }
+        }
+      ],
+      "actuators": [
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-1",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-2",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-3",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-4",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtq-x",
+          "params": {
+            "gtHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtq-y",
+          "params": {
+            "gtHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtq-z",
+          "params": {
+            "gtHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        }
+      ],
+      "fsw_mode": "hillPoint",
+      "fsw_params": {},
+      "control_params": {},
+      "power": {
+        "panel_area_m2": 0.3,
+        "panel_efficiency": 0.28,
+        "panel_normal_b": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "bus_idle_power_w": 35.0,
+        "battery_capacity_wh": 150.0,
+        "battery_initial_soc": 0.8
+      },
+      "rf_link": null,
+      "comms_pointing": null,
+      "data_handling": null,
+      "solar_arrays": [],
+      "station_keeping": null,
+      "geo_station_keeping": null,
+      "phasing_keeping": null,
+      "roe_formation": null,
+      "optical_navigation": null,
+      "landmark_navigation": null,
+      "constant_thrust": null,
+      "momentum_dumping": null,
+      "magnetic_momentum_management": {
+        "wheel_speed_biases_rad_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c_gain": 0.003
+      },
+      "navigation_error": {
+        "attitude_step_deg": 0.00222,
+        "attitude_bound_deg": 0.00667,
+        "rate_step_deg_s": 8.59e-05,
+        "rate_bound_deg_s": 0.0002578,
+        "sun_step_deg": 0.1,
+        "sun_bound_deg": 0.9,
+        "position_step_m": 1.0,
+        "position_bound_m": 10.0,
+        "velocity_step_m_s": 0.01,
+        "velocity_bound_m_s": 0.1,
+        "seed": 7
+      },
+      "fuel_tank": null,
+      "propellant_budget": null,
+      "model": {
+        "parts": [
+          {
+            "name": "bus",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.8,
+              "y": 0.8,
+              "z": 1.0
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 38.6,
+            "distribution": "shell",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "shelf +z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.71,
+              "y": 0.71,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.23
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 2.62,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "shelf -z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.71,
+              "y": 0.71,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.23
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 2.62,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "corner post 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.022,
+              "y": 0.022,
+              "z": 0.96
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.369,
+              0.369,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "corner post 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.022,
+              "y": 0.022,
+              "z": 0.96
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.369,
+              0.369,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "corner post 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.022,
+              "y": 0.022,
+              "z": 0.96
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.369,
+              -0.369,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "corner post 4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.022,
+              "y": 0.022,
+              "z": 0.96
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.369,
+              -0.369,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "ring interface plate",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.44,
+              "height": 0.012
+            },
+            "sides": 8,
+            "segments": 40,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.472
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 3.8,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "separation ring",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.4,
+              "height": 0.025
+            },
+            "sides": 8,
+            "segments": 40,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.519
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 0.67,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "separation ring opening",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.355,
+              "height": 0.002
+            },
+            "sides": 8,
+            "segments": 40,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.5322
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "structure"
+          },
+          {
+            "name": "blanket +x top",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4042,
+              0.0,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +x middle",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.448
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4042,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.774,
+              0.581,
+              0.211
+            ],
+            "visible": true,
+            "mass_kg": 0.207,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +x bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4042,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.836,
+              0.627,
+              0.228
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -x top",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4042,
+              0.0,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -x middle",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.448
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4042,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.774,
+              0.581,
+              0.211
+            ],
+            "visible": true,
+            "mass_kg": 0.207,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -x bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0036,
+              "y": 0.77,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4042,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.836,
+              0.627,
+              0.228
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +y top",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.4042,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +y middle",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.448
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.4042,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.774,
+              0.581,
+              0.211
+            ],
+            "visible": true,
+            "mass_kg": 0.207,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +y bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.4042,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.836,
+              0.627,
+              0.228
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -y top",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.4042,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -y middle",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.448
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.4042,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.774,
+              0.581,
+              0.211
+            ],
+            "visible": true,
+            "mass_kg": 0.207,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -y bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.0036,
+              "z": 0.258
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.4042,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.836,
+              0.627,
+              0.228
+            ],
+            "visible": true,
+            "mass_kg": 0.119,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket +z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.77,
+              "z": 0.0036
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.5042
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.356,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "blanket -z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.77,
+              "y": 0.77,
+              "z": 0.0036
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.5042
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.356,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x top",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.004,
+              "y": 0.6,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4081,
+              0.0,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.234,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x top seam 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              -0.15,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x top seam 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              0.0,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x top seam 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              0.15,
+              0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.004,
+              "y": 0.6,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4081,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.234,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x bottom seam 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              -0.15,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x bottom seam 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator -x bottom seam 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4105,
+              0.15,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator +x bottom",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.004,
+              "y": 0.6,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4081,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.234,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator +x bottom seam 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4105,
+              -0.15,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator +x bottom seam 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4105,
+              0.0,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "radiator +x bottom seam 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0008,
+              "y": 0.003,
+              "z": 0.2295
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4105,
+              0.15,
+              -0.365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "heat pipe +z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.03,
+              "y": 0.71,
+              "z": 0.012
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.31,
+              0.0,
+              0.2135
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.495,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "heat pipe -z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.03,
+              "y": 0.71,
+              "z": 0.012
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.31,
+              0.0,
+              -0.2135
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.495,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "thermal",
+            "group": "thermal control"
+          },
+          {
+            "name": "star tracker bracket",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.045,
+              "y": 0.1,
+              "z": 0.1
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.429,
+              0.24,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.195,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "star tracker",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.092,
+              "height": 0.068
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4835,
+              0.24,
+              -0.036
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 0.313,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "star tracker baffle",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.105,
+              "height": 0.06
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.5219,
+              0.24,
+              -0.0872
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.08,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "star tracker baffle mouth",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.125,
+              "height": 0.105
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.5711,
+              0.24,
+              -0.1528
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.162,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "star tracker aperture",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.113,
+              "height": 0.002
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.6029,
+              0.24,
+              -0.1952
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-1 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              0.355,
+              0.5115
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              0.355,
+              0.5205
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-2 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              -0.355,
+              -0.5115
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              -0.355,
+              -0.5205
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-3 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4115,
+              -0.355,
+              0.455
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4205,
+              -0.355,
+              0.455
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-4 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4115,
+              0.355,
+              0.455
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-4",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4205,
+              0.355,
+              0.455
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-5 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.355,
+              0.4115,
+              -0.455
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-5",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.355,
+              0.4205,
+              -0.455
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-6 base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              -0.4115,
+              -0.455
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "css-6",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.355,
+              -0.4205,
+              -0.455
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "magnetometer boom root",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.034,
+              "height": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.33,
+              -0.4215,
+              0.0
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "magnetometer boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.016,
+              "height": 0.5
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.33,
+              -0.6865,
+              0.0
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.08,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "magnetometer",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.05,
+              "y": 0.07,
+              "z": 0.05
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.33,
+              -0.9715,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.12,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "S-band patch ground plane",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.13,
+              "y": 0.13,
+              "z": 0.004
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              0.0,
+              -0.5085
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "S-band patch",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.08,
+              "height": 0.006
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              0.0,
+              -0.5135
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "GNSS antenna",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.075,
+              "height": 0.018
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.3,
+              0.0,
+              -0.5155
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "OBC",
+            "group": "power and data"
+          },
+          {
+            "name": "skin connector 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.012,
+              "y": 0.05,
+              "z": 0.11
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4125,
+              -0.24,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "skin connector 1 pins",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.003,
+              "y": 0.028,
+              "z": 0.085
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.42,
+              -0.24,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "skin connector 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.012,
+              "y": 0.05,
+              "z": 0.11
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4125,
+              -0.16,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "skin connector 2 pins",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.003,
+              "y": 0.028,
+              "z": 0.085
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.42,
+              -0.16,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "harness 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.572,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.366,
+              0.0,
+              0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.572,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.366,
+              0.0,
+              0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.572,
+              "y": 0.02,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.366,
+              0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.572,
+              "y": 0.02,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.366,
+              0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.572,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.366,
+              0.0,
+              -0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.572,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.366,
+              0.0,
+              -0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 7",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.572,
+              "y": 0.02,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.366,
+              -0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 8",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.572,
+              "y": 0.02,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.366,
+              -0.252
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 1.007,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 9",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.02,
+              "z": 0.48
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.366,
+              0.316,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.845,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "harness 10",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.02,
+              "y": 0.02,
+              "z": 0.48
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.366,
+              -0.316,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.845,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "harness",
+            "group": "harness"
+          },
+          {
+            "name": "body array -x",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.234375,
+              "y": 0.64,
+              "z": 0.012
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.283,
+              0.0,
+              0.5122
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.54,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              -0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              -0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              -0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 1f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.339835937,
+              0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              -0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              -0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              -0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array -x cells 2f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.226164062,
+              0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.234375,
+              "y": 0.64,
+              "z": 0.012
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.283,
+              0.0,
+              0.5122
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.54,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              -0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              -0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              -0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.226164062,
+              0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              -0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              -0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              -0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              0.051733333,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              0.1552,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 2f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.108671875,
+              "y": 0.097466667,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.339835937,
+              0.258666667,
+              0.5214
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "ultraviolet telescope 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.180184995,
+              "height": 0.198203494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.122525797,
+              0.599101747
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 5.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 1 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.192184995,
+              "height": 0.014
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.122525797,
+              0.695203494
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 1 filter",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.144147996,
+              "height": 0.002
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.122525797,
+              0.703703494
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.8,
+              0.62,
+              0.22
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 1 door",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.180184995,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.248655293,
+              0.782890442
+            ],
+            "rotation_deg": [
+              70.114834886,
+              -180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 1 optics",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.170184995,
+              "height": 0.22
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.122525797,
+              0.37
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 9.36,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.180184995,
+              "height": 0.198203494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.122525797,
+              0.599101747
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 5.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 2 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.192184995,
+              "height": 0.014
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.122525797,
+              0.695203494
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 2 filter",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.144147996,
+              "height": 0.002
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.122525797,
+              0.703703494
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.8,
+              0.62,
+              0.22
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 2 door",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.180184995,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.248655293,
+              0.782890442
+            ],
+            "rotation_deg": [
+              -70.114834886,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "ultraviolet telescope 2 optics",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.170184995,
+              "height": 0.22
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.122525797,
+              0.37
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 9.36,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "X-ray monitor",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.09,
+              "z": 0.07
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.342618294,
+              0.5415
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 1.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "X-ray monitor window 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.004
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.035,
+              -0.342618294,
+              0.5785
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "X-ray monitor window 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.004
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.342618294,
+              0.5785
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "X-ray monitor window 3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.022,
+              "height": 0.004
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.035,
+              -0.342618294,
+              0.5785
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "propellant tank",
+            "shape": "sphere",
+            "dimensions_m": {
+              "diameter": 0.327
+            },
+            "sides": 8,
+            "segments": 24,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 2.5,
+            "distribution": "shell",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "propellant tank ring",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.357,
+              "height": 0.02
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 1.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 1 flange",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.052,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.28,
+              -0.5105
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 1 chamber",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.04
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.28,
+              -0.5345
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.29,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 1",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.03,
+              "height": 0.055
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.28,
+              -0.562
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 2 flange",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.052,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              0.28,
+              -0.5105
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 2 chamber",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.04
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              0.28,
+              -0.5345
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.29,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 2",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.03,
+              "height": 0.055
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              0.28,
+              -0.562
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 3 flange",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.052,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.5105
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 3 chamber",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.04
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.5345
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.29,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 3",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.03,
+              "height": 0.055
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.562
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 4 flange",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.052,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              -0.28,
+              -0.5105
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 4 chamber",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.04
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              -0.28,
+              -0.5345
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.29,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "thruster 4",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.03,
+              "height": 0.055
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              -0.28,
+              -0.562
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "Sun instruments electronics",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.26,
+              "y": 0.2,
+              "z": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.04,
+              0.03,
+              -0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 15.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "payload",
+            "group": "payload"
+          },
+          {
+            "name": "PCDU",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.147,
+              "y": 0.249,
+              "z": 0.123
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.18,
+              0.02,
+              -0.3015
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "power and data"
+          },
+          {
+            "name": "reaction wheel 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.2,
+              "height": 0.05494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.24,
+              -0.18,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              -35.264389683,
+              45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 3.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 1 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.15,
+              "height": 0.067
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.24,
+              -0.18,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              -35.264389683,
+              45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.2,
+              "height": 0.05494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.01,
+              0.24,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              -35.264389683,
+              -45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 3.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 2 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.15,
+              "height": 0.067
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.01,
+              0.24,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              -35.264389683,
+              -45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.2,
+              "height": 0.05494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.01,
+              -0.18,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              35.264389683,
+              -45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 3.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 3 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.15,
+              "height": 0.067
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.01,
+              -0.18,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              35.264389683,
+              -45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 4",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.2,
+              "height": 0.05494
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.22,
+              0.24,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              35.264389683,
+              45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 3.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "reaction wheel 4 rim",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.15,
+              "height": 0.067
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.22,
+              0.24,
+              -0.340990892
+            ],
+            "rotation_deg": [
+              35.264389683,
+              45.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "propellant feed plate",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.22,
+              "y": 0.16,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.24,
+              -0.2,
+              -0.28
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 2.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion",
+            "group": "propulsion"
+          },
+          {
+            "name": "battery 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.144,
+              "y": 0.147,
+              "z": 0.086
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.18,
+              0.23,
+              -0.283
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "battery"
+          },
+          {
+            "name": "battery 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.144,
+              "y": 0.147,
+              "z": 0.086
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.26,
+              0.01,
+              -0.283
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.88,
+              0.66,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "battery"
+          },
+          {
+            "name": "OBC",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.18,
+              "y": 0.205,
+              "z": 0.05
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.19,
+              -0.17,
+              0.265
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "OBC",
+            "group": "power and data"
+          },
+          {
+            "name": "S-band transceiver",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.095,
+              "y": 0.16,
+              "z": 0.06
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              0.01,
+              -0.425
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 1.45,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "comms",
+            "group": "power and data"
+          },
+          {
+            "name": "IMU",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.1,
+              "z": 0.09
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              -0.03,
+              -0.41
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.8,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "torque rod x",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.25,
+              "y": 0.035,
+              "z": 0.035
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.16,
+              0.0,
+              0.4375
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "torque rod y",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.25,
+              "y": 0.035,
+              "z": 0.035
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.2575
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "torque rod z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.035,
+              "y": 0.035,
+              "z": 0.25
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.21,
+              -0.081
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.42,
+              0.24
+            ],
+            "visible": true,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "star tracker electronics",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.1,
+              "z": 0.04
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.28,
+              0.26
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 0.45,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "ADCS",
+            "group": "attitude control"
+          },
+          {
+            "name": "GNSS receiver",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.08,
+              "z": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.15,
+              0.27,
+              -0.44
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 0.25,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "OBC",
+            "group": "power and data"
+          },
+          {
+            "name": "trim mass 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.014999675,
+              "y": 0.075,
+              "z": 0.075
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.348,
+              0.3105,
+              0.4105
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.662329417,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "trim masses"
+          },
+          {
+            "name": "trim mass 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.017712487,
+              "y": 0.075,
+              "z": 0.075
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.348,
+              -0.3105,
+              -0.4105
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.782116991,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "trim masses"
+          },
+          {
+            "name": "trim mass 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.017318193,
+              "y": 0.075,
+              "z": 0.075
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.348,
+              0.3105,
+              -0.4105
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.764706445,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "trim masses"
+          },
+          {
+            "name": "trim mass 4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.017910197,
+              "y": 0.075,
+              "z": 0.075
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.348,
+              -0.3105,
+              0.4105
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.790847147,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "structure",
+            "group": "trim masses"
+          }
+        ],
+        "meshes": [],
+        "mass_properties_source": "computed",
+        "mass_properties": null,
+        "apply_mass_properties": true,
+        "apply_facets": true,
+        "groups": [
+          {
+            "name": "structure",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "thermal control",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "power and data",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "battery",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "attitude control",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "harness",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "solar array",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "payload",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "propulsion",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "name": "trim masses",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "joints": [
+          {
+            "name": "magnetometer boom",
+            "parts": [
+              "magnetometer boom",
+              "magnetometer"
+            ],
+            "origin_b_m": [
+              0.33,
+              -0.455,
+              0.0
+            ],
+            "axis_b": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "angle_deg": 0.0,
+            "stowed_angle_deg": 90.0,
+            "min_deg": -180.0,
+            "max_deg": 180.0
+          }
+        ]
+      }
+    }
+  ],
+  "ground_stations": [],
+  "space_weather": {
+    "source": "bundled",
+    "local_file_path": null,
+    "cache_dir": null,
+    "atmosphere_model": "nrlmsise00",
+    "forecast_percentile": 50.0,
+    "msfc_file_path": null
+  },
+  "sim_settings": {
+    "duration_days": 0.105,
+    "dynamics_task_rate_s": 1.0,
+    "integrator": "rkf78",
+    "record_interval_s": 0.0,
+    "seed": 0
+  },
+  "monte_carlo": {
+    "enabled": false,
+    "num_runs": 10,
+    "thread_count": 1,
+    "verbose": false,
+    "dispersions": []
+  },
+  "mission_sequence": [],
+  "fsw_exports": [],
+  "description": "A satellite that your own flight software in C flies. The app writes the code for you: it stops the tumble after the separation with the torque rods, turns the solar cells to the Sun, points at the Earth on command, and goes back to the Sun when the star tracker fails.\n\nFly it:\n- Save the scenario. Then, in Software \u203a Firmware, click Create Starter Files, Build and Fly in SIL Mode... The app needs a C compiler on your computer.\n- Run on its own uses the app's flight software, not the C code.\n\nWhat to look at, in Software \u203a SIL runs, tab Residuals, under Flight software:\n- Debug value mode: 0 (detumble) until 39 min, then 1 (Sun), 2 (Earth) at 60 min, 1 at 91 min when the star tracker has failed for a minute, and 2 again at 120 min.\n- Debug value target_error_deg: below 0.1 deg 10 min after the first command to point at the Earth.\n- The three pass or fail criteria at the top: the pointing error stays below 0.02 deg, the limit is 0.1 deg.\n\nTry changing:\n- mission_config.h, SLEW_RATE_MAX_RAD_S to 0.0105, then Build: the turn to the Earth takes 5 min.\n- mission_config.h, DETUMBLE_END_RAD_S to 0.01745: the detumble ends after 21 min, and the wheels take the rest, up to 360 RPM instead of 62.\n- Software \u203a SIL criteria, without the fault: it keeps pointing at the Earth.\n\nThe code is a simple, readable example. It is not qualified flight software.",
+  "schema_version": 49,
+  "firmware": {
+    "version": 1,
+    "projects": [
+      {
+        "id": "sat-1-fsw",
+        "name": "Flight software in C",
+        "interface": {
+          "kind": "attitude_fsw",
+          "version": 1
+        },
+        "spacecraft": "sat-1",
+        "source": {
+          "folder": "flight-software-c"
+        }
+      }
+    ],
+    "sil": [
+      {
+        "spacecraft": "sat-1",
+        "criteria": [
+          {
+            "metric": "max_abs",
+            "signal": "pointing_error_deg",
+            "comparator": "<=",
+            "limit": 0.1,
+            "unit": "deg",
+            "window": [
+              4500.0,
+              5400.0
+            ]
+          },
+          {
+            "metric": "max_abs",
+            "signal": "pointing_error_deg",
+            "comparator": "<=",
+            "limit": 0.1,
+            "unit": "deg",
+            "window": [
+              8100.0,
+              9000.0
+            ]
+          },
+          {
+            "metric": "max_abs",
+            "signal": "wheel_speed_fraction",
+            "comparator": "<=",
+            "limit": 0.5,
+            "unit": "-"
+          }
+        ],
+        "requirement": "Points at the Earth to 0.1 deg, also after the star tracker has failed",
+        "faults": [
+          {
+            "kind": "dropped",
+            "signal": "st_1_sensorOutMsg",
+            "start_s": 5400.0,
+            "end_s": 6300.0
+          }
+        ],
+        "commands": [
+          {
+            "time_s": 3600.0,
+            "name": "set_mode",
+            "arguments": [
+              2.0
+            ]
+          },
+          {
+            "time_s": 7200.0,
+            "name": "set_mode",
+            "arguments": [
+              2.0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

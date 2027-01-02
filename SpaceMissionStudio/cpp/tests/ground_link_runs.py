@@ -34,6 +34,7 @@ from spacemissionstudio.engine.service import SimulationService
 from spacemissionstudio.ground_link.events import LINK_STATUS_APID
 from spacemissionstudio.ground_link.session import ADDRESS
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.firmware import cut_to_duration
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
 
@@ -184,6 +185,7 @@ def scenario(number: str, steps: int):
     found.sim_settings.duration_days = steps * found.sim_settings.dynamics_task_rate_s / 86400.0  # [day]
     found.sim_settings.record_interval_s = 0.0  # [s]
     found.mission_sequence = []
+    cut_to_duration(found)
     return found
 
 

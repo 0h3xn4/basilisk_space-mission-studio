@@ -62,6 +62,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..engine import control_gains, designed_controller
+from ..schema import firmware as firmware_schema
 from ..schema.arms import all_segments
 
 #: The error must fall to this fraction of the first window's largest in the last window.
@@ -352,6 +353,7 @@ def _kicked(scenario, name: str, duration_s: float, responses) -> object:
     """A copy of ``scenario`` that lasts ``duration_s`` and gives ``name`` the kick."""
     copied = copy.deepcopy(scenario)
     copied.sim_settings.duration_days = duration_s / 86400.0
+    firmware_schema.cut_to_duration(copied)
     sc = next(s for s in copied.spacecraft if s.name == name)
     kick = {r.axis: KICK_ANGLE_RAD * r.natural_frequency_rad_s for r in responses}  # [rad/s]
     sc.omega_bn_b_init_rad_s = [float(w) + kick.get(axis, 0.0) for w, axis in zip(sc.omega_bn_b_init_rad_s, "xyz")]

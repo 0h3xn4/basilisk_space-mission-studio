@@ -4,6 +4,10 @@ Export a spacecraft's attitude flight software as a C project. Or fly
 the simulation with a flight-software program of your own (software in
 the loop, SIL).
 
+To start from a complete flight software in C that the app writes for
+your spacecraft, see
+[Write your flight software in C](flight-software-in-c.md).
+
 ## Choose the modules and pointing modes
 
 By default, a spacecraft flies the app's own chain. **Software › Modules
@@ -254,5 +258,6 @@ a run with `--trace-dir DIR`.
 
 ---
 
-**Next:** [Attitude and hardware](attitude-and-hardware.md) ·
+**Next:** [Write your flight software in C](flight-software-in-c.md) ·
+[Attitude and hardware](attitude-and-hardware.md) ·
 [Use the command line](command-line.md)

@@ -56,6 +56,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..schema import firmware as firmware_schema
 from .contract import SEVERITIES
 
 COMPARATORS = {"<=": np.less_equal, "<": np.less, ">=": np.greater_equal, ">": np.greater, "==": np.equal}
@@ -222,6 +223,7 @@ def run_until(scenario, spacecraft: str, binary: str | Path, until_s: float | No
             raise ValueError("until_s must be a time above 0 s")
         scenario = copy.deepcopy(scenario)
         scenario.sim_settings.duration_days = min(scenario.sim_settings.duration_days, until_s / 86400.0)
+        firmware_schema.cut_to_duration(scenario)
     options = replace(options, binary=str(binary)) if options is not None else SilOptions(str(binary))
     result, report = run_sil(scenario, spacecraft, options, model_base_dir)
     return sil_run(scenario, spacecraft, result, report)

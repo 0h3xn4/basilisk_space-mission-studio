@@ -94,17 +94,24 @@ def closure(repo: Path, blobs: dict):
         path = todo.pop()
         if path in wanted:
             continue
-        if path not in blobs:
+        own = PACKAGE_DIR / path  # a module of the app's own (app_modules): not copied, but what it includes is
+        if path.startswith("app_modules/"):
+            wanted.add(path)
+        elif path not in blobs:
             raise SystemExit(f"{path} is not in Basilisk {BASILISK_REVISION}")
         wanted.add(path)
         if path.endswith(".in"):
             continue
-        text = _git(repo, "show", f"{BASILISK_REVISION}:src/{path}").decode("utf-8", "replace")
+        text = (own.read_text(encoding="utf-8") if path.startswith("app_modules/") else
+                _git(repo, "show", f"{BASILISK_REVISION}:src/{path}").decode("utf-8", "replace"))
         for include in _INCLUDE.findall(text):
             generated = _C_MSG.search(include)
             if generated:
                 message_types.add(generated.group(1))
                 todo.append(f"architecture/msgPayloadDefC/{generated.group(1)}MsgPayload.h")
+                continue
+            if (PACKAGE_DIR / "app_modules" / include).is_file():
+                todo.append(f"app_modules/{include}")
                 continue
             for candidate in (include, f"{path.rsplit('/', 1)[0]}/{include}"):
                 if candidate in blobs:
@@ -117,7 +124,7 @@ def closure(repo: Path, blobs: dict):
                 if include in _STANDARD_HEADERS:
                     continue
                 raise SystemExit(f"{path}: cannot resolve #include \"{include}\"")
-    return sorted(wanted), sorted(message_types)
+    return sorted(path for path in wanted if not path.startswith("app_modules/")), sorted(message_types)
 
 
 def main(argv=None) -> int:
