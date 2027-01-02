@@ -5,6 +5,9 @@ This audit checks the app as it is on `develop` (after pull request #48) against
 **no UI code has changed yet**. Work starts after approval of the decisions at the
 end.
 
+This page is a record of October 2026: the changes came after it, and
+[`DESIGN.md`](DESIGN.md) describes the app of today.
+
 It builds on the earlier audits ([`ux_audit.md`](ux_audit.md),
 [`ux_guidelines_gap.md`](ux_guidelines_gap.md)), which checked an older set of
 guidelines. Most of what those found has been fixed; this audit covers what the new

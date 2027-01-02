@@ -97,13 +97,13 @@ keys. **Exports › All exports** lists each export and where you make it.
 | File | Format | Where in the app, and the command |
 |---|---|---|
 | Scenario | JSON (`.json`) | **File › Open...** (`Ctrl+O`); every command |
-| TLE | Two lines of text, pasted | The spacecraft dialog, **Orbit** |
-| Orbit messages | CCSDS OPM, OMM (KVN text) | The spacecraft dialog, **Orbit › Import CCSDS OPM/OMM...**; `ccsds-import` |
+| TLE | Two lines of text, pasted | The **Orbit** page of the spacecraft |
+| Orbit messages | CCSDS OPM, OMM (KVN text) | The **Orbit** page of the spacecraft, **Import CCSDS OPM/OMM...**; `ccsds-import` |
 | Orbit messages to check | CCSDS OPM, OMM, OEM (KVN text) | **Tools › Check a CCSDS file...**; `ccsds-validate` |
 | Space weather | CelesTrak CSV or TXT | **Reference data** window, **Import file...**; **Scenario › Environment** |
 | Solar activity prediction | NASA MSFC table (`.txt`) | **Scenario › Environment** |
 | Earth orientation | NAIF Earth PCK (`.bpc`, `.cmt`) | **Reference data** window, **Import file...**; `earth-orientation --import` |
-| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`), STL, glTF (`.gltf`, `.glb`), STEP (`.step`, `.stp`, with the optional STEP reader) | 3D model editor, **Import mesh...** |
+| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`), STL, glTF (`.gltf`, `.glb`), STEP (`.step`, `.stp`, with the optional STEP reader), Nastran (`.bdf`, `.nas`) | 3D model editor, **Import mesh...** |
 | Mass properties | JSON or CSV | 3D model editor, **Mass properties**, **Import file...** |
 | IDM-CIC model | `.idm` (IDM-CIC is © CNES; read only) | 3D model editor, **Import IDM-CIC model...**; `idm-import`, `idm-info` |
 | Flight software | A program that follows the SIL contract | A run in **SIL** mode; `sil --binary` |
@@ -111,8 +111,11 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Atmosphere gases data | ITU-R P.676-13 Part 1 (`.txt`) | **Reference data** window, **Import file...**; `gaseous-attenuation --import` |
 | Trapped electron maps | NASA AE8 (`ae8min.asc` and `ae8max.asc`) | **Reference data** window, **Import file...**; `radiation-maps --import` |
 | Small-body ephemeris | NAIF `eros_1900_2100.bsp` | **Reference data** window, **Import file...**; `small-bodies --import` |
+| Planet positions | NAIF `de440.bsp` | **Reference data** window, **Import file...**; `ephemeris --import` |
 | Plugins | Python packages with the entry point `spacemissionstudio.models` | At start ([Plugins](user-manual/plugins.md)) |
-| Reproduction bundle | A folder from `run --bundle` | `reproduce` |
+| Ephemeris to show as a run | CCSDS OEM (KVN text) | **File › Open ephemeris as run...** |
+| Project | `.smsproj` | **File › Import project...**; `project import` |
+| Reproduction bundle | A folder from `run --bundle` | **File › Reproduce a bundle...**; `reproduce` |
 
 **The app writes:**
 
@@ -137,6 +140,12 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Operations plan and products | JSON; CSV, iCalendar, CCSDS OEM and AEM, Markdown | **Run › Plan › Save plan...**, **Run › Plan › Export...** |
 | Change history | `mission.history.jsonl` beside `mission.json` | Each save; **File › Change History...** |
 | Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
+| TLE | The two lines | **Orbit › TLE from a run › Save TLE...**; `make-tle --out` |
+| Scenario as a script | Python (`.py`) | **File › Export script...**; `export-script` |
+| Project | `.smsproj` | **File › Export project...**; `project export` |
+| Ground link files | XTCE, Yamcs, AIT-Core | **Run › Run**, **Ground link**, **Write files...**; `ground-link files` |
+| NASA cFS files | C headers, tables, XTCE | **Run › Run**, **NASA cFS**, **Write files for cFS...**; `cfs files` |
+| 3D View | PNG: one image or numbered frames | **Results › 3D View**; `snapshot` |
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl`, or glTF | 3D model editor, **Export mesh...**; `model --export-obj`, `model --export-gltf` |

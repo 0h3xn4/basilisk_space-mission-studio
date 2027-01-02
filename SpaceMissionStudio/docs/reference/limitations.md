@@ -480,8 +480,8 @@ item was checked against Basilisk's own source.
 
 ## Orbit knowledge
 
-* **Orbit › Orbit knowledge is an estimate of what is possible, not an
-  orbit determination.** It has the noise, the passes, a range bias and
+* **Orbit › Orbit knowledge** is an estimate of what is possible, not an
+  orbit determination. It has the noise, the passes, a range bias and
   the error of the drag. It leaves out errors of the stations, the clocks,
   the air and the burns. It is for orbits around the Earth. See
   [Orbit knowledge](../models/orbit-knowledge.md).

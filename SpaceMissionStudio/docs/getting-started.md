@@ -175,7 +175,7 @@ as `OK`. The second command downloads the measured Earth orientation
 files (36 MB). It ends with a line like this one:
 
 ```text
-Earth-fixed frame: ITRF93; high accuracy until 2026-12-18, predicted after.
+Earth-fixed frame: ITRF93; high accuracy until 2027-03-12, predicted after.
 ```
 
 The date changes with each update. Without these files, runs use a
@@ -200,6 +200,9 @@ Type this command. It needs no Basilisk:
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
 OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 49, epoch 2030-01-01T08:30:00
 ```
+
+A `WARNING` about the Earth orientation can follow. It is normal: the
+mission starts after the end of the measured data.
 
 Then start the GUI: from the application menu, or with
 `spacemissionstudio gui`. Check these items:
@@ -235,7 +238,7 @@ The run is one day, with a ground station in Berlin.
 
 ```console
 $ spacemissionstudio run spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json --out-dir out
-Running '22 - Starter: your first LEO satellite' (1 spacecraft, 1.0 day(s), rkf78)...
+Running '22 - Starter: your first LEO satellite' (1 spacecraft, 1 day(s), rkf78)...
 Wrote 20 result file(s) to out:
   berlin-gs.access_to_my-sat.azimuth: out/berlin-gs.access_to_my-sat.azimuth.csv
   ...

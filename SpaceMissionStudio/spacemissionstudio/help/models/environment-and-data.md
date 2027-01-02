@@ -182,8 +182,8 @@ radiation pressure. It needs
   spacecraft applies it (`{sc}EarthRadiationPressureForce`).
 - **The series.** `{sc}.earth_radiation.flux` gives the module's albedo
   and infrared fluxes [W/m^2], and `{sc}.earth_radiation.force_N` the
-  force applied [N], inertial frame. Results › Orbit › Earth radiation
-  pressure plots both.
+  force applied [N], inertial frame. **Results › Plots** shows both, in
+  the group **Orbit**, as **Earth radiation pressure**.
 - **The size.** Template 22 (550 km, an area to mass ratio of
   0.01 m^2/kg) gets a mean of 1.34e-8 m/s^2, 36 % of its mean solar
   pressure. Vielberg and Kusche (2020) give about 1.4e-8 against

@@ -26,7 +26,7 @@ python3 examples/monte_carlo_spread.py --runs 20 --archive mc_out
 | [`build_a_scenario.py`](build_a_scenario.py) | A scenario made from the schema's dataclasses: an orbit, a spacecraft, a ground station. The script validates it, saves it as JSON and prints the summary of **Scenario › Overview**. With `--hardware`, the spacecraft is the 150 kg microsatellite preset with its sensors, wheels, torque rods and power, in full attitude. | No | 1 s |
 | [`run_a_template.py`](run_a_template.py) | A run of a template (or of your own file), and its results: time series, events (passes, eclipses), CSV export | Yes | 5 to 10 s |
 | [`hohmann_transfer.py`](hohmann_transfer.py) | A Mission Sequence in code: burn, coast to apoapsis, burn again. The script compares the result with the textbook Hohmann transfer. | Yes | 5 s |
-| [`altitude_lifetime_sweep.py`](altitude_lifetime_sweep.py) | A parameter sweep: the orbital lifetime at several altitudes, with real solar activity, against the 5-year disposal rule (in the app: **End of Life › Lifetime against altitude**) | Yes | About a minute |
+| [`altitude_lifetime_sweep.py`](altitude_lifetime_sweep.py) | A parameter sweep: the orbital lifetime at several altitudes, with real solar activity, against the 5-year disposal rule (in the app: **Orbit › Lifetime and disposal**, **Lifetime against altitude**) | Yes | About a minute |
 | [`monte_carlo_spread.py`](monte_carlo_spread.py) | The Monte Carlo batch of template 25, and its summary: the spread along, across and out of the orbit, day by day (as in **Results › Monte Carlo**) | Yes | 2 to 3 minutes |
 
 The times are from a 4-core Linux computer. A slower computer needs more
@@ -60,7 +60,7 @@ series, then the events:
 
 ```text
 event: pass over berlin-gs (my-sat) 10.2-18.2 min
-event: eclipse (umbra) (my-sat) 23.2-58.2 min
+event: eclipse (umbra) (my-sat) 23.0-58.0 min
 ...
 my-sat: distance from Earth's centre 6920.4-6928.5 km
 ```
@@ -91,10 +91,10 @@ Final orbit: altitude 699.69 to 700.31 km (target 700 km)
 random but repeatable:
 
 ```text
-20 runs; drag coefficients drawn between 2.22 and 2.98
-day  1.00: 1-sigma   150.2 km along track,  1.03 km radial,  0.70 km cross-track
-day  2.00: 1-sigma   298.7 km along track,  1.32 km radial,  1.38 km cross-track
-day  3.00: 1-sigma   447.9 km along track,  0.78 km radial,  2.00 km cross-track
+20 runs; drag coefficients drawn between 2.21 and 2.99
+day  1.00: 1-sigma   150.1 km along track,  1.03 km radial,  0.70 km cross-track
+day  2.00: 1-sigma   298.2 km along track,  1.32 km radial,  1.37 km cross-track
+day  3.00: 1-sigma   446.7 km along track,  0.78 km radial,  2.00 km cross-track
 ```
 
 ## Where things are
@@ -110,7 +110,7 @@ The five scripts use the same few entry points:
 | Read the results | `ResultSet.series[name]`, a `TimeSeries` with `time_s`, `data`, `columns`, `units`; `ResultSet.export_csv(folder)` |
 | List the events | `spacemissionstudio.engine.events.extract_events(result)` |
 | Summarize a scenario | `spacemissionstudio.engine.scenario_explainer.explain(scenario)` (**Scenario › Overview**) |
-| Estimate the lifetime | `spacemissionstudio.engine.lifetime.spacecraft_lifetime(scenario, name)` (**Run › End of Life**) |
+| Estimate the lifetime | `spacemissionstudio.engine.lifetime.spacecraft_lifetime(scenario, name)` (**Orbit › Lifetime and disposal**) |
 | Run a Monte Carlo batch | `spacemissionstudio.engine.monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, folder)`. Read the results with `spacemissionstudio.engine.monte_carlo_results.load(folder)`. |
 | Use a stable interface for the whole tool | `spacemissionstudio.api`: for example `load`, `validate`, `run`, `lifetime`, `budget`, `power_budget`, `pointing_budget`, `monte_carlo`, `design_checks`, `thermal`, `plan_schedule`, `reentry` ([reference](../docs/api.md)). The scripts above use the engine modules directly. |
 

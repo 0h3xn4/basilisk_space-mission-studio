@@ -113,7 +113,7 @@ A reproduction bundle is a folder that runs a result again. To run one
 again on this computer and compare it with its results:
 
 1. Click **Exports › Reproduce a bundle...** (or **File › Reproduce a
-   Bundle...**).
+   bundle...**).
 2. Choose the folder of the bundle.
    The app checks `bundle.json` and the SHA-256 of each file.
 3. If the scenario has script blocks, read their code in the dialog.

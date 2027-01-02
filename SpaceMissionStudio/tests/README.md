@@ -22,7 +22,7 @@ Windows for each pull request.
 |---|---|
 | `test_*.py` | The tests of the engine, the scenario, the command line and the documents. The name tells the subject. |
 | [`gui/`](gui/) | The tests of the app's windows. They need no display. |
-| [`validation/`](validation/) | Comparisons with reference values from GMAT, IERS and SOFA |
+| [`validation/`](validation/) | Comparisons with reference values from GMAT, IERS, SOFA and other outside programs (`test_external_*.py`; [how the values are made](../compliance/validation/external/README.md)) |
 | [`golden/`](golden/) | The stored outputs of each template. A test fails when a result changes. |
 | [`data/`](data/) | Input files of the tests |
 | `conftest.py` | The shared fixtures, and the markers that skip what your computer cannot run |

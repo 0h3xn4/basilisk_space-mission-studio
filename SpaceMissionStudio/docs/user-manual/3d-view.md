@@ -146,7 +146,7 @@ or a GPS.
 - The map follows **Play**, the slider and the time cursor. It is drawn
   live during a run.
 - To show the map in a window of its own, click **Open in own window**
-  on its bar. Or click **View › Own Windows › Open map in own window**.
+  on its bar. Or click **View › Own Windows › Open Map in own window**.
   The window has its own **Play** (`Space`) and the time, and
   **Go live** (`End`). When you bring it back, it shows beside the globe.
 

@@ -89,7 +89,7 @@ minutes, or when you need the propellant.
    the burn.
 7. Click **Run** (`Ctrl+R`).
 
-**Results › Events** shows each burn with its duration, delta-V, propellant
+The **Timeline** shows each burn with its duration, delta-V, propellant
 and gravity loss. The command `run` prints the same line:
 
 ```text

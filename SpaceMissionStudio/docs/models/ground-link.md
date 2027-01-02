@@ -114,7 +114,7 @@ gets into its range or out of it.
 | `WHEEL_LIMIT` | A wheel gets to its largest speed | Warning |
 | `BATTERY_LIMIT` | The charge gets below the lowest planned charge, or to 0 without a plan | Warning |
 
-- An event has the time of its step. **Results › Events** finds the time
+- An event has the time of its step. The **Timeline** finds the time
   between two steps after the run. So an event of the ground link is later
   by at most one step.
 - A state that the run has from its first step is an event of that step.

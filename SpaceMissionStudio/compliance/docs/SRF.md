@@ -63,6 +63,7 @@ This section gives the information of N.2.1<4>b for each reused item:
 | numpy | ≥ 1.24.4 (2.4.6 tested) | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0 parts) | NumPy developers |
 | sgp4 | ≥ 2.20 (2.25 tested) | MIT | Brandon Rhodes, after Vallado et al. |
 | pyerfa | ≥ 2.0.1 (2.0.1.5 tested) | BSD-3-Clause | Astropy project |
+| PyYAML | ≥ 6.0 | MIT | Kirill Simonov and the YAML project |
 | PySide6 | ≥ 6.6 (6.11.2 tested) | LGPL-3.0-only, GPL-2.0-only or GPL-3.0 | The Qt Company |
 | plotly | ≥ 5.0 (7.1.0 tested) | MIT | Plotly, Inc. |
 | Basilisk's own dependencies | as resolved by pip | open-source licences, not reviewed one by one | various |
@@ -75,9 +76,15 @@ What the tool uses of each item, and where it runs:
 | numpy | Arrays and linear algebra | Python, C | Python |
 | sgp4 | SGP4/SDP4 propagation of TLEs | Python, C++ | Python |
 | pyerfa | ERFA (SOFA-derived) time scales and precession and nutation | Python, C | Python |
-| PySide6 | Qt 6 GUI, including Qt WebEngine for the plots | C++, Python bindings | Python; a display |
-| plotly | Interactive plots | Python, JavaScript | Python; Qt WebEngine |
+| PyYAML | Project configuration files | Python, C | Python |
+| PySide6 | Qt 6 GUI. The C++ parts of the installers also use Qt. Qt WebEngine shows the plots and the 3D views of an installation from source | C++, Python bindings | Python; a display |
+| plotly | The plots of an installation from source, and the plot files | Python, JavaScript | Python; Qt WebEngine |
 | Basilisk's own dependencies | Installed with `bsk`: bokeh, colorama, matplotlib, pandas, pillow, pooch, protobuf, requests, tqdm. The tool does not import them directly. | – | – |
+
+The installers also carry other software, for example a C compiler (zig).
+An installation from source draws its 3D View with three.js.
+[docs/sources.md](../../docs/sources.md) lists everything that the app uses,
+with its licence, and `THIRD_PARTY_NOTICES` has the texts.
 
 ### 4.2 Basilisk modules used
 

@@ -867,7 +867,7 @@ You can trace each figure to its calculation. You can reproduce each
 result from the files that were exported with it
 ([definition of done](../definition-of-done.md)):
 
-* **Show calculation** (the **Calculation** panel; `--explain` on the
+* **Show calculation** (the **Trace** panel; `--explain` on the
   command line) is for a budget, a lifetime, a link, an event or a
   headline figure. It gives the equation, the inputs with unit and
   source, and the rule that it applies

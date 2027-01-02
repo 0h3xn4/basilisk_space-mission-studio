@@ -38,7 +38,7 @@ reproduces it.
 | P-1 | 610 source files, lines 10-14 | "EUPL-1.2 AND ISC" | the header text, not a second licence | **Fixed** in M2 (header names only the EUPL) |
 | P-2 | `spacemissionstudio/fsw_export/templates/*.c`, `*.h`, `_isc_c.txt`: lines 2-16 | ISC, "Copyright (c) 2026, Autonomous Vehicle Systems Lab" | the text the export writes into the generated C project; the AVS Lab did not write these templates | **Open:** proposal P1 in `OBLIGATIONS.md` (changing it changes generated output) |
 | P-3 | `spacemissionstudio/fsw_export/generate.py:222-224`, `documents.py:117,261-262`, `catalog.py:101` | ISC | the generated project's statement that Basilisk's files and the message files made from Basilisk's templates are ISC | Correct attribution; no action. The "generated files carry the same ISC licence" sentence (`documents.py:261-262`) is part of P1 |
-| P-4 | `compliance/requirements/*.csv`, `compliance/compliance_matrix.csv` | copyright fragments (for example `CCSDS-502.0-B-3.csv:14`) | requirement text reproduced from ECSS and CCSDS standards | **Open:** decisions D3 and D5 in `DATA_TERMS.md` |
+| P-4 | `compliance/requirements/*.csv`, `compliance/compliance_matrix.csv` | copyright fragments (for example `CCSDS-502.0-B-3.csv:14`) | requirement text reproduced from ECSS and CCSDS standards | ECSS: **fixed** 2026-11-11, references in place of the text (D3). CCSDS: **open**, decision D5 in `DATA_TERMS.md` |
 | P-5 | `tests/data/ccsds/*.txt` | (none detected) | ten example messages copied from CCSDS 502.0-B-3 Annex G (their README says so) | **Open:** D5 |
 | P-6 | `tests/data/validation/eopc04_excerpt.txt:6` | a person's e-mail address | the IERS C04 file header, kept as published | **Open:** D7 (replace the fixture with synthetic data, or keep with attribution) |
 | P-7 | `packaging/legal/*`, `spacemissionstudio/legal.py`, `gui/licences_dialog.py`, `gui/theme/fonts.py:20`, `gui/theme/icons.py:18`, `packaging/bundle_python.py:113,230,262`, `tests/test_dependencies.py`, `tests/test_hashed_installs.py`, `tests/test_legal.py`, `tests/test_licences_tool.py`, `tests/gui/test_licences_dialog.py`, `tests/gui/test_theme.py:120,126`, `tests/gui/test_main_window.py:1928` | licence names (ISC, MIT, LGPL-3.0, OFL-1.1, ...) | the licence tool, its data and tests, and docstrings that name the licence of a bundled asset | None: intended |
@@ -57,5 +57,10 @@ advise whether more is reasonable (risk register, M4).
 ## Status
 
 No open finding about third-party **code**. Open items are owner decisions
-already listed elsewhere: P1 (generated C project's notice), D3 and D5
-(standards text), D7 (IERS fixture).
+already listed elsewhere: P1 (generated C project's notice), D5
+(CCSDS text), D7 (IERS fixture).
+
+This page is the record of the scan of 2026-11-10. Code written later, the
+C++ parts among it, was not scanned again. Since then
+[Sources and credits](../sources.md) names the source of each method, data
+set and library when it comes into the app.

@@ -54,8 +54,10 @@ More rules:
   `spacemissionstudio run`, `scenario.json`.
 - **Names in the app** (areas, tabs, menus, buttons, fields) are in
   **bold** and are spelled as the app spells them, with its capitals.
+  `tests/test_docs_navigation.py` compares the paths of the documents
+  with the areas and the menus of the app.
 - **A path in the app** uses "›", as the app does:
-  **Results › Plots**, **File › Save As...**. Do not use ">".
+  **Results › Plots**, **File › Save as...**. Do not use ">".
 - **Block quotes** are for quoted text only (a message, a licence
   clause). Do not put your own text in a block quote.
 - **Examples of bad text** in a document go between the lines
@@ -79,12 +81,12 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Name | What it is |
 |---|---|
 | navigation rail | The column of area buttons at the left edge |
-| area | One button of the navigation rail and its page: **Home**, **Scenario**, **Run**, **Results**, **Budgets**, **Timeline**, **Reports**; at the bottom **Settings** and **Help** |
-| top bar | The bar at the top: the scenario name, **Save**, undo and redo, **Run**, the run mode (**Single run**, **Monte Carlo**, **SIL (flight software in the loop)**) and **Search...** |
+| area | One button of the navigation rail and its page: **Home**, **Scenario**, **Run**, **Results**, **Model**, **Orbit**, **Attitude**, **Power**, **Comms**, **Thermal**, **Software**, **Timeline**, **Exports**; at the bottom **Settings** and **Help** |
+| top bar | The bar at the top: the scenario name, **Save**, undo and redo, **Run**, the run mode (**Single run**, **Monte Carlo**, **Sweep**, **Solve**, **SIL (flight software in the loop)**, **Debug run (step and inspect)**) and **Search...** |
 | command palette | The search box of the top bar (`Ctrl+K`); it finds every command, area, page, setting, template and result series |
 | menu bar | **File**, **Edit**, **View**, **Go**, **Run**, **Tools**, **Help** |
 | **Inspector** | The panel at the right (`Ctrl+I`) |
-| **Calculation** panel | The panel that **Show calculation** opens (**View › Calculation**) |
+| **Trace** panel | The panel that **Show calculation** opens (**View › Trace**) |
 | **Problems** panel | The panel at the bottom (`Ctrl+J`) |
 | status bar | The bar at the bottom edge |
 | own window | A view that you move out of the main window (**View › Own Windows**, `Ctrl+Shift+D`) |
@@ -93,15 +95,20 @@ here and in every document of the list in `tests/test_writing_style.py`.
 
 | Area | Pages and main buttons |
 |---|---|
-| **Home** | The template cards in ten categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
-| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit**, **Orbit control and propulsion**, **Mass and drag**, **Attitude** and **Sensors and actuators** in full attitude, **Navigation**, **Power**, **Communications**, **3D model**, **Thermal model**), **Ground stations**, **Mission sequence**, **Operations** (while the scenario has an operations section: **Activity types**, **Targets**, **Requests**, **Station planning**, **Spacecraft planning**, **Scheduler**, **What-if events**, **Verification**), **Monte Carlo**, **Assumptions** |
-| **Run** | Tabs **Run**, **End of Life**, **Thermal**, **Plan**, **History**, **Log**; buttons **Run**, **Cancel Run**, **Check Reference Data** |
-| **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, and **Model Analyses** and **Monte Carlo** when the run has them |
-| **Budgets** | Tabs **Power**, **Pointing**, **Propellant** |
-| **Model** (Spacecraft model) | List **Overview**, **Parts**, the 3D model editor's tabs, **Equipment list**, **Mass budget**, **Design checks**; buttons **Open 3D model**, **Apply to** *spacecraft*, **Discard changes** |
-| **Timeline** | The events of the run: passes, eclipses, burns, modes |
-| **Reports** | Tabs **Exports** and **Flight Software**; button **Reproduce a Bundle...** |
-| **Settings** | Sections **Appearance**, **Reference data**, **Network**, **Change history**, **Layout**, **Keyboard**, **About** |
+| **Home** | The recent scenarios and the template cards in ten categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
+| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview**, **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit**, **Orbit control and propulsion**, **Mass and drag**, **Attitude** and **Sensors and actuators** in full attitude, **Navigation**, **Power**, **Communications**, **3D model**, **Thermal model**), **Ground stations**, **Links**, **Docking**, **Contact**, **Payloads**, **Ground link**, **NASA cFS**, **Mission sequence**, **Operations** (while the scenario has an operations section: **Activity types**, **Targets**, **Requests**, **Station planning**, **Spacecraft planning**, **Scheduler**, **What-if events**, **Verification**), **Monte Carlo**, **Sweep**, **Solve**, **Assumptions** |
+| **Run** | Tabs **Run**, **Thermal**, **Plan**, **Pipeline**, **History**, **Log**; buttons **Run**, **Cancel run**, **Open Monte Carlo results...**, **Check reference data** |
+| **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, **Thermal**; when the run has them, also **Sky View**, **Relative Motion**, **Libration Orbit**, **Ground Link**, **cFS**, **Sweep**, **Solve** and **Monte Carlo** |
+| **Model** (Spacecraft model) | List **Overview**, **Parts**, the other pages of the 3D model editor (**Mass properties**, **Mass report**, **Measure and check**, **Surfaces**, **Equipment**, **Stowed**, **Groups**, **Joints**, **Materials**, **Budget and launcher**, **Use**), **Mass and drag**, **Equipment list**, **Mass budget**, **Design checks**, **Results**; buttons **Open 3D model**, **Apply to** *spacecraft*, **Discard changes** |
+| **Orbit** (Orbit and lifetime) | List **Overview**, **Orbit**, **Orbit design**, **Constellations and formations**, **Coverage**, **Orbit control and propulsion**, **Lifetime and disposal**, **Delta-V and propellant**, **TLE from a run**, **Orbit knowledge**, **Radiation belts**, **Results** |
+| **Attitude** (Attitude and pointing) | List **Overview**, **Attitude**, **Sensors and actuators**, **Navigation**, **Pointing budget**, **Control margins**, **Controller test**, **Actuator sizing**, **Results** |
+| **Power** | List **Overview**, **Power system**, **Power modes**, **Power budget**, **Energy balance**, **Results** |
+| **Comms** (Communications) | List **Overview**, **Ground stations**, **Links**, **Spacecraft radio and data**, **Eb/N0 and attenuation**, **Link budget**, **Sun outages**, **Results** |
+| **Thermal** | List **Overview**, **Model**, **Cases**, **Solve**, **Results**, **Studies** |
+| **Software** | List **Projects**, **Firmware**, **SIL runs**, **SIL criteria**, **Modules and modes** |
+| **Timeline** | The events of the run: passes, eclipses, burns, modes; button **Export CSV...** |
+| **Exports** | Tab **All exports**; button **Reproduce a bundle...** |
+| **Settings** | Sections **Appearance**, **Start and files**, **Runs**, **Plots**, **Layout**, **Keyboard**, **Reference data**, **Network**, **Change history**, **Firmware**, **Back up and reset**, **About** |
 | **Help** | Opens the User Manual (`F1`) |
 
 ### Windows and dialogs
@@ -113,19 +120,19 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Customize dialog | **Customize and open...** on a template card |
 | User Manual | **Help** on the navigation rail, **Help › User Manual**, `F1` |
 | **About SpaceMissionStudio** | **Help › About SpaceMissionStudio**, or **Settings › About** |
-| **Comms › Link budget** page | **Go › Go to Communications** (`Ctrl+Shift+5`), **Tools › Link Budget at a Geometry...**, or **What if...** on **Results › Dashboard** |
+| **Comms › Link budget** page | **Go › Go to Communications** (`Ctrl+Shift+5`), **Tools › Link budget at a geometry...**, or **What if...** on **Results › Dashboard** |
 
 ### Menus and shortcuts
 
 | Menu | Items (shortcut) |
 |---|---|
-| **File** | **New Scenario** (`Ctrl+N`), **Open...** (`Ctrl+O`), **Open Recent**, **Save** (`Ctrl+S`), **Save As...** (`Ctrl+Shift+S`), **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...**, **Export Reproduction Bundle...**, **Export Run Comparison...**, **Reproduce a Bundle...**, **Quit** |
+| **File** | **New scenario** (`Ctrl+N`), **Open...** (`Ctrl+O`), **Open Recent**, **Continue last scenario** (`Ctrl+Shift+O`), **Save** (`Ctrl+S`), **Save as...** (`Ctrl+Shift+S`), **Change History...**, **Export script...**, **Import script values...**, **Export orbits as CCSDS...**, **Export ephemeris as CCSDS OEM...**, **Export budget report...**, **Export reproduction bundle...**, **Export run comparison...**, **Export project...**, **Import project...**, **Open ephemeris as run...**, **Reproduce a bundle...**, **Quit** |
 | **Edit** | **Undo** (`Ctrl+Z`), **Redo** (`Ctrl+Shift+Z`; `Ctrl+Y` on Windows), **Settings...** (`Ctrl+,`) |
-| **View** | **Inspector**, **Calculation**, **Problems**, **Explain**, **Own Windows**, **3D View**, **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout**, **Command Palette...** (`Ctrl+K`) |
-| **Go** | **Go to Home** to **Go to Software** (`Ctrl+1` to `Ctrl+9`), **Time Cursor** |
-| **Run** | **Run** (`Ctrl+R`), **Cancel Run** (`Esc`), **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...**, **Run This Case** (`Ctrl+Shift+R`) |
-| **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators, add an operations section, an activity type, a target, a request or a what-if event), **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
-| **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Disclaimer and Sources...**, **Third-Party Licences...**, **About SpaceMissionStudio** |
+| **View** | **Inspector** (`Ctrl+I`), **Trace**, **How was this computed?** (`Ctrl+Shift+I`), **Problems** (`Ctrl+J`), **Explain**, **Own Windows**, **3D View**, **Menu bar**, **Status bar: all details**, **Navigation: icons only**, **Theme: System**, **Theme: Light**, **Theme: Dark**, **Theme: Dim**, **Reset layout**, **Command palette...** (`Ctrl+K`) |
+| **Go** | **Go to Home** to **Go to Software** (`Ctrl+1` to `Ctrl+9`; `Ctrl+Shift+2` to `Ctrl+Shift+5` for **Orbit** to **Comms**), **Time Cursor** |
+| **Run** | **Run** (`Ctrl+R`), **Cancel run** (`Esc`), **Run Mode**, **Debug**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...**, **Run this case** (`Ctrl+Shift+R`) |
+| **Tools** | **3D Model...**, **Flight Software**, **Firmware**, **Firmware Tests**, **Scenario** (add a spacecraft or a ground station, the satellite gallery, the generators, add an operations section, an activity type, a target, a request or a what-if event), **Budgets**, **Pointing Budget**, **Link budget at a geometry...**, **Check a CCSDS file...**, **Reference Data...**, **Check reference data**, **Space-weather file of the run** |
+| **Help** | **User Manual** (`F1`), **How SpaceMissionStudio Computes**, **PDF documents**, **Template files**, **Keyboard shortcuts** (`Ctrl+/`), **Disclaimer and sources...**, **Third-party licences...**, **About SpaceMissionStudio** |
 
 ### Things and files
 

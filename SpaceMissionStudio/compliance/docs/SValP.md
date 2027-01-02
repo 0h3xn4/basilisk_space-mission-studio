@@ -99,6 +99,7 @@ This plan also uses these abbreviated terms:
 | Resource | Use |
 |---|---|
 | GMAT R2026a console (Ubuntu build, SHA-256 in RD3) | Generating the propagation, time, pass and OEM references |
+| The other outside programs and sources (`compliance/validation/external/README.md`) | VD-E |
 | IERS 20 C04 excerpt (`tests/data/validation/eopc04_excerpt.txt`) | V-02 |
 | NAIF IERS-based Earth PCKs | V-02, V-04 field cases, V-05 |
 | Basilisk 2.13.0 source tree tests (`../src`), sgp4's tests | V-07, V-08 |
@@ -118,6 +119,8 @@ This plan also uses these abbreviated terms:
   - `pytest` for the comparisons (`tests/validation/`);
   - `compliance/validation/make_gmat_references.py`, which writes and runs
     the GMAT scripts;
+  - `compliance/validation/external/*_refs.py`, which run the other
+    outside programs;
   - GMAT, ERFA.
 - **Technique:** comparison with the expected output, within a tolerance.
 - **Facility:**
@@ -152,6 +155,7 @@ This plan also uses these abbreviated terms:
 | V-05 passes | `engine/geodesy`, `engine/service` | SRS-P-07 | GMAT ContactLocator report | `test_v05_passes.py` result |
 | V-06 CCSDS OEM exchange | `engine/ccsds_odm` | SRS-F-14, SRS-I-04 | GMAT's OEM; GMAT reading the tool's OEM | `test_v06_ccsds_oem.py` result |
 | V-07 reused atmosphere and magnetic field | Basilisk `msisAtmosphere`, `magneticFieldWMM` | their tests pass | Basilisk's unit tests | Test log (RD3) |
+| VD-E outside programs | The features of [docs/validation.md](../../docs/validation.md) | SRS-F, as the page lists them | Results of GMAT, Orekit and other outside programs, stored in `tests/data/validation/external/` | `tests/validation/test_external_*.py` result |
 | V-08 reused SGP4 | sgp4 2.25 | its tests pass | sgp4's test suite, Vallado's verification set | Test log (RD3) |
 | Functional validation | All SRS-F, SRS-I, SRS-O, SRS-RE, SRS-DF, SRS-A requirements | The tests of the SRS validation matrix pass | The test suite | CI test report |
 | Lifetime | `engine/lifetime` | SRS-P-08 | A full Basilisk decay run | `tests/test_lifetime.py` |

@@ -1,5 +1,10 @@
 # UX/UI Standard — SpaceMissionStudio
 
+> **Status:** this is the original brief of the interface, of October 2026,
+> kept as it was given. Its numbers and names are those of that time. The
+> [User Manual](../USER_MANUAL.md) describes the app of today, and
+> [`DESIGN.md`](DESIGN.md) has the design rules in force.
+
 You are redesigning the UX/UI of **SpaceMissionStudio**, a desktop app for satellite mission
 analysis built on Basilisk. The current UI is clunky, unintuitive and visually poor. Your job is
 to make it feel like a professional engineering tool that a mission analyst would choose over

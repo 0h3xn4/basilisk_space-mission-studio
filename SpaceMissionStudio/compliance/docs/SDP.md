@@ -236,22 +236,22 @@ D-08, decision 7).
 | Architectural and detailed design | Layered decomposition (SDD 4.1, 4.7); generated component descriptions |
 | Coding | `coding_standard.md` (C-1 to C-15), PEP 8, ruff |
 | Automatic code generation | None (SVerP 6.1) |
-| Human-machine interface | Qt (PySide6); the UX/UI guidelines of 2026-10-08 are planned (PROGRESS.md, decision 5) |
+| Human-machine interface | Qt (PySide6, and C++ parts); the look and the rules are in `docs/DESIGN.md` |
 | Delivery format | Wheel, sdist, `.deb`, Windows installer, with SHA-256 checksums |
 
 ### 5.4 Software development and software-testing environment (O.2.1<5.4>)
 
 | Item | Tool |
 |---|---|
-| Language and interpreter | Python 3.14 (CI: 3.14) |
+| Languages and interpreter | Python 3.14 (CI: 3.14); C++20 and C99 in `cpp/`, with GCC, CMake, Ninja, SWIG and Basilisk's `bsk-sdk` |
 | Requirements analysis | Markdown documents, `compliance/tools/*.py` (CSV extraction, traceability) |
 | Design | Markdown; `build_sdd_components.py` |
 | Configuration management | git, GitHub |
 | Static analysis | ruff (rules of `pyproject.toml`, security rules S included) |
-| Testing | pytest, pytest-qt, pytest-xdist, pytest-cov |
+| Testing | pytest, pytest-qt, pytest-xdist, pytest-cov; Qt Test and CTest for `cpp/` |
 | Metrics | `compliance/tools/metrics.py` |
-| Validation references | GMAT R2026a, ERFA |
-| Hardware | x86-64 Linux PCs; GitHub-hosted Ubuntu 24.04 runners |
+| Validation references | GMAT R2026a, ERFA, and the outside programs of [docs/validation.md](../../docs/validation.md) |
+| Hardware | x86-64 Linux PCs; GitHub-hosted Ubuntu 24.04 and Windows runners |
 
 **Evidence of suitability:** the tools are standard. The validation results
 (SVR) show the toolchain produces correct software for the cases tested.
@@ -274,7 +274,7 @@ The documentation consists of:
 | SUM, SRelD, SRF, SDP, SMP | E-40 H, G, N, O, T | Markdown | Audit Phase 4 | Each release |
 | SPAP, SPAMR | Q-80 B, C | Markdown | Audit Phase 4 | Each release |
 | Security analysis | – (no DRD supplied) | Markdown | Audit R15 | Per its section 7 |
-| Generated parts (`*_fields.md`, `*_cli.md`, `*_components.md`, `*_test_cases.md`) | – | Markdown | `compliance/tools/` | Every change; CI fails if out of date |
+| Generated parts (`*_fields.md`, `*_cli.md`, `*_components.md`, `*_test_cases.md`) | – | Markdown | `compliance/tools/` | Every change; CI fails if out of date. `SUITP_test_cases.md`, `SVS_test_cases.md` and `SDD_components.md`: each release (decision REC-4) |
 
 #### 5.5.3 Deliverable items (O.2.1<5.5.3>)
 
@@ -314,4 +314,4 @@ the category C tailoring (RD1) and its status. This SDP does not repeat it.
 | Change control | Branches. CI must pass. Commit messages reference requirement IDs or findings. A change board does not exist: waived (decision 11, D-12). |
 | Status accounting | `HISTORY.md`; `compliance/PROGRESS.md`; each run's `provenance.json` records the tool and dependency versions and the data files used |
 | Releases | Build scripts with checksums (`packaging/`) |
-| Proposed | A lock file with hashes for release dependencies (security analysis S-08). Signing is waived (decision 11, D-13). |
+| Release dependencies | Pinned with the SHA-256 of their files (`packaging/constraints-hashes.txt`; security analysis S-08, done 2026-11-09). Signing is waived (decision 11, D-13). |

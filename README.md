@@ -117,7 +117,8 @@ are Basilisk's, and you do not need them to use the app.
 The rest of this file is the README of upstream Basilisk
 ([AVSLab/basilisk](https://github.com/AVSLab/basilisk)) at commit
 [`c1bf0d7d6`](https://github.com/AVSLab/basilisk/commit/c1bf0d7d67df7ae5bb74cd008d4c79cc3d106063)
-(2026-10-02, the fork point), unchanged except that its headings are one
+(2026-10-02, the fork point). The last sync, with commit `5a0d0a7bb`
+(2026-12-26), did not change it. Here it is unchanged except that its headings are one
 level lower. An untouched copy is in
 [`docs/upstream/README.upstream.md`](docs/upstream/README.upstream.md).
 

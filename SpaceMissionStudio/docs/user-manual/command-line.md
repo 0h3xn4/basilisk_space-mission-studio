@@ -209,11 +209,15 @@ Basilisk draws its noise from the C++ standard library.
 | 5 | A series does not agree |
 | 1 | A file in the bundle is not the file that it was made with |
 
-The app writes the same bundle from **File › Export Reproduction
-Bundle...**, or **Results › Plots › Export... › Export all › Reproduction
+The app writes the same bundle from **File › Export reproduction
+bundle...**, or **Results › Plots › Export... › Export all › Reproduction
 bundle...**. **Exports › Reproduce a bundle...** runs a bundle again in
 the app and shows the same report
 ([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
+
+**To keep processor cores free** during a batch or a sweep, set the
+environment variable `SPACEMISSIONSTUDIO_CORES_FREE` to the number of
+cores. The results stay the same.
 
 ## Analyse
 
@@ -347,16 +351,16 @@ The options of `idm-import`:
 
 ```console
 $ spacemissionstudio model spacemissionstudio/scenarios/templates/28_octagonal_bus_3d_model.json
-octa-sat: 3D model, 6 part(s): bus (prism, 232 kg), panel +y (panel, 10 kg), panel -y (panel, 10 kg), dish (cone, 6 kg), star tracker (box, 2 kg), battery (box, 40 kg)
+octa-sat: 3D model, 240 part(s): bus (prism, 50.086 kg), payload electronics (box, 40 kg), shelf +z (prism, 9.2 kg), ...
   mass properties (computed):
     mass 300 kg
-    center of mass [0.0482278, 0, -0.0626667] m from B
-    inertia about it [kg m^2]: Ixx 133.815, Iyy 76.8373, Izz 118.048, Ixy 0, Ixz 6.31382, Iyz 0
-    principal moments [kg m^2]: 76.8373, 115.831, 136.032
-      axis 1: [0.0000, -1.0000, 0.0000] (0.0 deg from the nearest body axis)
-      axis 2: [-0.3313, 0.0000, 0.9435] (19.3 deg from the nearest body axis)
-      axis 3: [-0.9435, 0.0000, -0.3313] (19.3 deg from the nearest body axis)
-  facets: 36, 16.7 m^2 in all; seen from +x 1.96, -x 2, +y 1.78, -y 1.78, +z 5.27, -z 5.27 m^2
+    center of mass [0.04, 0, -0.0653333] m from B
+    inertia about it [kg m^2]: Ixx 137.96, Iyy 95.8125, Izz 103.012, Ixy -0.1456, Ixz 1.44828, Iyz -0.783617
+    principal moments [kg m^2]: 95.7282, 103.036, 138.021
+      axis 1: [-0.0002, 0.9943, 0.1070] (6.1 deg from the nearest body axis)
+      axis 2: [0.0416, 0.1069, -0.9934] (6.6 deg from the nearest body axis)
+      axis 3: [-0.9991, 0.0042, -0.0414] (2.4 deg from the nearest body axis)
+  facets: 35, 16.5 m^2 in all; seen from +x 1.96, -x 1.96, +y 1.71, -y 1.71, +z 5.22, -z 5.22 m^2
   stored values: match the model
 ```
 

@@ -36,7 +36,7 @@ of each run records these items:
   space weather, Earth orientation, small-body and ITU files.
 
 The Basilisk sources in this repository (the root `src/`, at present
-2.13.0b0) are not the qualified version. The app does not use them.
+2.14.0b0) are not the qualified version. The app does not use them.
 
 ## Installing Basilisk: wheel or source
 
@@ -154,7 +154,7 @@ The file (<https://celestrak.org/SpaceData/>) holds the observed daily
 F10.7 and Ap from 1957-10-01, and CelesTrak's 45-day forecast. The
 packages do not carry it, because its licence does not clearly permit
 redistribution (audit 2026-12 Q-02). On the first start, the app asks
-to download it. The copy in a source checkout is from 2026-11-19.
+to download it. The copy in a source checkout is from 2026-12-08.
 
 After that, solar activity comes from NASA MSFC's December 2026
 prediction, as ESA's AD10 guideline (EOP-FM/2024-07-177, Sec. 5.9)

@@ -16,7 +16,7 @@ templates) is lower risk and out of scope for a first review.
 
 ## How to review
 
-1. **Set up:** `pip install "bsk==2.12.0"`; `pip install -e ".[dev,gui]"`.
+1. **Set up:** `pip install "bsk==2.13.0"`; `pip install -e ".[dev,gui]"`.
    The tests run with `QT_QPA_PLATFORM=offscreen pytest tests -n auto`.
 2. **For each file,** read it beside its tests (column "Tests").
    - Check the items in "What to check".

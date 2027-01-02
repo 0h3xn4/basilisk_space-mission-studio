@@ -9,7 +9,8 @@ Document: SMS-SPAP, issue 1 (outline), 2026-10-08. Remediation R14.
   - the PA organisation, roles and resources (H02);
   - the criticality sign-off and the dependability and safety analysis
     (H04);
-  - nonconformance and problem handling: decided (decision 11), not yet in use;
+  - nonconformance and problem handling: decided (decision 11), in use
+    since 2026-12-27 (GitHub issue forms);
   - independent review (H06);
 - Each section names its gap.
 
@@ -179,13 +180,13 @@ All plans are updated at each release (SDP 5.5.2).
 ### 6.4 Security (B.2.1<6.4>)
 
 - **Security assurance:** `security_analysis.md`:
-  - S-01 to S-18;
+  - S-01 to S-22;
   - the treatment and its tests;
   - the ruff S rules in CI.
 - **Level:** low (D8).
 - **Gaps:**
   - the security management plan and the security manager (H02);
-  - the open item S-08; S-05, S-06 and S-11 retired (2026-11-10).
+  - S-05, S-06 and S-11 are retired (2026-11-10).
 
 ### 6.5 Documentation and configuration management (B.2.1<6.5>)
 
@@ -193,7 +194,7 @@ All plans are updated at each release (SDP 5.5.2).
   documents complete and current (SDP 5.5).
 - **Configuration management:** SDP 6.
 - **Nonconformance control:** nonconformances are recorded as GitHub issues
-  (decision 11; SMP 10.1). The procedure is not yet in use.
+  (decision 11; SMP 10.1). The issue forms are in use since 2026-12-27.
 - **Protection of delivered software:**
   - SHA-256 checksums of every built package (security analysis S-07);
   - releases are labelled by version;
@@ -211,7 +212,8 @@ All plans are updated at each release (SDP 5.5.2).
 
 - **Assessment:** in the SRF (Basilisk and the packages).
 - **Delta qualification:** the tool's validation (V-01, V-02, V-04 to
-  V-08) against the pinned version.
+  V-08, and the comparisons with outside programs, VD-E) against the
+  pinned version.
 - **Requalification:** at each new Basilisk version (SMP 8).
 - **Acceptance:** accepted as-is by the user (decision 13); export status
   open (H07).

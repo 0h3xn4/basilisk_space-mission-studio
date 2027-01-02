@@ -27,7 +27,8 @@ ESA AD10 (EOP-FM/2024-07-177 v3.0) is cited by identifier only.
 - the OCM is out of scope (decision 2);
 - D1 to D8 (`PROGRESS.md`).
 
-**Basilisk:**
+**Basilisk** (at the time of this report; since 2027-01-01 the qualified
+version is 2.13.0, see the [SRF](docs/SRF.md)):
 - Reused, unmodified, as existing software in the sense of ECSS-Q-ST-80C.
 - Pinned at **2.12.0** (PyPI); the version is checked at start-up and
   recorded in every run. The SRF records the release's SHA-256.

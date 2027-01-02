@@ -1,7 +1,8 @@
 # UX/UI guidelines: where the tool stands (2026-10-09)
 
 Each guideline of "UX/UI Guidelines for SpaceMissionStudio" (2026-10-08)
-against the tool as it is on branch `compliance/ecss-ccsds-audit`. It
+against the tool as it was on that day, on branch
+`compliance/ecss-ccsds-audit`. This page is a record and is not updated. It
 builds on `ux_audit.md` and `ux_roadmap.md`: of the roadmap, Q1-Q3,
 M1-M5 and S5 (CCSDS OEM) are done; S1 (unit typing), S2 (HTML report),
 S3 (command palette, undo) and S4 (generic trade runner) are not.

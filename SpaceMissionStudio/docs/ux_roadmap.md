@@ -1,8 +1,9 @@
 # SpaceMissionStudio — Design-Philosophy Roadmap (Phase 2)
 
 Ranked by (impact on trust/correctness) × effort, per `docs/ux_audit.md`.
-Nothing here is implemented yet — Phase 3 starts only after you approve
-specific items below. Effort buckets: **Quick** (<0.5 day), **Medium**
+This page is a record of October 2026 and is not updated: most of its items
+were built later ([`DESIGN.md`](DESIGN.md)). At that time nothing was
+implemented, and Phase 3 waited for the owner's approval of specific items. Effort buckets: **Quick** (<0.5 day), **Medium**
 (1-3 days), **Strategic** (bigger, or gated on a decision).
 
 ---

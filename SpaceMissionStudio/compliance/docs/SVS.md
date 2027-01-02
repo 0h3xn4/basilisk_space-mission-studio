@@ -86,9 +86,9 @@ are the components named there. Criteria are in 5.4.
 | Feature | Reason |
 |---|---|
 | Earth-fixed frame without IERS-based files (IAU_EARTH) | Its accuracy is known to be about 1.5 mrad (F-06); the run warns. Validating it would only confirm the warning. |
-| Attitude dynamics and control, sensors, actuators, power, thermal | Not covered by an external reference in this campaign. They rest on Basilisk's own tests and the tool's integration tests (SUITP). This is a gap for SRS-F-09 validation. |
-| Mission sequence, Lambert transfer, orbit maintenance | Integration tests only (SUITP) |
-| Monte Carlo, budgets, link budget, formation and constellation design | Integration tests only (SUITP) |
+| Attitude dynamics and control, sensors, actuators, power, thermal | Not covered by V-01 to V-08. Since 2027-01, VD-E compares them with outside programs, as far as such a program exists. [docs/validation.md](../../docs/validation.md) says what rests on the tool's own tests only. |
+| Mission sequence, Lambert transfer, orbit maintenance | Integration tests (SUITP); for a part of them VD-E |
+| Monte Carlo, budgets, link budget, formation and constellation design | Integration tests (SUITP); for a part of them VD-E |
 | GUI | Integration tests only (SUITP); usability is not validated (SRS-H-01 to H-03, inspection) |
 
 ### 5.4 Test pass-fail criteria (L.2.1<5.4>)

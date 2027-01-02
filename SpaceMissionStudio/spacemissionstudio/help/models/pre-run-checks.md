@@ -3,7 +3,7 @@
 A scenario gets these warnings before it runs. They find set-ups that
 cannot do what they are configured for, so that you do not waste a run.
 
-- **Scenario › Overview (Explain)** shows the scenario checks below.
+- **Scenario › Overview** shows the scenario checks below.
 - **The Problems panel** shows the plausibility checks while you type:
   - an initial orbit that cannot be flown: inside the Earth, an escape, a
     perigee below the ground or below the re-entry altitude;

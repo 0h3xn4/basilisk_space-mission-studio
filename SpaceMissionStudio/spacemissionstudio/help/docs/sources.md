@@ -32,7 +32,7 @@ This page is a summary. These documents have the details:
 | [Models, rules and assumptions](models/README.md) | The source of each formula and value, where the app uses it |
 
 An installer also has its own full list, for all that it contains:
-**Help › Third-Party Licences**.
+**Help › Third-party licences...**.
 
 ## The engine
 
@@ -265,6 +265,7 @@ of the installer has all of them.
 | Calculation | [NumPy](https://numpy.org/), [pandas](https://pandas.pydata.org/), [sgp4](https://pypi.org/project/sgp4/), [PyERFA](https://pypi.org/project/pyerfa/) (from the SOFA library of the IAU) |
 | Files | [PyYAML](https://pyyaml.org/); [cascadio](https://pypi.org/project/cascadio/) with Open CASCADE for STEP files (optional, not in the installers) |
 | In Basilisk | [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html), [MuJoCo](https://github.com/google-deepmind/mujoco), [Eigen](https://gitlab.com/libeigen/eigen), [OpenCV](https://github.com/opencv/opencv), [Protocol Buffers](https://github.com/protocolbuffers/protobuf) with its part `utf8_range`, [Abseil](https://github.com/abseil/abseil-cpp), [ZeroMQ](https://github.com/zeromq/libzmq), [CFITSIO](https://heasarc.gsfc.nasa.gov/fitsio/) of NASA, [nalgebra](https://nalgebra.rs/) and the [Rust](https://www.rust-lang.org/) standard library (both on Linux only) |
+| The app's own parts in C++ | Built with [GCC](https://gcc.gnu.org/), Basilisk's [bsk-sdk](https://pypi.org/project/bsk-sdk/), [Eigen](https://gitlab.com/libeigen/eigen) and [SWIG](https://www.swig.org/) (a build tool only) |
 | Compiler for your flight software | [Zig](https://ziglang.org/), with LLVM and Clang |
 
 ## A source is missing

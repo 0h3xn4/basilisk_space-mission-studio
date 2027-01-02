@@ -51,6 +51,11 @@ Then make a mission of your own:
 The [template catalog](../spacemissionstudio/scenarios/templates/README.md)
 tells what each of the other templates shows.
 
+**Can you trust the numbers?** The page
+[Validation against other programs](validation.md) compares the app with
+GMAT and other established programs. Read the [disclaimer](disclaimer.md)
+before you use a result for a real mission.
+
 ## Find your way in the window
 
 | You want to | Go to | Keys |

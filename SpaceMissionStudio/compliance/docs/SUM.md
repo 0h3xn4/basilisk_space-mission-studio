@@ -1,7 +1,7 @@
 # SpaceMissionStudio: Software User Manual (SUM)
 
 DRD: ECSS-E-ST-40C Annex H
-Document: SMS-SUM, issue 1 (draft), 2026-10-08; menu and window names updated 2026-10-14; Python 3.14 only from 2026-10-27. Remediation R14.
+Document: SMS-SUM, issue 1 (draft), 2026-10-08; menu and window names updated 2027-01-02; Python 3.14 only from 2026-10-27. Remediation R14.
 
 **Status:** draft.
 - The user documentation already exists:
@@ -61,8 +61,8 @@ abbreviated terms:
 
 ## 4 Conventions (H.2.1<4>)
 
-- **Areas, pages and buttons:** in bold (**Cancel Run**). A path such as
-  **Budgets › Propellant** is an area of the navigation rail and its page.
+- **Areas, pages and buttons:** in bold (**Cancel run**). A path such as
+  **Orbit › Delta-V and propellant** is an area of the navigation rail and its page.
 - **Typed text and commands:** in `code`.
 - **CLI syntax:** `spacemissionstudio <command> [arguments]`. Optional
   arguments are in brackets; AD1 lists every argument.
@@ -74,13 +74,18 @@ UM chapter 1.
 
 The tool lets a mission analyst do the following without writing code:
 - define spacecraft, orbits, ground stations and a mission sequence;
-- simulate them with Basilisk, at validated accuracy (SVR);
+- simulate them with Basilisk, at validated accuracy (SVR and
+  [docs/validation.md](../../docs/validation.md));
 - analyse the results: lifetime, delta-V and propellant budgets, passes,
   link budget, Monte Carlo;
 - check and analyse the spacecraft's design on its 3D model. The checks
   and analyses are: fields of view, thrusters, mass budget, launcher
   envelope, disturbance torques, blinding, shading, exposure, brightness
   and a preliminary re-entry casualty estimate;
+- analyse its temperatures, plan its operations, and estimate its payloads;
+- fly the spacecraft's own flight software or firmware in the loop;
+- send the telemetry of a run to a ground tool, and connect it to NASA
+  cFS;
 - exchange orbits with other tools through CCSDS OPM, OMM and OEM, and
   build a spacecraft from an IDM-CIC model.
 
@@ -91,7 +96,7 @@ The tool lets a mission analyst do the following without writing code:
 | File | Location | Notes |
 |---|---|---|
 | Basilisk 2.13.0 and its data (SPICE kernels) | Python environment; Basilisk's data cache | Installed by the installer; runs never download. The **Reference data** dialog lists every file (source, dates, SHA-256) and downloads only after asking |
-| Space weather (CelesTrak SW-All, NASA MSFC prediction) | Bundled in the package; optional newer copy in `~/.cache/SpaceMissionStudio/` | Downloaded only when you agree (the **Fetch or update reference data?** card on Home at start-up, or **Settings › Reference data**) |
+| Space weather (CelesTrak SW-All, NASA MSFC prediction) | `~/.cache/SpaceMissionStudio/`. The packages do not carry it; a source checkout has a copy | Downloaded only when you agree (the **Fetch or update reference data?** card on Home at start-up, or **Settings › Reference data**) |
 | IERS-based Earth orientation files (NAIF PCKs) | `~/.cache/SpaceMissionStudio/earth_orientation/` or the installation's `share/` | Optional. Without them the Earth frame is less accurate and runs say so. `spacemissionstudio earth-orientation --fetch` |
 | 433 Eros ephemeris (NAIF) and shape model | `~/.cache/SpaceMissionStudio/small_bodies/`; the shape in Basilisk's data cache | Optional; only a run around Eros needs them, and it says so without them. `spacemissionstudio small-bodies --fetch` |
 | ITU-R P.676-13 Part 1 data file | `~/.cache/SpaceMissionStudio/itu_p676/` or the installation's `share/` | Optional; only the link budget's gaseous attenuation (`link.atmospheric_loss: itu_r_p676`) needs it. `spacemissionstudio gaseous-attenuation --fetch` |
@@ -99,10 +104,11 @@ The tool lets a mission analyst do the following without writing code:
 | Scenario files (`.json`) | Where you save them | Your data |
 | A scenario's change history (`<name>.history.jsonl`) | Beside the scenario file | Written at each save |
 | Project configuration files (`.yaml`) | Where the scenario's `config_file` names them | Optional; they change the named parameters (HT `project-configuration.md`) |
-| 3D model files (`.obj` meshes, IDM-CIC `.idm` models) | Where you keep them; an IDM-CIC import writes its meshes beside the scenario | Your data |
+| 3D model files (`.obj`, `.stl`, `.glb`, `.gltf`, STEP and Nastran meshes, IDM-CIC `.idm` models) | Where you keep them; an IDM-CIC import writes its meshes beside the scenario | Your data |
 | Results (`.csv`, `provenance.json`, `.oem`) | The output folder you choose | Your data |
 | Saved runs | `~/.spacemissionstudio/runs/` | **Run › History** and **Results › Compare** list the open scenario's |
 | Log file | `~/.spacemissionstudio/logs/` | For problem reports |
+| Settings of the app | `~/.spacemissionstudio/settings.ini`; a copy where you save one | **Settings › Back up and reset** writes them to a JSON file and reads them back. They change no scenario and no result |
 | Network log, offline choice | `~/.spacemissionstudio/logs/network.log`, `~/.spacemissionstudio/network.json`; an administrator's `/etc/spacemissionstudio/policy.json` or `%ProgramData%\SpaceMissionStudio\policy.json` | Every network use allowed or refused; **Settings › Network** (`docs/reference/network.md`) |
 
 **Security and privacy:**
@@ -116,15 +122,17 @@ The tool lets a mission analyst do the following without writing code:
 
 - Install with the `.deb` (Linux) or the `.exe` (Windows) (UM chapter 2;
   AD4), the install scripts, or from source with `pip` (GS sections 3 to 5).
-- The installer needs the internet once, to fetch Basilisk and the
-  reference data.
+- The installers contain Basilisk and most of the reference data. The app
+  needs the internet once, on the first start, for the data that the
+  installers may not carry.
 - No other manual operation is needed.
 
 ### 7.2 Software inventory (H.2.1<7.2>)
 
 - **Hardware:** a PC (x86-64), with no special hardware.
-  - Memory: not measured systematically (SRS-R-02). A five-year run
-    recorded at the default interval used 452 MB (HISTORY.md).
+  - Memory: not measured systematically (SRS-R-02). A run of
+    1713 days recorded every 600 s used 424 MB (template 18 made longer,
+    2027-01-02). An earlier five-year run used 452 MB (HISTORY.md).
   - Disk: the audit's environment, with Basilisk and the development
     tools, took 1.4 GB. Basilisk's kernels and other reference data
     take about 117 MB (UM chapter 6), and the tool's data cache 42 MB.
@@ -135,8 +143,9 @@ The tool lets a mission analyst do the following without writing code:
 
 ```
   Operating system (Linux, Windows)
-    Python 3.14 virtual environment
+    Python 3.14 (in the installers, or a virtual environment)
       SpaceMissionStudio  --uses-->  Basilisk 2.13.0, numpy, sgp4, pyerfa, PyYAML, PySide6, plotly
+      its C++ libraries and extensions of Basilisk (in the installers)
 ```
 
 ### 7.4 Software organization and overview of operation (H.2.1<7.4>)
@@ -145,7 +154,7 @@ The tool lets a mission analyst do the following without writing code:
   `docs/ui/BEFORE_AFTER.md`):
   - a navigation rail with the areas of the table below;
   - since 2.8.0, a menu bar (File, Edit, View, Go, Run, Tools, Help)
-    with every command and its shortcut; **View › Menu Bar** hides it;
+    with every command and its shortcut; **View › Menu bar** hides it;
   - a top bar with Run and the command palette (`Ctrl+K`), which also
     holds every command; the **Inspector** panel on the right and the
     **Problems** panel at the bottom;
@@ -155,17 +164,22 @@ The tool lets a mission analyst do the following without writing code:
   | Area | Its pages and contents |
   |---|---|
   | **Home** | Templates, recent scenarios |
-  | **Scenario** | The scenario tree, with **Overview**, the former Explain |
-  | **Run** | **Run**, **End of Life**, **History**, **Log** |
-  | **Results** | **Overview**, **Plots**, **Dashboard**, **Output**, **Compare**; **Relative Motion** when the run has two spacecraft or more; **Model Analyses** when the run asked for some; **Monte Carlo** when there is a batch |
-  | **Budgets** | **Power**, **Pointing**, **Propellant** (the former Run › Budget); since 2.11.0; **Equipment** and **Mass** moved to **Model** (**Equipment list**, **Mass budget**) |
-  | **Model** | **Overview**, a page for each part of the 3D model editor (**Parts** to **Use**), **Equipment list**, **Mass budget**, **Design checks** (the former Run › Design Checks) |
-  | **Timeline** | The former Events |
-  | **Reports** | **Exports**, **Flight Software** |
+  | **Scenario** | The scenario tree, with **Overview** |
+  | **Run** | **Run**, **Thermal**, **Plan**, **Pipeline**, **History**, **Log** |
+  | **Results** | **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, **Thermal**; more tabs when the run has them, for example **Relative Motion** and **Monte Carlo** |
+  | **Model** | **Overview**, a page for each part of the 3D model editor (**Parts** to **Use**), **Mass and drag**, **Equipment list**, **Mass budget**, **Design checks**, **Results** |
+  | **Orbit** | The orbit, its design, its control and propellant, the lifetime and disposal, the radiation belts, **Results** |
+  | **Attitude** | The attitude, the sensors and actuators, the pointing budget, the controller, **Results** |
+  | **Power** | The power system, the power modes, the power budget, the energy balance, **Results** |
+  | **Comms** | The ground stations, the links, the radio, the link budget, the Sun outages, **Results** |
+  | **Thermal** | The thermal model, its cases, the solution, the studies, **Results** |
+  | **Software** | The flight software, its firmware, the SIL runs, the modules and modes |
+  | **Timeline** | The passes, eclipses, burns and modes of the run |
+  | **Exports** | Each file that the app writes |
   | **Settings**, **Help** | – |
 - **States:**
   - **Editing:** everything available.
-  - **Running:** the run controls are disabled and **Cancel Run**
+  - **Running:** the run controls are disabled and **Cancel run**
     (`Esc`) is enabled. Cancelling a Monte Carlo batch keeps the runs
     already finished.
   - **Degraded:**
@@ -253,7 +267,7 @@ operating-system rights. See 9.9.
 - **Close the window:** the tool refuses to close while a single run is
   in progress; cancel the run first. During a Monte Carlo batch it asks
   **Cancel and close** (the runs finished are kept) or **Keep running**.
-- **Cancel Run** (`Esc`; in the Run area's header and the status bar): stops a run at the next checkpoint and keeps the
+- **Cancel run** (`Esc`; in the Run area's header and the status bar): stops a run at the next checkpoint and keeps the
   results so far. The status says "cancelled".
 - **CLI:** a finished command prints its result and returns 0 (AD1).
 
@@ -287,7 +301,7 @@ application. It is reported as follows:
   - Conditions (`if`/`while`) cannot run code (AD3, S-02).
 - **Monte Carlo archives:** Basilisk writes them as pickle files. Do not
   load archives you did not create with Basilisk's own tools (AD3, S-04).
-  **Results › Monte Carlo** and **Open Monte Carlo Results...** read only the
+  **Results › Monte Carlo** and **Open Monte Carlo results...** read only the
   pickle-free summary next to them (`batch_results.npz`, `.json`).
   - `--case`, `--summarize` and `--add-cases` read only the summary and
     the `run<N>.json` files too.
@@ -305,18 +319,18 @@ application. It is reported as follows:
 |---|---|---|
 | Validate | automatic while editing | `spacemissionstudio validate FILE` |
 | Run | **Run** (`Ctrl+R`; the top bar or the Run area's header), in the run mode beside it | `spacemissionstudio run FILE --out-dir DIR [--oem] [--allow-scripts]` |
-| Cancel | **Cancel Run** (`Esc`) | Ctrl+C |
-| Lifetime | **Run › End of Life** | `spacemissionstudio lifetime FILE` |
-| Budget | **Budgets › Propellant** | `spacemissionstudio budget FILE` |
-| Equipment list, power budget | **Spacecraft model › Equipment list**, **Budgets › Power** | `spacemissionstudio budgets FILE` |
+| Cancel | **Cancel run** (`Esc`) | Ctrl+C |
+| Lifetime | **Orbit › Lifetime and disposal** | `spacemissionstudio lifetime FILE` |
+| Budget | **Orbit › Delta-V and propellant** | `spacemissionstudio budget FILE` |
+| Equipment list, power budget | **Spacecraft model › Equipment list**, **Power › Power budget** | `spacemissionstudio budgets FILE` |
 | Earth orientation files | the reference-data card on Home; **Settings › Reference data** | `spacemissionstudio earth-orientation [--fetch \| --import FILES \| --rollback]` |
-| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
+| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit page); **File › Export orbits as CCSDS...** and **Tools › Check a CCSDS file...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
 | IDM-CIC model | **3D Model... › Import IDM-CIC model...** | `idm-info FILE.idm`, `idm-import FILE.idm SCENARIO --spacecraft NAME` |
 | Edit the scenario as text | **Form · JSON** (Scenario area): `Ctrl+Space` completion, `Ctrl+Shift+Space` a key's help, `F8` the next problem, `F2` rename, `F12` definition, `Ctrl+.` quick fixes, `Shift+Alt+F` format | any text editor; `spacemissionstudio validate FILE` |
 | Offline mode | **Settings › Network › Work offline** | `spacemissionstudio network --offline on` |
 | Design checks | **Spacecraft model › Design checks** | `spacemissionstudio check-design FILE` |
-| Model analyses | **Results › Model Analyses** | `spacemissionstudio model-analyses FILE` |
-| Re-entry casualty estimate | **Run › End of Life** | `spacemissionstudio reentry FILE` |
+| Model analyses | The **Results** pages of the **Attitude**, **Power**, **Comms** and **Spacecraft model** areas | `spacemissionstudio model-analyses FILE` |
+| Re-entry casualty estimate | **Orbit › Lifetime and disposal** | `spacemissionstudio reentry FILE` |
 
 ### 10.2 Help method (H.2.1<10.2>)
 
@@ -395,5 +409,5 @@ an empty scenario; templates 22 and 23 are ready-made starting points.
 
 ## 12 Analytical index (H.2.1<12>)
 
-The SUM and the UM are each under 40 pages; the UM's table of contents
-serves as the index.
+The table of contents of the UM serves as the index. The search of the
+**Help** window finds a word in each document of the app.

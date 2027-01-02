@@ -7,8 +7,10 @@ the [trial](../developer/cfs-trial/README.md). Phase 1 adds no production
 code, no schema change and no dependency.
 
 **Status: approved by the owner in writing on 2026-12-29, with the
-recommendation of each question in section 17.** Phase 2 follows the
-milestones of section 15.
+recommendation of each question in section 17, and built.** Phase 2
+followed the milestones of section 15: M1 to M7 are in release 2.38.0, and
+M8 is in 2.39.0. The text below is the plan as it was approved.
+[cFS on the Software Bus](../models/cfs.md) describes what the app does.
 
 **Contents**
 

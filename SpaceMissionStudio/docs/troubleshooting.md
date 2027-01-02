@@ -208,8 +208,8 @@ opens on them. If you close the window during a batch, the app asks:
 ### A long run fills memory
 
 Set **Record every** on the **Scenario › Environment** page, for example
-600 s. With this setting, five years of LEO station keeping took about
-50 minutes and 450 MB.
+600 s. With this setting, almost five years in a low Earth orbit
+(template 18 made longer) took about 17 minutes and 420 MB.
 
 ### A run with script blocks is refused
 

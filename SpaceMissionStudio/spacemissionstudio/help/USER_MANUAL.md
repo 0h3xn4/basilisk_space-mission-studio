@@ -300,7 +300,7 @@ At the left of Home is the **Start** column:
   opened or saved last. The card shows its folder, its last save and
   what it is (the mode, the spacecraft and the orbit). `Enter` on Home
   does the same. So does `Ctrl+Shift+O` in any area (**File › Continue
-  Last Scenario**).
+  last scenario**).
 - **Start here** takes the place of **Continue** on the first start,
   when no scenario is in the list. It shows the starter template **22 -
   Starter: your first LEO satellite** and one instruction: open it,
@@ -499,10 +499,12 @@ The sections below tell what each area holds.
 ### The Run area
 
 At the top of the **Run** area are **Run** and **Cancel run**. Then
-come **Open Monte Carlo Results** and **Check reference data**. You
-choose the run mode (**Single run**, **Monte Carlo** or **SIL**) in one
-place: the mode button beside **Run** in the top bar. The **Run** tab
-names the mode. Under them are these tabs:
+come **Open Monte Carlo results...** and **Check reference data**.
+
+The run modes are **Single run**, **Monte Carlo**, **Sweep**, **Solve**,
+**SIL** and **Debug run**. You choose the mode with the button beside
+**Run** in the top bar. The **Run** tab names the mode. Under the buttons
+are these tabs:
 
 | Tab | What it holds |
 |---|---|
@@ -522,11 +524,15 @@ The **Results** area shows the results of a run
 |---|---|
 | **Overview** | The headline figures of the run |
 | **Plots**, **Dashboard**, **Output** | The plots, the dashboard and the mission output |
+| **3D View** | The run in 3D and on a map ([The 3D View](#the-3d-view)) |
 | **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
 | **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
+| **Libration Orbit** | When the run has an orbit around a libration point: the run in the frame that turns with the two bodies |
+| **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Ground Link** | When the run had a [ground link](#the-ground-link): what it sent, each command that came, and the button to repeat the run with them |
 | **cFS** | When the run had a [NASA cFS](#nasa-cfs): the messages, commands and events |
+| **Sweep**, **Solve** | When you ran one: its points or its runs, and the values found |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
 ### The Spacecraft model area
@@ -589,7 +595,7 @@ The **Timeline** shows the passes, eclipses, burns and mode changes of
 a run ([The Timeline](#the-timeline)).
 
 **Exports** has the tab **All exports**. The button
-**Reproduce a Bundle** at the top runs a reproduction bundle again and
+**Reproduce a bundle...** at the top runs a reproduction bundle again and
 compares it with the bundle
 ([Reproduce a bundle](#reproduce-a-bundle)).
 
@@ -638,9 +644,11 @@ file and no number of a run. The list at the left goes to a section.
 **Find a setting** keeps only the sections that have the words you type.
 The sections are:
 
+![Settings: the search and the list of the sections at the left; the sections Appearance, Start and files and Runs beside them](docs/images/settings.png)
+
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. The **View** menu has the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. |
 | **Start and files** | **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. **Your files**: the folder where the first **Open**, **Save as** or export after a start looks. Empty: your documents. Later, each dialog starts in the folder used last |
 | **Runs** | What happens around a run: see [Settings for runs](#settings-for-runs) |
 | **Plots** | The units, the time axis and the exported images: see [Settings for plots](#settings-for-plots) |
@@ -873,8 +881,11 @@ of its name is sufficient ("events", "sat-1", "05 formation",
 "1.000 m²". A field without a unit is a plain number (a coefficient,
 a fraction). This manual and the messages of the app name a field with
 its unit in brackets, "Dry mass [kg]", as the scenario file does. When
-you type a number, only the number changes; the unit stays. An
-optional group (Station keeping, Power budget, Monte Carlo and the
+you type a number, only the number changes; the unit stays. You can
+write a decimal comma ("12,5"). A number with two meanings, such as
+"1,500", is refused with a message.
+
+An optional group (Station keeping, Power budget, Monte Carlo and the
 other groups) shows only its title while it is off. Tick it to see and
 set its fields.
 
@@ -1131,7 +1142,7 @@ The quickest way to a mission of your own is a starter template (22 or
     Click the problem count in the top bar, or press `Ctrl+J`. The field
     is red, with the message under it, and its node in the tree shows a
     count. Double-click the problem to go to the field.
-17. Look at **Overview** (Explain), the first node of the tree.
+17. Look at **Overview**, the first node of the tree.
     Before a run, it already shows the orbit type, the ground passes and
     what the environment includes.
 18. Click **File › Save as...** (`Ctrl+Shift+S`).
@@ -1356,8 +1367,9 @@ reads, logs and changes nothing of this. The how-to is
 2. Also set **Record every [s]** (for example 600 s). If not, the
    results fill the memory.
 
-For scale: 5 years of LEO station keeping took approximately 50 min and
-450 MB. Mission sequences, phasing keeping and Monte Carlo have a limit
+For scale: 4.7 years in a low Earth orbit took 17 min and 420 MB. This
+was template 18 with a duration of 5 years and a record every 600 s, on a
+cloud computer on 2027-01-02. Mission sequences, phasing keeping and Monte Carlo have a limit
 of 100 days.
 
 ### The run history
@@ -2300,7 +2312,7 @@ and the reason of an override. The scenario file itself does not change
 
 ### Reproduce a bundle
 
-**Exports › Reproduce a Bundle** (also **File › Reproduce a bundle...**)
+**Exports › Reproduce a bundle...** (also **File › Reproduce a bundle...**)
 runs a reproduction bundle again on this computer and compares the
 results, as `spacemissionstudio reproduce` does:
 
@@ -3105,8 +3117,8 @@ when the scenario or a data file changed since the batch.
 
 ### Open earlier results
 
-**Open Monte Carlo Results** (in the **Run** area, or **Run › Open
-Monte Carlo Results...**) shows a batch that you ran earlier, from the
+**Open Monte Carlo results...** (in the **Run** area and in the **Run**
+menu) shows a batch that you ran earlier, from the
 folder where you saved it. It reads only the summary that the batch
 wrote (`batch_results.npz` and `.json`), never the archive files of
 Basilisk. From Python,
@@ -3457,8 +3469,8 @@ fields, shows the file before you run:
 It is the file that `spacemissionstudio spaceweather-resolve` names.
 The app finds it again when you change the source, a file, the solar
 activity, the duration or the epoch. When a run cannot read its space
-weather, the sheet tells why. **Tools › Space-Weather File of the
-Run** opens it.
+weather, the sheet tells why. **Tools › Space-weather file of the
+run** opens it.
 
 With a Mission Sequence, its steps set the length of the run. A note
 under **Duration** then gives this length ("58 min + 2 event or
@@ -4835,7 +4847,7 @@ Scenario area shows the same editor, on the **Thermal model** page of
 the spacecraft (**Scenario › Spacecraft ›** the name **› Thermal
 model**). An edit in one shows in the other, and **Undo** undoes it.
 
-In the command palette, **Thermal › Edit Thermal Model of** the name
+In the command palette, **Edit thermal model of** the spacecraft
 opens it under **Model**. In **Orbit only** mode the page says that
 thermal needs the attitude, with **Switch to Full attitude**. The editor
 holds:
@@ -5141,7 +5153,7 @@ moved into these areas.
 ### The pointing error budget
 
 **Attitude › Pointing budget** holds the pointing error budget of a
-spacecraft (it was **Budgets › Pointing** before). The budget tells how
+spacecraft. The budget tells how
 far the spacecraft can point from its target and with what probability:
 
 - from where it must point (performance);
@@ -5700,7 +5712,7 @@ To change the pointing mode during the run:
 
 The spacecraft's own mode is called `nominal`, and `any` is every mode.
 The order of the changes counts: the run makes the first one that applies.
-**Results › Events** shows each time that a further mode is in force.
+The **Timeline** shows each time that a further mode is in force.
 
 The C export and SIL take the modules. They do not take further pointing
 modes, because the app switches these in Python. The method and each
@@ -6467,8 +6479,8 @@ A mistake shows in the table of the test. A file that does not build
 gives the line and the reason. A torque that is not a number stops the
 run.
 
-To fly the whole mission, open **Software › Firmware** and click **Build
-Firmware**. Then click **Fly in SIL Mode...**, tick your agreement and
+To fly the whole mission, open **Software › Firmware** and click
+**Build**. Then click **Fly in SIL Mode...**, tick your agreement and
 click **Run**. The normal **Run** still uses the controller of the
 **Attitude** page. The pointing mode and its settings go into the program
 when you build it, so build again after you change them.
@@ -6547,8 +6559,8 @@ and shows the smallest margins. It makes no runs.
 
 ![Attitude › Control margins: the gain and the phase of the open loop about each body axis over the frequency, and the smallest margins over 100 inertias](docs/images/control_margins.png)
 
-The disturbance torques also size the actuators, in **Results › Model
-Analyses** › **Actuator sizing**. The secular torque and the cyclic
+The disturbance torques also size the actuators, in **Attitude ›
+Actuator sizing**. The secular torque and the cyclic
 momentum give the wheel momentum that you need, with the margin that
 you set. They also give the time between dumps and the dipole that the
 torque rods need
@@ -6578,9 +6590,9 @@ simulation, and judges it with test cases.
 5. Name your entry functions, then click **Next**.
 6. Read the review and the trust text, then click **Create**.
    The project shows in the list, and the scenario is unsaved.
-7. Click **Build Firmware** (`Ctrl+B`).
+7. Click **Build** (`Ctrl+B`).
    The **Build** tab shows the compiler, the flags and each warning.
-8. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
+8. Click **Run Tests** (`Ctrl+Shift+B`).
    The **Tests** tab fills as each case ends.
 9. Read the **Report** tab, then click **Export Evidence...**.
    The first build with zig takes about 40 s, as zig builds its C

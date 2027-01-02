@@ -74,15 +74,16 @@ very few lines, colour only where it means something.
    actions shown in tooltips and menus, visible focus everywhere.
 6. **Never freeze:** nothing over about 50 ms on the GUI thread;
    simulations, generation, imports, file I/O and checks in workers with
-   progress and cancel; heavy tabs and every `QWebEngineView` created
-   lazily; typing-triggered recomputation debounced (about 250 ms).
+   progress and cancel; heavy tabs and every `QWebEngineView` (installations from
+   source only) created lazily; typing-triggered recomputation debounced (about 250 ms).
 
 ## How the code applies them
 
 - **One source of truth: `spacemissionstudio/gui/theme/`.** Tokens
   (`tokens.py`), type and spacing (`typography.py`), chart palette
   (`palettes.py`), fonts (`fonts.py`), icons (`icons.py`), the generated
-  style sheet (`qss.py`), the Plotly template (`plotly_template.py`),
+  style sheet (`qss.py`), the Plotly template (`plotly_template.py`; the C++
+  plots of the installers take the same tokens),
   `apply_theme` and the `changed` signal (`apply.py`). `docs/DESIGN.md`
   describes it.
 - **No colour, font family, CSS size or style sheet in GUI code outside
@@ -97,7 +98,7 @@ very few lines, colour only where it means something.
   redraws on `theme.on_change(...)`; item colours go through
   `theme.items.tint` / `retint`.
 - **Contrast:** every text/background pair the GUI draws is in
-  `tokens.CONTRAST_PAIRS` and passes WCAG 2.2 AA in both themes
+  `tokens.CONTRAST_PAIRS` and passes WCAG 2.2 AA in the light and dark themes
   (`tests/gui/test_dark_theme.py`). A new pair is added there.
 - **Type:** Inter for the UI, JetBrains Mono for numbers in tables, IDs,
   code and logs. Sizes 11 caption, 12 small and table, 13 body, 15
@@ -107,7 +108,8 @@ very few lines, colour only where it means something.
 - **Icons:** Lucide only, 16 px in the UI, 20 px in the navigation rail.
 - **Motion:** 120-180 ms ease-out for hover, panel open/close and toasts;
   never animate data values or plots; respect "reduce motion".
-- **Plots:** the Plotly template from the tokens; axis titles with units;
+- **Plots:** the look from the tokens, in the C++ plots and in the
+  Plotly template; axis titles with units;
   the 8-colour categorical palette in fixed order, never cycled; a legend
   for more than one series.
 - **Shell (M2 onward):** left navigation rail, top bar with Ctrl+K,
@@ -168,7 +170,7 @@ pull request. The hard rules above still apply.
   `/opt/sms-venv/bin/python -m ruff check spacemissionstudio tests scripts compliance/tools`
 - Test (from `SpaceMissionStudio/`):
   `QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n auto -p no:cacheprovider`
-  (about 35 minutes; run the affected test files first, then the suite;
+  (more than an hour on 4 CPUs; run the affected test files first, then the suite;
   `--shard K/N` runs one of N parts, as CI does; the parts are shared
   out by `tests/shard_durations.json`, decision CI-5).
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
