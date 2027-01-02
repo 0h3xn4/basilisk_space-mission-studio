@@ -67,7 +67,7 @@ def files(scenario, capture: FswCapture) -> dict[str, str]:
         raise ValueError(f"{spacecraft.name} needs {' and '.join(lacking)} for this flight software")
     ports = _Ports(capture)
     config = _config(scenario, spacecraft, capture)
-    texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(FOLDER.iterdir())
+    texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(FOLDER.iterdir(), key=lambda each: each.name)
              if path.suffix in (".c", ".h", ".md")}
     for key, value in config.items():
         texts["mission_config.h"] = texts["mission_config.h"].replace(f"@{key}@", value)
