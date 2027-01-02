@@ -107,6 +107,7 @@ The tool lets a mission analyst do the following without writing code:
 | 3D model files (`.obj`, `.stl`, `.glb`, `.gltf`, STEP and Nastran meshes, IDM-CIC `.idm` models) | Where you keep them; an IDM-CIC import writes its meshes beside the scenario | Your data |
 | Results (`.csv`, `provenance.json`, `.oem`) | The output folder you choose | Your data |
 | Saved runs | `~/.spacemissionstudio/runs/` | **Run › History** and **Results › Compare** list the open scenario's |
+| Your own satellites of the gallery | `~/.spacemissionstudio/satellites/` | Your data. **Save to gallery...** writes them, and the gallery offers them in each scenario (HT `satellite-gallery.md`) |
 | Log file | `~/.spacemissionstudio/logs/` | For problem reports |
 | Settings of the app | `~/.spacemissionstudio/settings.ini`; a copy where you save one | **Settings › Back up and reset** writes them to a JSON file and reads them back. They change no scenario and no result |
 | Network log, offline choice | `~/.spacemissionstudio/logs/network.log`, `~/.spacemissionstudio/network.json`; an administrator's `/etc/spacemissionstudio/policy.json` or `%ProgramData%\SpaceMissionStudio\policy.json` | Every network use allowed or refused; **Settings › Network** (`docs/reference/network.md`) |

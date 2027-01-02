@@ -837,7 +837,7 @@ The submenus of **Tools**:
 | Submenu | Items |
 |---|---|
 | **Firmware Tests** | **New firmware test...**, **Build firmware** and **Run firmware tests** ([Test your own firmware](#testing-your-own-firmware)) |
-| **Scenario** | **Add spacecraft**, **New spacecraft from the satellite gallery...**, **Generate Walker constellation...**, **Generate phasing formation...**, **Generate ROE formation...**, **Add ground station**, **Add operations section**, **Add activity type**, **Add target**, **Add request** and **Add what-if event**. Each command shows its page and does what the button on that page does |
+| **Scenario** | **Add spacecraft**, **New spacecraft from the satellite gallery...**, **Save spacecraft to the satellite gallery...**, **Generate Walker constellation...**, **Generate phasing formation...**, **Generate ROE formation...**, **Add ground station**, **Add operations section**, **Add activity type**, **Add target**, **Add request** and **Add what-if event**. Each command shows its page and does what the button on that page does |
 | **Budgets** | **Add equipment item** (`Ctrl+Shift+N`), **Remove equipment item** (`Ctrl+Del`) and **Copy as CSV** (`Ctrl+Shift+C`) |
 | **Pointing Budget** | The commands of the pointing budget ([The pointing error budget](#the-pointing-error-budget)) |
 
@@ -3631,10 +3631,13 @@ In the list:
 * **Add** adds a spacecraft with the default values and opens its
   node. **Remove** or **Undo** cancel it.
 * **Choose a satellite...** opens a gallery with a picture of every
-  satellite of the examples, and adds the one that you choose with all it
-  has on board. **Choose another satellite...** on the **3D model** page
-  of a spacecraft swaps it for another one
+  satellite of the examples and your own ones. It adds the one that you
+  choose, with all it has on board. **Choose another satellite...** on
+  the **3D model** page of a spacecraft swaps it for another one
   ([The satellite gallery](docs/user-manual/satellite-gallery.md)).
+* **Save to gallery...** puts the selected spacecraft into that gallery.
+  You can then use it in each new scenario
+  ([Save your own satellite](docs/user-manual/satellite-gallery.md#save-your-own-satellite)).
 * **Generate Walker constellation...** and **Generate phasing
   formation...** make a set of satellites in one step. A Walker
   constellation can hold its spacing (**Hold each plane's spacing**).

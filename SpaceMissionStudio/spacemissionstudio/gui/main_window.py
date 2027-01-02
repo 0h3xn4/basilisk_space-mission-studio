@@ -928,8 +928,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
          "Add a spacecraft built from scratch (Scenario › Spacecraft › Add)."),
         ("scenario.spacecraft_from_template", "New spacecraft from the satellite gallery...",
          "spacecraft_list.choose_satellite_button",
-         "Add a spacecraft from a picture gallery of all satellites of the examples: Earth observation, radar, "
-         "communications, telescopes, probes, ..."),
+         "Add a spacecraft from a picture gallery of all satellites of the examples and your own: Earth observation, "
+         "radar, communications, telescopes, probes, ..."),
+        ("scenario.save_satellite", "Save spacecraft to the satellite gallery...",
+         "spacecraft_list.save_satellite_button",
+         "Save the spacecraft selected in Scenario › Spacecraft with everything on board, to use it in other "
+         "scenarios too."),
         ("scenario.generate_constellation", "Generate Walker constellation...",
          "spacecraft_list.generate_constellation_button",
          "Add a Walker delta or star constellation of copies of a spacecraft."),
@@ -1635,7 +1639,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
                           "budgets.pointing.add_budget", "budgets.pointing.add_requirement",
                           "budgets.pointing.remove_requirement", "budgets.pointing.add_contributor",
                           "budgets.pointing.remove_contributor", "budgets.pointing.add_sensors",
-                          "scenario.add_spacecraft", "scenario.spacecraft_from_template",
+                          "scenario.add_spacecraft", "scenario.spacecraft_from_template", "scenario.save_satellite",
                           "scenario.generate_constellation", "scenario.generate_phasing_formation",
                           "scenario.generate_roe_formation", "scenario.add_ground_station")
 

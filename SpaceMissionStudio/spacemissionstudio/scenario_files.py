@@ -30,8 +30,12 @@ relative path, so the saved scenario finds them (:func:`plan_copy`,
 :func:`copy_files`). The rules:
 
 - an absolute path stays as it is, and nothing is copied for it, but for a
-  file of the app itself (a satellite of the gallery with a mesh): a save,
-  also in the same folder, copies it, since the app may move or change;
+  file of the app itself (a satellite of the gallery with a mesh) or of a
+  satellite that the user saved into the gallery: a save, also in the same
+  folder, copies it, since the app may move or change and the user may
+  delete the satellite;
+- the files that a mesh file reads and that go with it (an ``.obj``'s
+  ``.mtl``, a ``.gltf``'s buffers) are copied with it;
 - a file already in the new folder with the same SHA-256 is not copied
   again;
 - a different file at that place is not overwritten unless the caller
@@ -171,14 +175,31 @@ def _own_root(old_dir: Path) -> Path | None:
 
 
 def _app_file(given: str) -> PurePath | None:
-    """Where ``given``, the absolute path of a file of the app's
-    ``scenarios`` folder, is in it; None for any other path."""
+    """Where the copy of ``given``, the absolute path of a file of the app's
+    ``scenarios`` folder or of a satellite of the user's, goes in a
+    scenario's folder; None for any other path."""
+    from .engine.own_satellites import place_in_scenario
     from .scenarios.catalog import TEMPLATES_DIR
 
     path = Path(given).expanduser()
-    if not path.is_absolute() or not _inside(path, TEMPLATES_DIR.parent):
+    if not path.is_absolute():
+        return None
+    if (place := place_in_scenario(path)) is not None:
+        return PurePath(place)
+    if not _inside(path, TEMPLATES_DIR.parent):
         return None
     return PurePath(path.resolve().relative_to(TEMPLATES_DIR.parent.resolve()))
+
+
+def _read_with(mesh: Path) -> list[Path]:
+    """The files that go with the mesh file ``mesh``; none when it cannot
+    be read, which a run or the model editor then says."""
+    from .model3d.mesh_files import ObjError, companion_files
+
+    try:
+        return companion_files(mesh)
+    except (OSError, ObjError):
+        return []
 
 
 def plan_copy(scenario, old_dir, new_dir) -> CopyPlan:
@@ -191,6 +212,17 @@ def plan_copy(scenario, old_dir, new_dir) -> CopyPlan:
     stays = _same_folder(old_dir, new_dir)
     own_root = _own_root(old_dir)
     seen = set()
+
+    def add(role: str, given: str, source: Path, target: Path, saved: str) -> None:
+        if target.exists() and (not target.is_file() or sha256(target) != sha256(source)):
+            state = DIFFERS
+        else:
+            state = SAME if target.exists() else COPY
+        if (target, state) in seen:  # one file named twice (two parts of one mesh)
+            state = SAME
+        seen.add((target, state))
+        plan.files.append(OwnFile(role, given, source, target, saved, state))
+
     for role, _owner, _attribute, given, from_scenario in references(scenario):
         of_app = _app_file(given) if from_scenario else None
         if of_app is None and (stays or not from_scenario or Path(given).expanduser().is_absolute()):
@@ -207,15 +239,12 @@ def plan_copy(scenario, old_dir, new_dir) -> CopyPlan:
         if not source.is_file():
             plan.files.append(OwnFile(role, given, source, None, saved, MISSING))
             continue
-        target = new_dir / relative
-        if target.exists() and (not target.is_file() or sha256(target) != sha256(source)):
-            state = DIFFERS
-        else:
-            state = SAME if target.exists() else COPY
-        if (target, state) in seen:  # one file named twice (two parts of one mesh)
-            state = SAME
-        seen.add((target, state))
-        plan.files.append(OwnFile(role, given, source, target, saved, state))
+        add(role, given, source, new_dir / relative, saved)
+        if ".meshes[" in role:
+            for file in _read_with(source):
+                beside = file.relative_to(source.parent)
+                name = (PurePath(saved).parent / beside).as_posix()
+                add(f"{role} ({beside.as_posix()})", name, file, (new_dir / relative).parent / beside, name)
     return plan
 
 

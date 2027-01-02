@@ -672,8 +672,8 @@ ground, also at night and through clouds. It adds the echoes along its path
 to see finer detail than its antenna alone can
 ([Payload: imaging radar](models/payload-radar.md)).
 
-**Satellite gallery:** the page with every satellite of the templates. You
-add one of them to your scenario
+**Satellite gallery:** the window with every satellite of the templates and
+the ones that you save yourself. You add one of them to your scenario
 ([Use the satellite gallery](user-manual/satellite-gallery.md)).
 
 **Scenario:** one mission set-up, saved as a JSON file. It holds the

@@ -588,7 +588,8 @@ class ScenarioEditorWidget(QWidget):
         self.spacecraft_list.set_ground_station_names_provider(
             lambda: [gs.name for gs in self.ground_station_list.to_list()]
         )
-        self.spacecraft_list.set_scenario_setup(self._scenario_setup, self._set_up_scenario, self._problem_with)
+        self.spacecraft_list.set_scenario_setup(self._scenario_setup, self._set_up_scenario, self._problem_with,
+                                                self._satellite_to_save)
         self.spacecraft_list.set_epoch_provider(lambda: self.epoch_edit.text().strip())
         self.spacecraft_list.set_epoch_setter(self.epoch_edit.setText)
         self._base_dir_provider = None  # set_base_dir_provider
@@ -984,6 +985,7 @@ class ScenarioEditorWidget(QWidget):
             form.reason_requested.connect(lambda path, node=node: self._on_reason_requested(node, path))
             form.attitude_mode_requested.connect(self._on_attitude_mode_requested)
             form.satellite_requested.connect(lambda node=node: self._on_satellite_requested(node))
+            form.satellite_save_requested.connect(lambda node=node: self._on_satellite_save_requested(node))
             self._show_value_marks(self._draft_scenario())
         if out_of_range_boxes(form):  # a value from the file outside its box's range: say so now
             self.revalidate()
@@ -1456,6 +1458,19 @@ class ScenarioEditorWidget(QWidget):
             if node in self._spacecraft_nodes and id(node) not in self._form_errors:
                 self.spacecraft_list.swap_satellite(self._spacecraft_nodes.index(node))
         QTimer.singleShot(0, self, swap)
+
+    def _on_satellite_save_requested(self, node: _FormNode) -> None:
+        """Save to gallery... on a spacecraft's 3D model page."""
+        if node in self._spacecraft_nodes:
+            self.spacecraft_list.save_satellite(self._spacecraft_nodes.index(node))
+
+    def _satellite_to_save(self, row: int) -> tuple[str, str]:
+        """The title of the satellite that spacecraft ``row`` was made of,
+        and the problem of its page, which then shows more than the
+        spacecraft has; each "" for none."""
+        node = self._spacecraft_nodes[row]
+        made_of = next((record.preset for record in self._presets if record.spacecraft == node.config.name), "")
+        return made_of, self.problem_display(self._form_errors.get(id(node), ""))
 
     def _scenario_setup(self) -> satellite_gallery.Setup:
         """The settings that the satellite gallery compares with what a satellite needs."""

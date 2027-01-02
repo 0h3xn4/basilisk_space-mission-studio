@@ -260,6 +260,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
 
     capture_idm_import(out, spin)
     capture_satellite_gallery(out, spin)
+    capture_satellite_save(out, spin)
 
     name = "22_starter_first_leo_satellite.json"
     wizard = TemplateCustomizeWizard(load_scenario(TEMPLATES_DIR / name), get_wizard_spec(name))
@@ -303,6 +304,24 @@ def capture_satellite_gallery(out: Path, spin) -> None:
     spin(0.5)  # [s]
     dialog.grab().save(str(out / "satellite_gallery.png"))
     print(f"wrote {out / 'satellite_gallery.png'}")
+    dialog.close()
+
+
+def capture_satellite_save(out: Path, spin) -> None:
+    """``satellite_save.png``: the window that saves one's own satellite
+    into the gallery, with the satellite of a template in it."""
+    from spacemissionstudio.engine import satellite_gallery as gallery
+    from spacemissionstudio.gui.satellite_save_dialog import SaveSatelliteDialog
+
+    own = gallery.new_spacecraft(gallery.BY_KEY["earth-observation-150"].variants[0], "eo-sat")
+    dialog = SaveSatelliteDialog(own, gallery.Setup())
+    dialog.name_edit.setText("Our camera satellite")
+    dialog.description_edit.setPlainText("The 150 kg bus with the 300 mm telescope.")
+    dialog.name_edit.deselect()
+    dialog.show()
+    spin(0.5)  # [s]
+    dialog.grab().save(str(out / "satellite_save.png"))
+    print(f"wrote {out / 'satellite_save.png'}")
     dialog.close()
 
 

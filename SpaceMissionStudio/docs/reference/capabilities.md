@@ -808,6 +808,9 @@ cursor. The view can show:
   microsatellite, 300 kg and 500 kg small satellites.
 - The satellite gallery: every satellite of the examples with its 3D
   model, to add to a scenario ([how to use it](../user-manual/satellite-gallery.md)).
+- Your own satellites in the same gallery: save a spacecraft one time and
+  use it in each new scenario
+  ([how to save one](../user-manual/satellite-gallery.md#save-your-own-satellite)).
 - 58 complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the

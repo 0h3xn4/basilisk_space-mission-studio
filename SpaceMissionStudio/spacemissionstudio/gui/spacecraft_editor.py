@@ -476,6 +476,7 @@ class SpacecraftEditorDialog(QDialog):
     # The Thermal model section's "Switch to Full attitude" in orbit-only mode (thermal review TH-03): a
     # spacecraft's page sets the scenario's mode; a dialog has no such button.
     attitude_mode_requested = Signal()
+    satellite_save_requested = Signal()  # Save to gallery... on the 3D model page
     satellite_requested = Signal()  # Choose another satellite... (the page's own form is then built again)
 
     def __init__(self, config: SpacecraftConfig | None = None, parent: QWidget | None = None,
@@ -2746,10 +2747,15 @@ class SpacecraftEditorDialog(QDialog):
         self.choose_satellite_button.setToolTip("Swap this satellite for one of the gallery. It shows what changes "
                                                 "first, and Undo takes it back.")
         self.choose_satellite_button.clicked.connect(self.satellite_requested)
+        self.save_satellite_button = QPushButton("Save to gallery...")
+        self.save_satellite_button.setToolTip("Save this satellite with everything on board, to use it in other "
+                                              "scenarios too.")
+        self.save_satellite_button.clicked.connect(self.satellite_save_requested)
         if not self._embedded:  # a dialog's own edits are not in the scenario yet
-            self.choose_satellite_button.hide()  # never shown here: without a parent it would be a window
-        layout.addWidget(flow_row(self.open_model_button, self.choose_satellite_button, self.apply_model_button,
-                                  self.remove_model_button))  # four do not fit side by side on a narrow page
+            for button in (self.choose_satellite_button, self.save_satellite_button):
+                button.hide()  # never shown here: without a parent it would be a window
+        layout.addWidget(flow_row(self.open_model_button, self.choose_satellite_button, self.save_satellite_button,
+                                  self.apply_model_button, self.remove_model_button))  # too many for one line on a narrow page
         from .model_analyses_editor import ModelAnalysesGroup
 
         config = self._init_config
@@ -3831,8 +3837,8 @@ class SpacecraftListWidget(QWidget):
         # The empty state, in the list's place while there is no spacecraft:
         # what to do first, not a blank box over the buttons. The list is
         # as tall as its rows (UI audit UI-05).
-        self.empty_state = EmptyState("No spacecraft", "A run needs one. Choose a satellite... shows every "
-                                      "satellite of the examples; Add starts with a small one.", "Add spacecraft",
+        self.empty_state = EmptyState("No spacecraft", "A run needs one. Choose a satellite... shows those of "
+                                      "the examples and your own; Add starts with a small one.", "Add spacecraft",
                                       compact=True)
         self.empty_state.button.clicked.connect(lambda: self._on_add())
         self.empty_label = self.empty_state  # the name the guide's tests know it by
@@ -3851,10 +3857,13 @@ class SpacecraftListWidget(QWidget):
         self.edit_button = QPushButton("Edit")  # opens its page (U-01), not a dialog
         self.remove_button = QPushButton("Remove")
         self.choose_satellite_button = QPushButton("Choose a satellite...")
-        self.choose_satellite_button.setToolTip("A new spacecraft from the gallery: all satellites of the examples, "
-                                                "with pictures.")
+        self.choose_satellite_button.setToolTip("A new spacecraft from the gallery: all satellites of the examples "
+                                                "and your own, with pictures.")
+        self.save_satellite_button = QPushButton("Save to gallery...")
+        self.save_satellite_button.setToolTip("Save the selected spacecraft with everything on board, to use it in "
+                                              "other scenarios too.")
         layout.addWidget(flow_row(self.add_button, self.choose_satellite_button, self.edit_button,
-                                  self.remove_button))
+                                  self.save_satellite_button, self.remove_button))
 
         self.generate_constellation_button = QPushButton("Generate Walker constellation...")
         self.generate_phasing_formation_button = QPushButton("Generate phasing formation...")
@@ -3870,6 +3879,7 @@ class SpacecraftListWidget(QWidget):
 
         self.add_button.clicked.connect(self._on_add)
         self.choose_satellite_button.clicked.connect(self._on_choose_satellite)
+        self.save_satellite_button.clicked.connect(self._on_save_satellite)
         self.edit_button.clicked.connect(self._on_edit)
         self.remove_button.clicked.connect(self._on_remove)
         self.generate_constellation_button.clicked.connect(self._on_generate_constellation)
@@ -3878,16 +3888,17 @@ class SpacecraftListWidget(QWidget):
         self.list_widget.itemDoubleClicked.connect(lambda _item: self._on_edit())
         self.list_widget.currentRowChanged.connect(lambda _row: self._update_list_state())
         # One Add while the list is empty: the empty state's (Choose a satellite... and the generators stay).
-        self.list_stack.hide_while_empty(self.add_button, self.edit_button, self.remove_button)
+        self.list_stack.hide_while_empty(self.add_button, self.edit_button, self.save_satellite_button,
+                                         self.remove_button)
         self._update_list_state()
 
     def _update_list_state(self) -> None:
-        """The empty state while there is no spacecraft; Edit and Remove only
-        with one selected."""
+        """The empty state while there is no spacecraft; Edit, Save to gallery
+        and Remove only with one selected."""
         empty = not self._configs
         self.list_stack.refresh(empty)
         selected = self.list_widget.currentRow() >= 0
-        for button in (self.edit_button, self.remove_button):
+        for button in (self.edit_button, self.save_satellite_button, self.remove_button):
             set_off_reason(button, selected, "Off: select a spacecraft in the list first.")
 
     def set_central_body_provider(self, provider) -> None:
@@ -4008,13 +4019,16 @@ class SpacecraftListWidget(QWidget):
         self._edit_handler(len(self._configs) - 1)
         return True
 
-    def set_scenario_setup(self, provider, setter, problem_of) -> None:
+    def set_scenario_setup(self, provider, setter, problem_of, saved_from=None) -> None:
         """What the satellite gallery needs of the scenario: ``provider()``
         its settings (``satellite_gallery.Setup``), ``setter(setup)`` puts
         changed ones into it, and ``problem_of(row, spacecraft, setup)``
         says what would not fit with ``spacecraft`` in ``row`` (None: a new
-        one), "" when nothing."""
+        one), "" when nothing. To save ``row`` into the gallery,
+        ``saved_from(row)`` gives the title of the satellite it was made of
+        ("" for none) and the problem of its page ("" for none)."""
         self._setup_provider, self._setup_setter, self._setup_problem = provider, setter, problem_of
+        self._saved_from = saved_from
 
     def _choose_satellite(self, row: int | None):
         """The gallery, for ``row`` or a new spacecraft: the dialog when it
@@ -4078,6 +4092,30 @@ class SpacecraftListWidget(QWidget):
         self._record_preset(gallery.satellite().title, gallery.result_spacecraft, before=self._configs[row])
         self.replace_config(row, gallery.result_spacecraft)
         show_toast(self.window(), f"{name!r} is now: {gallery.satellite().name}. Undo brings the old one back.")
+
+    def _on_save_satellite(self) -> None:
+        if self.list_widget.currentRow() >= 0:
+            self.save_satellite(self.list_widget.currentRow())
+
+    def save_satellite(self, row: int) -> None:
+        """Save the spacecraft in ``row`` into the gallery, for every
+        scenario (``engine.own_satellites``). The scenario does not change."""
+        from ..engine.satellite_gallery import Setup
+        from .satellite_save_dialog import SaveSatelliteDialog
+
+        provider, saved_from = getattr(self, "_setup_provider", None), getattr(self, "_saved_from", None)
+        setup = provider() if provider else Setup(orbit_only=self._simulation_mode() == "orbit_only")
+        made_of, problem = saved_from(row) if saved_from else ("", "")
+        if problem:
+            report(self, f"Not saved to the gallery. Solve this first: {problem}", kind="warning")
+            return
+        dialog = SaveSatelliteDialog(self._configs[row], setup,
+                                     self._base_dir_provider() if self._base_dir_provider else None, made_of, self)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        if accepted and dialog.satellite is not None:
+            show_toast(self.window(), f"Saved {dialog.satellite.name} to the gallery. Choose a satellite... has it in "
+                                      "every scenario.")
+        dialog.deleteLater()
 
     def set_edit_handler(self, handler) -> None:
         """``handler(row)`` replaces the editor dialog that Edit and a

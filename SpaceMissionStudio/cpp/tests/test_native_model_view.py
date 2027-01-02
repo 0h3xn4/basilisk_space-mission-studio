@@ -33,7 +33,7 @@ from spacemissionstudio.gui import native_model_view, native_view3d
 from spacemissionstudio.gui.model_view_widget import ModelViewWidget, camera_for_view, model_spec
 from spacemissionstudio.gui.thermal_map import TemperatureMap, band_of, map_spec
 from spacemissionstudio.model3d.model import derive
-from spacemissionstudio.schema.scenario import ModelPartConfig, SpacecraftModelConfig
+from spacemissionstudio.schema.scenario import GravityConfig, ModelPartConfig, SpacecraftModelConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "gui"))
 from model_view import click, mouse, places, point_at, shown_camera, turn, wait_until_shown  # noqa: E402
@@ -224,3 +224,38 @@ def test_the_generate_dialog_opens_with_a_preview_large_enough_to_see(qtbot):
     assert dialog.sizeHint().width() >= 1200  # [px]; 645 before
     assert dialog.preview.view.height() >= 200  # [px]; 60 before
     qtbot.waitUntil(lambda: not dialog.busy(), timeout=60000)
+
+
+def test_a_saved_satellite_has_the_picture_of_the_side_it_was_turned_to(qtbot, monkeypatch, tmp_path):
+    """Save to the gallery: the picture, on a transparent ground, is drawn
+    from where the user turned the 3D view, and the gallery shows it."""
+    from spacemissionstudio.engine import own_satellites
+    from spacemissionstudio.engine import satellite_gallery as gallery
+    from spacemissionstudio.gui.satellite_save_dialog import SaveSatelliteDialog
+
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
+    spacecraft = gallery.new_spacecraft(gallery.BY_KEY["earth-observation-150"].variants[0], "eo-1")
+    setup = gallery.Setup(gravity=GravityConfig(third_body_perturbers=["sun"]))  # its arrays turn to the Sun
+    pictures, views = [], []
+    for name, move in (("As it opens", 0.0), ("Turned", 90.0)):  # [px] how far the mouse turns it
+        dialog = SaveSatelliteDialog(spacecraft, setup)
+        qtbot.addWidget(dialog)
+        dialog.show()
+        view, left = dialog._native.widget, Qt.MouseButton.LeftButton
+        qtbot.waitUntil(lambda native=dialog._native: native.state()["room"][0] > 0, timeout=10000)  # [ms]
+        if move:
+            middle = QPointF(view.rect().center())
+            mouse(view, QEvent.Type.MouseButtonPress, middle, left, left)
+            mouse(view, QEvent.Type.MouseMove, middle + QPointF(move, 0.0), held=left)
+            mouse(view, QEvent.Type.MouseButtonRelease, middle + QPointF(move, 0.0), left)
+        dialog.name_edit.setText(name)
+        dialog.accept()
+        picture = QImage(str(dialog.satellite.picture))
+        assert picture.hasAlphaChannel() and picture.pixelColor(0, 0).alpha() == 0
+        assert picture.pixelColor(picture.width() // 2, picture.height() // 2).alpha() == 255
+        pictures.append(picture)
+        views.append(np.array(dialog.satellite.view))
+    assert pictures[0].size() == pictures[1].size() and pictures[0] != pictures[1]
+    angle = np.degrees(np.arccos(views[0] @ views[1] / np.linalg.norm(views[0]) / np.linalg.norm(views[1])))
+    assert angle > 10.0  # [deg]
+    assert [satellite.name for satellite in own_satellites.listed()[0]] == ["As it opens", "Turned"]

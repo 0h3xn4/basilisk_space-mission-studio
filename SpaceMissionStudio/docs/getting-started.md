@@ -280,6 +280,7 @@ On Windows, read `%USERPROFILE%` for `~`.
 |---|---|
 | Your scenarios | Where you save them: `.json` files |
 | The templates | `spacemissionstudio/scenarios/templates/`. The app never changes them. |
+| The satellites that you save to the gallery | `~/.spacemissionstudio/satellites/` ([Save your own satellite](user-manual/satellite-gallery.md#save-your-own-satellite)) |
 | Autosave | `~/.spacemissionstudio/autosave/` |
 | Log files | `~/.spacemissionstudio/logs/`. An error dialog names the current one. |
 | Support data (SPICE, gravity, magnetic model) | Installers: in the install folder (`.../site-packages/supportData/`). Other installations: the Basilisk cache, for example `~/.cache/bsk_support_data/`. `kernels-status` shows the folder. |
